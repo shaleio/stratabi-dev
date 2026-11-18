@@ -7,6 +7,7 @@ free-form module UIs (e.g. StrataChat) without a module-owned frontend. Additive
 
 from dash import dcc
 from stratabi.core.base import Block
+from stratabi.blocks._label import with_label
 
 
 class InputTextBlock(Block):
@@ -31,16 +32,16 @@ class InputTextBlock(Block):
 
         if cfg.get("multiline", True):
             rows = int(cfg.get("rows", 4) or 4)
-            return dcc.Textarea(
+            return with_label(dcc.Textarea(
                 id=comp_id,
                 value=value or "",
                 placeholder=placeholder,
                 maxLength=maxlength,
                 style={"width": "100%", "minHeight": f"{max(1, rows) * 1.6:.1f}em",
                        "resize": "vertical"},
-            )
+            ), cfg, top_aligned=True)
 
-        return dcc.Input(
+        return with_label(dcc.Input(
             id=comp_id,
             value=value if value not in (None, "") else "",
             # input_type (schema 1.7.0): text | date (browser date picker, value YYYY-MM-DD) |
@@ -50,4 +51,4 @@ class InputTextBlock(Block):
             maxLength=maxlength,
             debounce=bool(cfg.get("debounce", True)),
             style={"width": "100%"},
-        )
+        ), cfg)

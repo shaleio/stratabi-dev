@@ -16,6 +16,7 @@ from stratabi.core.lambda_runner import (
     invoke_lambda_async,
     resolve_module_for_execution,
 )
+from stratabi.core.projection import columns_for_block
 from stratabi.core.s3_loader import load_result_from_status, load_result_from_s3
 from stratabi.core.source_macros import SourceMacroResolver
 
@@ -493,18 +494,37 @@ def _run_lambda_sync(tile: dict, exec_cfg: dict, inputs: dict, dashboard_key: st
         _get_status_table().put_item(Item=record)
     except Exception:  # noqa: BLE001
         pass
-    return load_result_from_status(record)
+    return load_result_from_status(record, columns=columns_for_block(tile.get("block")))
 
 
-def _handle_status_result(status: dict):
+_RUN_ID = re.compile(r"^[0-9a-f]{64}$")
+
+
+def _polled_run(runtime_tile_key: str, run_id: str | None) -> dict | None:
+    """The status row of one named run of a tile, or None if there is no such run.
+
+    The id comes back from the browser, so it is only ever used as the sort key next to the
+    partition key the server derives itself (deployment + dashboard + runtime session + tile):
+    it can name a run of this tile or nothing. A run whose worker died is reported as timed out,
+    like any other."""
+    if not (isinstance(run_id, str) and _RUN_ID.match(run_id)):
+        return None
+    status = _get_tile_status(runtime_tile_key, run_id)
+    if not status:
+        return None
+    return _resolve_existing(status, None)[0]
+
+
+def _handle_status_result(status: dict, block: dict | None = None):
+    """block: the tile's block; a finished dataframe result loads only the columns it reads."""
     current_status = str(status.get("status", "RUNNING")).upper()
 
     if current_status in ("QUEUED", "PENDING", "RUNNING", "REQUESTED", "PROCESSING"):
-        return {"status": "RUNNING"}
+        return {"status": "RUNNING", "run_id": status.get("run_id")}
 
     if current_status == "SUCCEEDED":
         try:
-            return load_result_from_status(status)
+            return load_result_from_status(status, columns=columns_for_block(block))
         except Exception as e:
             return {
                 "status": "FAILED",
@@ -542,6 +562,12 @@ def _result_defaults_for_tile(tile: dict) -> dict:
         },
     )
 
+    # A raw_html tile that shows an external block (config.extension) hands the block DATA to
+    # draw: its result is rows, like a table's — not an HTML artifact.
+    if block_type == "raw_html" and isinstance(
+            ((tile.get("block") or {}).get("config") or {}).get("extension"), dict):
+        defaults = BLOCK_RESULT_DEFAULTS["table"]
+
     # Later escape hatch:
     # tile["exec"]["result_format"] or tile["exec"]["result_name"]
     exec_cfg = tile.get("exec", {}) or {}
@@ -560,9 +586,15 @@ def execute_tile(
     runtime_session_id: str | None = None,
     rerun: str | None = None,
     trigger_kind: str = "load",
+    poll_run_id: str | None = None,
 ):
     """
     Execute a StrataBI tile.
+
+    poll_run_id (async tiles): report THIS run of the tile if it exists, and start nothing. For a
+    load.mode "always" tile, whose every call would otherwise be a new run — so the run a previous
+    call started could never be asked about. An id that is not a run of this tile (in this
+    dashboard and runtime session) is ignored and the call proceeds as usual.
 
     rerun (async tiles): None = report the existing run; "retry_failed" = re-invoke a failed or
     dead run (fresh page load); "force" = re-invoke any finished or dead run (explicit ▷).
@@ -588,7 +620,7 @@ def execute_tile(
     # 1) CACHE ONLY / PRECOMPUTED RESULT
     # ---------------------------------------
     if exec_type == "cache":
-        return load_result_from_s3(exec_cfg["cache_s3_uri"])
+        return load_result_from_s3(exec_cfg["cache_s3_uri"], columns=columns_for_block(tile.get("block")))
 
     # ---------------------------------------
     # 2) ATHENA
@@ -635,6 +667,10 @@ def execute_tile(
             tile_id=tile["id"],
         )
 
+        polled = _polled_run(runtime_tile_key, poll_run_id)
+        if polled is not None:
+            return _handle_status_result(polled, tile.get("block"))
+
         status, replace = _resolve_existing(_get_tile_status(runtime_tile_key, run_id), rerun)
 
         if not status:
@@ -654,7 +690,7 @@ def execute_tile(
                 replace=replace,
             )
             if not acquired_lock:
-                return {"status": "RUNNING"}
+                return {"status": "RUNNING", "run_id": run_id}
 
             try:
                 invoke_lambda_async(
@@ -686,9 +722,9 @@ def execute_tile(
                     "status": "FAILED",
                     "message": failed["message"],
                 }
-            return {"status": "RUNNING"}
+            return {"status": "RUNNING", "run_id": run_id}
 
-        return _handle_status_result(status)
+        return _handle_status_result(status, tile.get("block"))
 
     # ---------------------------------------
     # 3) CUSTOM REGISTERED MODULE LAMBDA
@@ -710,6 +746,10 @@ def execute_tile(
             runtime_session_id=runtime_session_id,
             tile_id=tile["id"],
         )
+
+        polled = _polled_run(runtime_tile_key, poll_run_id)
+        if polled is not None:
+            return _handle_status_result(polled, tile.get("block"))
 
         status, replace = _resolve_existing(_get_tile_status(runtime_tile_key, run_id), rerun)
 
@@ -742,7 +782,7 @@ def execute_tile(
             )
 
             if not acquired_lock:
-                return {"status": "RUNNING"}
+                return {"status": "RUNNING", "run_id": run_id}
             
             try:
                 invoke_lambda_async(
@@ -782,8 +822,8 @@ def execute_tile(
                     "message": failed["message"],
                 }
 
-            return {"status": "RUNNING"}
+            return {"status": "RUNNING", "run_id": run_id}
 
-        return _handle_status_result(status)
+        return _handle_status_result(status, tile.get("block"))
 
     raise ValueError(f"Unsupported exec type: {exec_type}")

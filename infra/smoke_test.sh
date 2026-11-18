@@ -21,7 +21,7 @@ done
 
 echo "[DynamoDB]"
 for t in "${PREFIX}_tile_status" "${PREFIX}_module_registry" "${PREFIX}_source_registry" \
-         "${PREFIX}-dashboard-git-registry"; do
+         "${PREFIX}_external_blocks"; do
   aws dynamodb describe-table --table-name "$t" --region "$REGION" >/dev/null 2>&1 \
     && ok "table $t" || bad "table $t missing"
 done

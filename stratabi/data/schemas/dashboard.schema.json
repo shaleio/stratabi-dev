@@ -57,7 +57,7 @@
           "minimum": 1000,
           "maximum": 3600000,
           "default": 60000,
-          "description": "Interval in milliseconds for the dashboard clock (min 1000). When the clock only exists to poll async tiles (no interval/always tiles), it runs only while a tile is in flight."
+          "description": "The page clock, in milliseconds (min 1000): how often interval / always tiles are given the chance to run, and — on a page that has such tiles — how often an async tile's completion is checked. When the clock exists only to poll async tiles (no interval / always tiles) this is not used: it ticks every second, only while a run is in flight. A tile that takes longer than one tick is simply run again when it has answered."
         }
       },
       "allOf": [
@@ -197,7 +197,7 @@
             "input"
           ],
           "default": "load_once",
-          "description": "Controls when the tile executes relative to dashboard events. Static and cache tiles usually use load_once."
+          "description": "When the tile runs. load_once (default): once per dashboard / session / tile / query. input: when an input it depends on changes. manual: only on its run button or an action that names it. interval: on the page clock, one run per load.interval_ms. always: on every trigger, including every tick of the page clock — a synchronous tile re-reads on each tick; an async tile (Athena async, a module Lambda without exec.sync) runs one run after another, each starting on the tick after the previous result is shown. Add keep_previous to an async always tile so its result stays on screen while the next is produced. For a fixed cadence use interval."
         },
         "indicator": {
           "type": "string",
@@ -209,18 +209,18 @@
             "status"
           ],
           "default": "auto",
-          "description": "Controls tile loading visual. Use none to avoid interval polling flicker."
+          "description": "The tile's loading visual. none avoids a spinner flash each time an interval / always tile re-runs."
         },
         "interval_ms": {
           "type": "integer",
           "minimum": 5000,
           "maximum": 3600000,
-          "description": "Per-tile refresh interval in milliseconds, used when mode is 'interval'. If omitted, StrataBI falls back to the deployment default (STRATABI_DEFAULT_INTERVAL_MS, 60000)."
+          "description": "With mode interval: how often the tile starts a new run, in milliseconds. If omitted, the deployment default (STRATABI_DEFAULT_INTERVAL_MS, 60000). For an async tile, make it longer than the run takes plus two ticks of the page clock (settings.interval_ms); otherwise the next run starts before the finished one is shown."
         },
         "keep_previous": {
           "type": "boolean",
           "default": false,
-          "description": "Async tiles only: while a new run is in progress keep showing the last successful result with an 'Updating…' badge instead of replacing it with 'Processing…'. If the run fails, the previous result stays, marked stale, with the error."
+          "description": "Async tiles only: while a new run is in progress keep showing the last successful result with an 'Updating…' badge instead of replacing it with 'Processing…'. If the run fails, the previous result stays, marked stale, with the error. Recommended for async tiles in interval mode."
         }
       },
       "description": "Controls tile load behavior, including execution trigger policy and loading visual."
@@ -340,6 +340,28 @@
           "type": "boolean",
           "default": false,
           "description": "If true, render the card in outline style (colored border, transparent fill) using the 'color' value instead of a solid fill. Pairs with a 'color' token."
+        },
+        "visible": {
+          "type": "boolean",
+          "default": true,
+          "description": "If false, the tile has no card: it renders in a plain container directly on the page (no fill, border, shadow or card padding), and stacked tiles like this sit close together. Use it for controls that belong together — a column of inputs — and group them with `border`. `color` and `outline` do not apply to an invisible card; a title is shown as a small heading unless show_header is false."
+        },
+        "border": {
+          "type": "string",
+          "enum": [
+            "none",
+            "top",
+            "middle",
+            "bottom",
+            "all"
+          ],
+          "default": "none",
+          "description": "For an invisible card (visible: false): which edges get a line, so a run of tiles can be boxed as one group. top = top + sides (the first tile of a group); middle = sides only (tiles between); bottom = bottom + sides (the last tile); all = a box around this one tile; none = no lines. Tiles of a group should be consecutive in one stack (position.stack) or in consecutive full-width rows."
+        },
+        "timestamp": {
+          "type": "boolean",
+          "default": false,
+          "description": "If true, show when the tile's content was last updated, in small faint print at the bottom of the card (\"Updated 3:25:01 PM\", the viewer's local time; the full date on hover). For tiles that run something (have an exec); a static tile never changes and shows none. The time changes when a result is shown — not while a placeholder or the working indicator is on screen — so on a tile that refreshes (load.mode interval / always, or keep_previous) it says how fresh the content is."
         }
       }
     },
@@ -381,6 +403,16 @@
           ],
           "default": "play",
           "description": "Icon on the run button: play (▷, default) for actions that do something; refresh (↻) for tiles that re-read something (option lists, views)."
+        },
+        "run_position": {
+          "type": "string",
+          "enum": [
+            "below",
+            "left",
+            "right"
+          ],
+          "default": "below",
+          "description": "Where the run button sits. below (default): right-aligned on its own row under the tile's content. left / right: on the content's own line, beside it — intended for input blocks, so a control and its button share one row (beside a multi-line text box the button sits at its foot). Needs run_button: true on input blocks, which show no run button by default."
         }
       },
       "description": "Per-tile UI controls."
@@ -617,6 +649,17 @@
               "type": "boolean",
               "default": false,
               "description": "Use the app theme's colors for this chart: series colorway (primary, info, success, warning, danger), text, gridlines and hover labels. Explicit figure colors still win."
+            },
+            "max_points": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 100000,
+              "description": "When a line trace is long enough to be downsampled (see resample): the most points it keeps (default 2000)."
+            },
+            "resample": {
+              "type": "boolean",
+              "default": true,
+              "description": "A line trace longer than the deployment's threshold (default 200,000 points) is drawn from representative points, with zoom for detail, instead of sending every point to the browser. false keeps every point. Marker-only traces are never downsampled."
             }
           }
         }
@@ -676,6 +719,12 @@
               "type": "boolean",
               "default": false,
               "description": "Use the app theme's colors for this chart: series colorway (primary, info, success, warning, danger), text, gridlines and hover labels. Explicit figure colors still win."
+            },
+            "max_points": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 100000,
+              "description": "Most points drawn per line trace (default 2000). The points are chosen by MinMaxLTTB, so every peak and trough of the full series shows; zooming re-draws the visible window from the full series."
             }
           }
         }
@@ -738,6 +787,16 @@
             "style": {
               "$ref": "#/$defs/style_object",
               "description": "Dash style dictionary applied to AgGrid."
+            },
+            "max_rows": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Most rows sent to the browser (default 100000; 0 = no limit). Beyond it the first rows are shown with a note; the result's download has all of them."
+            },
+            "pagination": {
+              "type": "boolean",
+              "default": true,
+              "description": "Page the rows (25 per page by default, page_size)."
             }
           }
         }
@@ -833,24 +892,63 @@
         "config": {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "html"
-          ],
           "properties": {
             "html": {
               "$ref": "#/$defs/text_or_lines_or_source",
-              "description": "Trusted fallback HTML content or a ?source value resolving to HTML text. Runtime-generated HTML artifacts may also be returned by execution status as result_kind=artifact and result_format=html."
+              "description": "Trusted fallback HTML content or a ?source value resolving to HTML text. Runtime-generated HTML artifacts may also be returned by execution status as result_kind=artifact and result_format=html. Not used when `extension` is set."
             },
             "height": {
               "$ref": "#/$defs/string_or_source",
               "default": "500px",
-              "description": "Iframe height."
+              "description": "Iframe height. With `extension`, defaults to the height the block declares."
             },
             "style": {
               "$ref": "#/$defs/style_object",
               "description": "Dash style dictionary applied to html.Iframe."
+            },
+            "extension": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "module_id",
+                "block"
+              ],
+              "description": "Render an installed external block instead of inline HTML: a reusable HTML/JavaScript visualization that a module ships (its files live in the deployment's own S3 bucket and are listed in the external block registry). The block is drawn in the same sandboxed frame as inline HTML, receives `options`, the tile's result as data and the theme, and has no network access. Viewers need access to the module that provides it. When the tile has an exec, its result is rows (result_kind dataframe) by default.",
+              "properties": {
+                "module_id": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9_]{0,79}$",
+                  "description": "The installed module that provides the block (the same id tiles use in exec.module_id)."
+                },
+                "block": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                  "description": "The block's id within that module."
+                },
+                "version": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$",
+                  "description": "Pin an exact installed version (recommended for saved dashboards): it is that version or an error, never another one. Leave out to follow the highest active version."
+                }
+              }
+            },
+            "options": {
+              "type": "object",
+              "description": "With `extension`: the block's own configuration. Validated when the tile renders, against the JSON Schema the block ships."
             }
-          }
+          },
+          "anyOf": [
+            {
+              "required": [
+                "html"
+              ]
+            },
+            {
+              "required": [
+                "extension"
+              ]
+            }
+          ]
         }
       }
     },
@@ -879,7 +977,7 @@
             },
             "label": {
               "$ref": "#/$defs/string_or_source",
-              "description": "Input label or ?source value resolving to a string."
+              "description": "Input label (Markdown), or a ?source value resolving to one. Shown only when label_position is set."
             },
             "component": {
               "type": "string",
@@ -957,6 +1055,19 @@
             },
             "placeholder": {
               "$ref": "#/$defs/string_or_source"
+            },
+            "label_position": {
+              "type": "string",
+              "enum": [
+                "left",
+                "top"
+              ],
+              "description": "Show `label` and say where: left = on the control's own line, to its left; top = on a line above the control. If omitted the label is not shown (the behaviour of earlier schema versions). The label is rendered as Markdown."
+            },
+            "label_width": {
+              "type": "string",
+              "pattern": "^\\d+(\\.\\d+)?(px|rem|em|ch|%)$",
+              "description": "With label_position: left — a fixed width for the label (a CSS length such as \"7rem\" or \"30%\"), so stacked controls line up."
             }
           }
         }
@@ -990,7 +1101,7 @@
             },
             "label": {
               "$ref": "#/$defs/string_or_source",
-              "description": "Range label or ?source value resolving to a string."
+              "description": "Input label (Markdown), or a ?source value resolving to one. Shown only when label_position is set."
             },
             "min": {
               "$ref": "#/$defs/number_or_source"
@@ -1049,6 +1160,19 @@
                   "$ref": "#/$defs/source_value"
                 }
               ]
+            },
+            "label_position": {
+              "type": "string",
+              "enum": [
+                "left",
+                "top"
+              ],
+              "description": "Show `label` and say where: left = on the control's own line, to its left; top = on a line above the control. If omitted the label is not shown (the behaviour of earlier schema versions). The label is rendered as Markdown."
+            },
+            "label_width": {
+              "type": "string",
+              "pattern": "^\\d+(\\.\\d+)?(px|rem|em|ch|%)$",
+              "description": "With label_position: left — a fixed width for the label (a CSS length such as \"7rem\" or \"30%\"), so stacked controls line up."
             }
           }
         }
@@ -1238,7 +1362,7 @@
             },
             "label": {
               "$ref": "#/$defs/string_or_source",
-              "description": "Input label or ?source value resolving to a string."
+              "description": "Input label (Markdown), or a ?source value resolving to one. Shown only when label_position is set."
             },
             "placeholder": {
               "type": "string"
@@ -1303,13 +1427,26 @@
               ],
               "default": "text",
               "description": "Single-line input kind (multiline: false): text, date (browser date picker; value YYYY-MM-DD), time (HH:MM) or number."
+            },
+            "label_position": {
+              "type": "string",
+              "enum": [
+                "left",
+                "top"
+              ],
+              "description": "Show `label` and say where: left = on the control's own line, to its left; top = on a line above the control. If omitted the label is not shown (the behaviour of earlier schema versions). The label is rendered as Markdown."
+            },
+            "label_width": {
+              "type": "string",
+              "pattern": "^\\d+(\\.\\d+)?(px|rem|em|ch|%)$",
+              "description": "With label_position: left — a fixed width for the label (a CSS length such as \"7rem\" or \"30%\"), so stacked controls line up."
             }
           }
         }
       }
     }
   },
-  "x-schema-version": "1.7.0",
+  "x-schema-version": "1.11.0",
   "x-schema-changelog": [
     "1.1.0: add input_text block (free-text / textarea); fix input_range & input_select default/value oneOf->anyOf numeric ambiguity.",
     "1.2.0: add optional layout_position.portrait overrides + layout_position.hide_on (orientation visibility), mobile-responsive & additive; graph_config.displayModeBar already supported.",
@@ -1317,6 +1454,10 @@
     "1.4.0: add exec.sync + exec.timeout_seconds (synchronous Lambda tiles), additive.",
     "1.5.0: add optional config.theme_colors (plotly/plotly_resampler), load.keep_previous (async tiles) and layout_position.stack, additive.",
     "1.6.0: add optional tile.flavor_text (custom working word(s) for the building badge), additive.",
-    "1.7.0: add optional tile.controls.run_icon (play | refresh) and input_text config.input_type (text | date | time | number), additive."
+    "1.7.0: add optional tile.controls.run_icon (play | refresh) and input_text config.input_type (text | date | time | number), additive.",
+    "1.8.0: add optional tile.card.visible (false = no card, a plain container) and tile.card.border (top | middle | bottom | all, to box a run of invisible cards as one group); tile.controls.run_position (below | left | right); and label_position (left | top) + label_width on input_select / input_range / input_text config, additive.",
+    "1.9.0: raw_html config gains optional `extension` ({module_id, block, version?}: render an installed external block) and `options` (that block's configuration); `html` is no longer required when `extension` is set, additive.",
+    "1.10.0: add optional tile.card.timestamp (show when the content was last updated), additive.",
+    "1.11.0: table config.max_rows (default 100000); plotly config.resample and config.max_points (long line traces drawn from representative points, zoom for detail); plotly_resampler config.max_points. Additive."
   ]
 }

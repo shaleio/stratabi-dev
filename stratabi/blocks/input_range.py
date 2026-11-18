@@ -3,12 +3,16 @@
 
 from dash import dcc
 from stratabi.core.base import Block
+from stratabi.blocks._label import with_label
 
 
 class InputRangeBlock(Block):
     block_type = "input_range"
 
     def render(self):
+        return with_label(self._control(), self.config)
+
+    def _control(self):
         cfg = self.config
         component = cfg.get("component", "slider")
         block_id = cfg["input_id"]

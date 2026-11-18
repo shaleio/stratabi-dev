@@ -129,9 +129,9 @@ stratabi dashboards ls
 stratabi dashboards rm my-dashboard
 ```
 
-For version-controlled, dashboards-as-code sync (pull/edit/git/push, with a git
-registry), use the control-plane tool: `stratactl dashboards …`. Start from the
-`samples/dashboards/` templates (a fully static one that renders with no AWS, and an
+Keep the JSON files in your own repository and push them with the command above;
+git-registered dashboards (pull/push sync against a registry) are a StrataBI Enterprise
+feature. Start from the `samples/dashboards/` templates (a fully static one that renders with no AWS, and an
 Athena-backed template against the ForgeWorks demo database).
 
 ## Requirements

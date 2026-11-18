@@ -5,6 +5,7 @@ import dash_bootstrap_components as dbc
 from dash import Patch
 import os
 import re
+import hashlib
 import json
 import boto3
 from importlib.resources import files
@@ -38,6 +39,16 @@ register_page(__name__, path="/dashboard")
 register_page(
     "stratabi_dashboard_apps",
     path_template="/dashboard/apps/<module_id>",
+    layout=lambda **kw: layout(**kw),
+)
+
+# Saved-dashboard deep link, /dashboard/<id>. populate_dashboard_selector already resolves the id
+# (parse_dashboard_key), but for the same reason as above the URL 404s before any callback runs
+# unless the path is registered. Registered after the apps template (Dash orders these by name),
+# so /dashboard/apps/... still resolves there; both render the same layout either way.
+register_page(
+    "stratabi_dashboard_key",
+    path_template="/dashboard/<dashboard_key>",
     layout=lambda **kw: layout(**kw),
 )
 
@@ -667,9 +678,11 @@ def render_tile_card(tile, polling_enabled=False, dashboard_key=None, url_search
     if not tile_id:
         return dbc.Alert("Tile missing id.", color="danger")
 
-    header = None
-    if tile.get("title") and tile.get("card", {}).get("show_header", True):
-        header = dbc.CardHeader(tile["title"])
+    card_cfg = tile.get("card") or {}
+    # card.visible = false (schema 1.8.0): no card at all — the tile sits directly on the page.
+    plain = card_cfg.get("visible") is False
+    show_title = bool(tile.get("title")) and card_cfg.get("show_header", True)
+    header = dbc.CardHeader(tile["title"]) if show_title and not plain else None
 
     indicator = load_indicator(tile, dashboard_polling_enabled=polling_enabled)
 
@@ -688,6 +701,17 @@ def render_tile_card(tile, polling_enabled=False, dashboard_key=None, url_search
     )
     # Set when this tile's own run (▷) completes; tiles whose triggered_by names it re-run.
     tile_done_store = dcc.Store(id={"type": "tile-done", "tile_id": tile_id})
+    # The tick gate (see _TICK_GATE): what this tile needs from the page clock, the last tick that
+    # was passed on to it, and the last tick it answered.
+    tick_stores = [
+        dcc.Store(id={"type": "tile-meta", "tile_id": tile_id}, data=_tick_meta(tile)),
+        dcc.Store(id={"type": "tile-tick", "tile_id": tile_id}),
+        dcc.Store(id={"type": "tile-ack", "tile_id": tile_id}),
+        # The async run this tile has in flight. An "always" tile needs it to ask about that run:
+        # its run ids are per call, so it cannot be worked out again. Kept for the browser
+        # session, like the tile's status, so a reload carries on with the same run.
+        dcc.Store(id={"type": "tile-run-id", "tile_id": tile_id}, storage_type="session"),
+    ]
 
     if indicator == "loading":
         body_child = dcc.Loading(
@@ -726,18 +750,29 @@ def render_tile_card(tile, polling_enabled=False, dashboard_key=None, url_search
         # controls.run_icon "refresh" (↻) for re-reading something (option lists, views); the
         # default ▷ for actions that do something.
         _refresh = tile_controls.get("run_icon") == "refresh"
-        control_buttons.append(
-            dbc.Button(
-                "↻" if _refresh else "▷",
-                id={"type": "tile-run", "tile_id": tile_id},
-                color="primary",
-                size="sm",
-                outline=True,
-                n_clicks=0,
-                title="Refresh" if _refresh else "Run tile",
-                className="me-1",
-            )
+        # controls.run_position (schema 1.8.0): "left" / "right" put the button on the content's
+        # own line — a control with its button beside it — instead of on a row of its own below.
+        _inline = tile_controls.get("run_position") if tile_controls.get("run_position") in ("left", "right") else None
+        run_button = dbc.Button(
+            "↻" if _refresh else "▷",
+            id={"type": "tile-run", "tile_id": tile_id},
+            color="primary",
+            size="sm",
+            outline=True,
+            n_clicks=0,
+            title="Refresh" if _refresh else "Run tile",
+            className="sbi-run-inline" if _inline else "me-1",
         )
+        if _inline:
+            main = html.Div(body_child, className="sbi-inline-main")
+            # Beside a multi-line box the button sits at its foot, like a send button.
+            _tall = _block_type == "input_text" and ((tile.get("block") or {}).get("config") or {}).get("multiline", True)
+            body_child = html.Div(
+                [run_button, main] if _inline == "left" else [main, run_button],
+                className="sbi-inline-row" + (" sbi-inline-row-end" if _tall else ""),
+            )
+        else:
+            control_buttons.append(run_button)
 
     # Download defaults ON only where an S3 artifact actually exists: cache tiles and
     # async runs (async Athena + Lambda). A plain sync tile returns an inline dataframe
@@ -760,7 +795,17 @@ def render_tile_card(tile, polling_enabled=False, dashboard_key=None, url_search
         )
 
     controls_row = None
-    if control_buttons:
+    if card_cfg.get("timestamp") is True and tile.get("exec"):
+        # card.timestamp (schema 1.10.0): when the content was last updated, in faint small print
+        # at the foot of the card — on the buttons' row when there are any. Filled in by the
+        # browser (_TILE_STAMP), so it is the viewer's own clock and time zone. Only for tiles
+        # that run something: a static tile's content never changes, so it has no such time.
+        stamp = html.Div(id={"type": "tile-stamp", "tile_id": tile_id}, className="sbi-tile-stamp")
+        controls_row = html.Div(
+            [stamp, html.Div(control_buttons, className="d-flex gap-1")] if control_buttons else [stamp],
+            className="mt-2 d-flex justify-content-between align-items-end gap-2",
+        )
+    elif control_buttons:
         controls_row = html.Div(
             control_buttons,
             className="mt-2 d-flex justify-content-end gap-1",
@@ -769,6 +814,7 @@ def render_tile_card(tile, polling_enabled=False, dashboard_key=None, url_search
     body_children = [
         tile_status_store,
         tile_done_store,
+        *tick_stores,
         # keep_previous tiles: "Updating…" / "stale" badge over the last successful result
         html.Div(id={"type": "tile-badge", "tile_id": tile_id}, className="sbi-tile-badge"),
         body_child,
@@ -776,6 +822,16 @@ def render_tile_card(tile, polling_enabled=False, dashboard_key=None, url_search
 
     if controls_row:
         body_children.append(controls_row)
+
+    if plain:
+        # A dbc.Container rather than a dbc.Card: no fill, border, shadow or card padding, so
+        # stacked controls sit close together. card.border draws chosen edges, so a run of plain
+        # tiles can be boxed as one group: "top" on the first (top + sides), "middle" on those
+        # between (sides only), "bottom" on the last (bottom + sides); "all" boxes a single tile.
+        border = card_cfg.get("border")
+        classes = "sbi-plain" + (f" sbi-plain-bordered sbi-border-{border}" if border in _PLAIN_BORDERS else "")
+        title = html.Div(tile["title"], className="sbi-plain-title") if show_title else None
+        return dbc.Container([title, *body_children], fluid=True, className=classes)
 
     return dbc.Card(
         [
@@ -846,9 +902,24 @@ def build_dashboard_grid(dashboard_config, url_search=None):
                 cols.append(dbc.Col([card(t, stacked=True) for t in item], xs=12, md=width,
                                     className="sbi-stack"))
 
-        rows.append(dbc.Row(cols, className="mb-3"))
+        rows.append(dbc.Row(cols, className=_row_spacing(row_tiles)))
 
     return rows
+
+
+_PLAIN_BORDERS = {"top", "middle", "bottom", "all"}
+
+
+def _row_spacing(row_tiles: list) -> str:
+    """Bottom spacing for a row of tiles. A row made only of invisible cards (card.visible = false)
+    keeps a small gap instead of a card's; one whose tiles continue a bordered group below them
+    (card.border top / middle) keeps none, so the group's side borders meet the next row's."""
+    cards = [(t.get("card") or {}) for t in row_tiles]
+    if not cards or not all(c.get("visible") is False for c in cards):
+        return "mb-3"
+    if any(c.get("border") in ("top", "middle") for c in cards):
+        return "sbi-row-plain sbi-row-joined"
+    return "sbi-row-plain"
 
 # -----------------------------------------------
 # Module Controls
@@ -1097,7 +1168,11 @@ def sync_dashboard_selector_store(dashboard_key):
 
 @callback(
     Output("dashboard-config-store", "data"),
-    Output("module-controls-row", "children"),
+    # Not the page's own `module-controls-row`: this callback is triggered by the URL and by
+    # stores in the app shell, so it can fire while the dashboard page is not mounted (first
+    # load, another page). An output that is missing then is a "nonexistent object" error in the
+    # browser console. `render_module_controls_row` puts the store's content on the page.
+    Output("module-controls-store", "data"),
     Input("url", "pathname"),
     Input("dashboard-selector-store", "data"),
     Input("module-active-page-store", "data"),
@@ -1108,12 +1183,32 @@ def sync_dashboard_selector_store(dashboard_key):
     State("dashboard-runtime-session-store", "data"),
 )
 def load_dashboard_config(pathname, dashboard_key, active_page_id, search, _refresh, user_id, inputs, runtime_session):
+    if not _is_dashboard_route(pathname):
+        # Home, Builder, Admin…: there is no dashboard to load. (Until its outputs all lived in
+        # the shell this callback could not run off the dashboard page at all.) Drop an app's
+        # page controls so they are not shown, stale, the next time the page opens.
+        return dash.no_update, None
     _t0 = time.perf_counter()
     try:
         return _load_dashboard_config(pathname, dashboard_key, active_page_id, search, _refresh,
                                       user_id, inputs, runtime_session)
     finally:
         _log_timing("config", parse_app_module_id(pathname) or dashboard_key, _t0, page=active_page_id)
+
+
+def _is_dashboard_route(pathname) -> bool:
+    return bool(pathname) and str(pathname).startswith("/dashboard")
+
+
+@callback(
+    Output("module-controls-row", "children"),
+    Input("module-controls-store", "data"),
+)
+def render_module_controls_row(controls):
+    """Show what `load_dashboard_config` produced for the row above the grid. Every output is on
+    the dashboard page, so Dash simply skips this while the page is not mounted and runs it when
+    the page appears — with whatever is in the store by then."""
+    return controls if controls is not None else hidden_module_controls()
 
 
 def _load_dashboard_config(pathname, dashboard_key, active_page_id, search, _refresh, user_id, inputs, runtime_session):
@@ -1179,6 +1274,13 @@ def _load_dashboard_config(pathname, dashboard_key, active_page_id, search, _ref
 
     return resolve_sources_in_config(config), hidden_module_controls()
 
+def _grid_key(config: dict) -> str:
+    """Stable id for the grid of one dashboard / app page: its key, its name and its tile ids."""
+    layout = config.get("layout") if isinstance(config.get("layout"), list) else []
+    ident = [config.get("_dashboard_key"), config.get("name"), [t.get("id") for t in layout if isinstance(t, dict)]]
+    return "sbi-grid-" + hashlib.sha1(json.dumps(ident, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:12]
+
+
 @callback(
     Output("dashboard-grid", "children"),
     Input("dashboard-config-store", "data"),
@@ -1189,7 +1291,12 @@ def render_dashboard_grid(config, url_search=None):
         return html.Div("Select a dashboard.", className="text-muted")
 
     try:
-        return build_dashboard_grid(config, url_search=url_search)
+        # One wrapper keyed by what the grid shows: a new dashboard or app page gets a new id, so
+        # the browser mounts it afresh and its CSS fade-in runs (assets/module-cards.css); a
+        # refresh of the same one keeps the id and nothing flickers. Without it React reuses the
+        # previous page's cards wherever the structure matches, and no fade could run.
+        return html.Div(build_dashboard_grid(config, url_search=url_search),
+                        id=_grid_key(config), className="sbi-grid")
     except Exception as e:
         return html.Div(
             [
@@ -1376,9 +1483,14 @@ def _tile_exec_error(tile: dict, exc: Exception):
     Output({"type": "tile-status-store", "tile_id": MATCH}, "data"),
     Output({"type": "tile-badge", "tile_id": MATCH}, "children"),
     Output({"type": "tile-done", "tile_id": MATCH}, "data"),
+    # The tick this call answers: what tells the gate the tile is free for the next one.
+    Output({"type": "tile-ack", "tile_id": MATCH}, "data"),
+    Output({"type": "tile-run-id", "tile_id": MATCH}, "data"),
     Input("dashboard-config-store", "data"),
     Input("dashboard-refresh-store", "data"),
-    Input("dashboard-interval", "n_intervals"),
+    # Not the page clock itself: each tile gets its ticks through its own gate (_TICK_GATE), so a
+    # tick only reaches a tile that uses ticks and has answered its previous one.
+    Input({"type": "tile-tick", "tile_id": MATCH}, "data"),
     Input("dashboard-trigger-store", "data"),
     Input("dashboard-run-store", "data"),
     State("dashboard-input-store", "data"),
@@ -1387,21 +1499,109 @@ def _tile_exec_error(tile: dict, exc: Exception):
     State({"type": "tile-status-store", "tile_id": MATCH}, "data"),
     State({"type": "tile-content", "tile_id": MATCH}, "id"),
     State("url", "search"),
+    State({"type": "tile-run-id", "tile_id": MATCH}, "data"),
     # Fire when a tile mounts too: a call triggered by the config change can land on the grid
     # being replaced, so each freshly mounted tile must request its own content.
     prevent_initial_call=False,
 )
 def update_tile(config, _refresh, _tick, trigger_data, run_data, inputs, active_dashboard, runtime_session,
-                tile_status_store, tile_component_id, url_search):
+                tile_status_store, tile_component_id, url_search, tile_run=None):
+    info = {}
     out = _update_tile_impl(config, _refresh, _tick, trigger_data, run_data, inputs, active_dashboard,
-                            runtime_session, tile_status_store, tile_component_id, url_search)
+                            runtime_session, tile_status_store, tile_component_id, url_search,
+                            tile_run=tile_run, info=info)
     content, status = out[0], out[1]
-    done = _action_done(config, (tile_component_id or {}).get("tile_id"), ctx.triggered_id, run_data,
+    # The run now in flight for this tile, when this call started or found one.
+    run = info.get("run_id") or dash.no_update
+    done = _action_done(config, (tile_component_id or {}).get("tile_id"), _tile_trigger(), run_data,
                         tile_status_store, content, status)
+    # Every answer acknowledges the latest tick the gate sent, whatever triggered this call: if a
+    # tick's own answer is dropped because a newer request (an input change, ▷) overtook it, that
+    # newer answer still frees the tile.
+    ack = _tick if _tick is not None else dash.no_update
     if len(out) > 2:
-        return content, status, out[2], done
+        return content, status, out[2], done, ack, run
     # New content replaces whatever was there, so any Updating/stale badge goes with it.
-    return content, status, ("" if content is not dash.no_update else dash.no_update), done
+    return content, status, ("" if content is not dash.no_update else dash.no_update), done, ack, run
+
+
+def _tile_trigger():
+    """What triggered a tile callback. A tick arrives through the tile's own gate store
+    (`tile-tick`); everything downstream keeps calling that "dashboard-interval"."""
+    tid = ctx.triggered_id
+    if isinstance(tid, dict) and tid.get("type") == "tile-tick":
+        return "dashboard-interval"
+    return tid
+
+
+def _tick_meta(tile: dict) -> dict:
+    """What the tick gate needs to know about a tile, fixed when the tile is built: `timer` — it
+    runs on the page clock (load.mode interval / always, and it has something to run); `async` —
+    its runs finish in the background, so while one is in flight a tick is how that is noticed.
+    Mirrors should_execute_tile / should_check_tile for the "dashboard-interval" trigger: those
+    are the only cases in which a tick makes a tile do anything."""
+    mode = (tile.get("load") or {}).get("mode", "load_once")
+    return {"timer": bool(tile.get("exec")) and mode in ("interval", "always"),
+            "async": tile_is_async(tile)}
+
+
+# card.timestamp: runs in the browser whenever a tile's content is replaced. Only a result counts
+# as an update — not the placeholder shown before a tile's first run, nor the working indicator
+# shown while one is in flight (a keep_previous tile keeps its content, and so its time, then).
+_TILE_STAMP = """
+function (children) {
+    var skip = window.dash_clientside.no_update;
+    var cls = children && children.props ? String(children.props.className || "") : "";
+    if (!children || cls.indexOf("sbi-building") !== -1 || cls.indexOf("stratabi-placeholder") !== -1) {
+        return [skip, skip];
+    }
+    var now = new Date();
+    return ["Updated " + now.toLocaleTimeString(), now.toLocaleString()];
+}
+"""
+
+dash.clientside_callback(
+    _TILE_STAMP,
+    Output({"type": "tile-stamp", "tile_id": MATCH}, "children"),
+    Output({"type": "tile-stamp", "tile_id": MATCH}, "title"),
+    Input({"type": "tile-content", "tile_id": MATCH}, "children"),
+)
+
+
+# Runs in the browser on every tick, once per tile. No request is made unless it returns a value.
+_TICK_GATE = """
+function (n, period, meta, status, sent, ack) {
+    var skip = window.dash_clientside.no_update;
+    if (!n || !meta) { return skip; }
+    var active = ["REQUESTED", "QUEUED", "PENDING", "RUNNING", "PROCESSING"]
+        .indexOf(String(status || "").toUpperCase()) !== -1;
+    // Does this tile use the clock right now? Interval / always tiles do. An async tile does
+    // while one of its runs is in flight: a tick is how its completion is noticed.
+    if (!(meta.timer || (meta.async && active))) { return skip; }
+    // Has the tile answered the last tick it was sent? If not, that request is still running.
+    // Sending another would make the server do the work twice, and the browser would discard
+    // the first answer the moment the second was sent — so a tile slower than the clock would
+    // never show a result. Wait for the answer instead.
+    // An answer can also be lost (a dropped connection, a 502). So the wait is bounded: five
+    // clock periods, at least a minute, and never longer than a request can live (300 s).
+    var waiting = sent && !(ack && ack.n === sent.n);
+    var limit = Math.min(300000, Math.max(60000, 5 * (period || 0)));
+    if (waiting && Date.now() - sent.t < limit) { return skip; }
+    return {n: n, t: Date.now()};
+}
+"""
+
+dash.clientside_callback(
+    _TICK_GATE,
+    Output({"type": "tile-tick", "tile_id": MATCH}, "data"),
+    Input("dashboard-interval", "n_intervals"),
+    State("dashboard-interval", "interval"),
+    State({"type": "tile-meta", "tile_id": MATCH}, "data"),
+    State({"type": "tile-status-store", "tile_id": MATCH}, "data"),
+    State({"type": "tile-tick", "tile_id": MATCH}, "data"),
+    State({"type": "tile-ack", "tile_id": MATCH}, "data"),
+    prevent_initial_call=True,
+)
 
 
 def _action_done(config, tile_id, trigger, run_data, previous_status, content, status):
@@ -1455,11 +1655,12 @@ def _last_success_result(tile: dict, dashboard_key, runtime_session_id):
     if local_mode():
         return None
     try:
+        from stratabi.core.projection import columns_for_block
         from stratabi.core.s3_loader import load_result_from_status
         from stratabi.core.status_store import last_succeeded_for_tile
         item = last_succeeded_for_tile(dashboard_key=dashboard_key, runtime_session_id=runtime_session_id,
                                        tile_id=tile.get("id"))
-        return load_result_from_status(item) if item else None
+        return load_result_from_status(item, columns=columns_for_block(tile.get("block"))) if item else None
     except Exception:  # noqa: BLE001 — no fallback is fine; the placeholder shows
         return None
 
@@ -1481,9 +1682,10 @@ def _with_resolved_triggers(tile: dict, config: dict) -> dict:
     return tile if resolved == list(names) else {**tile, "triggered_by": resolved}
 
 
-def _update_tile_impl(config, _refresh, _tick, trigger_data, run_data, inputs, active_dashboard, runtime_session, tile_status_store, tile_component_id, url_search):
+def _update_tile_impl(config, _refresh, _tick, trigger_data, run_data, inputs, active_dashboard, runtime_session, tile_status_store, tile_component_id, url_search, tile_run=None, info=None):
     if not config:
-        return html.Div("Dashboard config not loaded", className="text-muted"), dash.no_update
+        # sbi-transient: an in-between state of a page change - shown only if it lasts (CSS).
+        return html.Div("Dashboard config not loaded", className="text-muted sbi-transient"), dash.no_update
     
     runtime_session_id = None
     if isinstance(runtime_session, dict):
@@ -1492,13 +1694,13 @@ def _update_tile_impl(config, _refresh, _tick, trigger_data, run_data, inputs, a
     tile = get_tile_by_id(config, tile_component_id["tile_id"])
 
     if not tile:
-        return html.Div("Tile not found", className="text-danger"), dash.no_update
+        return html.Div("Tile not found", className="text-danger sbi-transient"), dash.no_update
 
     # Static tiles (no exec) are rendered into the grid at build time; nothing to do here.
     if not tile.get("exec"):
         return dash.no_update, dash.no_update
 
-    trigger = ctx.triggered_id
+    trigger = _tile_trigger()
 
     should_start_or_reload = should_execute_tile(
         _with_resolved_triggers(tile, config),
@@ -1551,6 +1753,14 @@ def _update_tile_impl(config, _refresh, _tick, trigger_data, run_data, inputs, a
 
     _t0 = time.perf_counter()
     try:
+        # Checking on a run in flight, not starting one. Every other mode works out the same run
+        # id again; "always" mints a new one per call, so it has to be told which run to ask
+        # about — the one this tile started (tile-run-id). Without it the check would start another
+        # run instead, and the tile would run without end and never show a result.
+        poll_run_id = None
+        if (should_poll_existing and not should_start_or_reload
+                and (tile.get("load") or {}).get("mode") == "always"):
+            poll_run_id = tile_run
         result = execute_tile(
             tile,
             effective_inputs,
@@ -1558,7 +1768,10 @@ def _update_tile_impl(config, _refresh, _tick, trigger_data, run_data, inputs, a
             runtime_session_id=runtime_session_id,
             rerun=rerun,
             trigger_kind=trigger_kind,
+            poll_run_id=poll_run_id,
         )
+        if info is not None and isinstance(result, dict) and result.get("run_id"):
+            info["run_id"] = result["run_id"]
         _log_timing("tile", tile.get("id"), _t0, trigger=trigger_kind,
                     exec=(tile.get("exec") or {}).get("type"), dashboard=dashboard_key)
     except ValueError as e:
@@ -1942,14 +2155,23 @@ def toggle_dashboard_controls(pathname, config=None):
 @callback(
     Output("module-active-page-store", "data"),
     Input("url", "pathname"),
-    Input("module-tabs", "active_tab"),
-    Input("module-pagination", "active_page"),
-    Input("module-prev-btn", "n_clicks"),
-    Input("module-next-btn", "n_clicks"),
+    # The module controls exist only while the dashboard page is mounted, but `url` changes on
+    # every page (and once before any page is mounted). Declared optional, a missing control is
+    # None here instead of a "nonexistent object" error in the browser console.
+    Input("module-tabs", "active_tab", allow_optional=True),
+    Input("module-pagination", "active_page", allow_optional=True),
+    Input("module-prev-btn", "n_clicks", allow_optional=True),
+    Input("module-next-btn", "n_clicks", allow_optional=True),
     State("module-active-page-store", "data"),
     prevent_initial_call=True,
 )
 def update_module_page(pathname, active_tab, active_page, prev_clicks, next_clicks, current_page_id):
+    if active_tab is None and active_page is None and prev_clicks is None and next_clicks is None:
+        # The controls are not on screen (mounted, the pagination and the buttons always have a
+        # value): the dashboard page is not up. Nothing to switch — exactly what happened before,
+        # when the browser refused to run this callback in that state.
+        raise PreventUpdate
+
     module_id = parse_app_module_id(pathname)
     if not module_id:
         return None

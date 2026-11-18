@@ -16,6 +16,12 @@ Layout
 - Many controls? Stack them in a left column: same row, "position": {"stack": "controls", "width": 3},
   main content to the right (width 9, or 6 + a 3-wide KPI stack). Use this by default when there
   are 3+ inputs and the user didn't ask for another layout.
+- A compact, form-like control group (only when asked for tighter controls, or in a narrow stack
+  of 4+ inputs): give each control "card": {"visible": false, "border": "top"} on the first,
+  "middle" on those between and "bottom" on the last, so the stack reads as one box. Label each
+  in its config instead of a title: "label": "Region", "label_position": "left",
+  "label_width": "6rem". The control that submits takes
+  "controls": {"run_button": true, "run_position": "right"}.
 - Start with a one-line intro markdown tile (## Title + one sentence). Don't repeat the tile title
   inside its markdown.
 - Give charts and tables an explicit height string ("320px", "40vh") so rows line up.
@@ -31,7 +37,10 @@ Tiles
   module's ui.card_style "match" does this).
 - Lists and views that re-read data: "controls": {"run_button": true, "run_icon": "refresh"};
   actions keep the default ▷. Action (manual) tiles get a "placeholder" explaining what ▷ does.
-- Async tiles that refresh in place: "load": {"keep_previous": true}.
+- Async tiles that refresh in place: "load": {"keep_previous": true}. On a timer:
+  "load": {"mode": "interval", "interval_ms": 60000, "keep_previous": true}.
+- A tile that refreshes on a timer can say how fresh it is: "card": {..., "timestamp": true}
+  (small "Updated 3:25 PM" at the foot of the card). Not on static tiles.
 - Tables that people will export: "artifact": {"download": true}.
 
 Common mistakes that fail validation or look broken

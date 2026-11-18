@@ -11,8 +11,8 @@ What it creates:
 - **Athena + Glue:** a Glue catalog database and sharded Athena workgroups (`<name_prefix>-wg-NN`).
 - **Lambdas:** `<name_prefix>-athena-async` (async Athena runner) and `<name_prefix>-status-writer`
   (module/tile run status), with an awswrangler layer.
-- **DynamoDB:** tile status, module registry, source registry, and the dashboard **git registry**
-  (dashboards-as-code: `stratactl dashboards … --git-registered`).
+- **DynamoDB:** tile status, module registry, source registry, and the external HTML block
+  registry (blocks that modules install).
 - **IAM:** the Lambda role, and a `<name_prefix>-local-runtime` policy + assumable role with exactly
   the permissions the local app needs.
 

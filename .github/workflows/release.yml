@@ -21,13 +21,14 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install build tooling
-        run: python -m pip install --upgrade build twine pytest ruff
+        run: python -m pip install --upgrade build twine pytest ruff jsonschema
       - name: Lint — undefined names (F821)
         # Catches references to functions/vars that don't exist (e.g. a stripped
         # helper still called from a page) BEFORE we ship. Gating, not advisory.
         run: python -m ruff check --select F821 stratabi
       - name: Tests
-        run: python -m pytest -q || echo "no tests yet"
+        # Gating: tests/test_edition_boundary.py is what keeps Enterprise-only code out of a release.
+        run: python -m pytest -q
       - name: Build wheel + sdist
         run: python -m build
       - name: Validate artifacts
@@ -76,8 +77,7 @@ jobs:
 
   # Publish the wheel + sdist to PyPI via Trusted Publishing (OIDC — no API token).
   # Gated by the `pypi` GitHub Environment: add required reviewers so a human approves
-  # each release. Enable after registering the Trusted Publisher on PyPI (see
-  # ../stratabi/docs/internal/publish/pypi-publishing.md). Bundle signing (the
+  # each release. Enable after registering the Trusted Publisher on PyPI. Bundle signing (the
   # data-plane module release manifest) is separate and stays manual for now.
   publish-pypi:
     needs: build-and-validate

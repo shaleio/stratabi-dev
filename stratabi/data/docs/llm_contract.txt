@@ -30,10 +30,12 @@ Load rules:
 * load.mode controls when work is allowed to start or restart.
 * Default mode should normally be load_once.
 * load_once: run once for the stable dashboard/session/tile/query combination; interval polling may check status but should not create new work.
-* interval: may create new work on interval buckets.
+* interval: may create new work on interval buckets (one run per load.interval_ms).
 * input: may create new work when input state changes.
 * manual: may create new work only when triggered.
-* always: creates new work every render cycle; use sparingly.
+* always: creates new work every render cycle, including every tick of the page clock; use sparingly. A synchronous tile re-reads on each tick. An async tile runs one run after another (the next starts once the previous result has been shown) — give it "keep_previous": true so the result stays on screen in between.
+* An async tile that refreshes on a fixed cadence uses "load": {"mode": "interval", "interval_ms": N, "keep_previous": true}, with N comfortably longer than the run takes plus two ticks of settings.interval_ms (e.g. settings.interval_ms 5000 and N 60000).
+* card.timestamp: true shows when a tile's content was last updated, in small faint print at the bottom of the card; useful on tiles that refresh.
 
 Exec rules:
 
@@ -62,7 +64,10 @@ Runtime artifact rules:
 Blocks:
 
 * plotly: block.config.figure is raw Plotly JSON with optional @column bindings.
-* plotly_resampler: same as plotly, optimized for large datasets.
+* plotly_resampler: same as plotly, for long series (100k to millions of points): each line trace is drawn from at most config.max_points (default 2000) representative points that keep every peak and trough, and zooming redraws the visible window in full detail. Prefer it for any time series that can grow large.
+* plotly: a line trace longer than 200,000 points is downsampled the same way automatically (config.resample: false keeps every point; marker-only traces are never downsampled).
+* table: sends at most config.max_rows rows to the browser (default 100000; 0 = no limit) and says so; aggregate or filter in the query for anything larger.
+* Wide parquet results: a plotly / plotly_resampler tile loads only the columns its figure binds (@column), and a table with column_defs loads only their fields when the definitions are plain (field, headerName, sizing, sort and filter keys; no valueGetter, cellRenderer or column groups). Other columns are never downloaded.
 * table: renders dataframe results in a table/grid.
 * input_select: block.config maps to a selector component.
 * input_range: block.config maps to a range/slider-style component.

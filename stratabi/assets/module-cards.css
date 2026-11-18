@@ -18,8 +18,25 @@
 
 /* keep_previous tiles: small status badge above the last successful result (empty = hidden). */
 .sbi-tile-badge:empty { display: none; }
-.sbi-tile-badge { margin: 0 0 .4rem; line-height: 1; }
+.sbi-tile-badge { margin: 0; line-height: 1; }
 .sbi-tile-badge .badge { font-weight: 500; white-space: normal; text-align: left; }
+/* The working badge of a keep_previous tile ("Extracting…") comes and goes with every run. In the
+   flow it pushed the content down and the card changed height each time. It floats over the
+   card's top-right corner instead — in the header's free end when the card has one — and lets
+   clicks through to whatever is under it. */
+.sbi-tile-badge > .sbi-building-badge { position: absolute; top: .55rem; right: .65rem; z-index: 5; max-width: 60%;
+                                        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+                                        pointer-events: none; box-shadow: 0 1px 5px rgba(0, 0, 0, .35); }
+/* Before a tile's first result its content is itself the working indicator: no second one. */
+.sbi-tile-badge:has(~ * .sbi-building) > .sbi-building-badge { display: none; }
+/* An invisible card is usually one control in a tight stack: a word would cover the control or its
+   button. There the badge is just a small pulsing dot in the corner. */
+.sbi-plain { position: relative; }
+.sbi-plain > .sbi-tile-badge > .sbi-building-badge { top: .15rem; right: .15rem; width: .6rem; height: .6rem; padding: 0;
+                                                     font-size: 0; border-radius: 50%; max-width: none; }
+/* The "stale" notice after a failed run stays in the flow: it is rare, it stays until the next
+   success, and its text (the error) has to be readable. */
+.sbi-tile-badge > .badge:not(.sbi-building-badge) { display: inline-block; margin-bottom: .4rem; }
 
 /* Building indicator: a working-word badge + a quiet "Refresh to check" hint (async/initial tiles). */
 .sbi-building { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; padding: .15rem 0; }
@@ -54,3 +71,62 @@
                    border-left: 4px solid var(--bs-danger, #dc3545); color: var(--bs-body-color); }
 .alert.sbi-error .fw-semibold { color: var(--bs-danger, #dc3545); }
 .alert.sbi-error .sbi-error-text p:last-child { margin-bottom: 0; }
+
+/* ---- Invisible cards: tile.card.visible = false (schema 1.8.0) ------------------------------
+   The tile is a plain container on the page. Stacked plain tiles sit close together; card.border
+   draws chosen edges so a run of them reads as one box:
+     top     top + sides   (first of a group)
+     middle  sides only
+     bottom  bottom + sides (last of a group)
+     all     a single boxed tile */
+.sbi-plain { padding: 0; margin: 0 0 .4rem; }
+.sbi-plain-title { font-size: .8rem; font-weight: 600; letter-spacing: .02em; margin: 0 0 .2rem;
+                   color: var(--bs-secondary-color, inherit); }
+.sbi-plain-bordered { border: 0 solid var(--bs-border-color, rgba(127, 127, 127, .35)); padding: .3rem .75rem; margin-bottom: 0; }
+.sbi-border-top    { border-width: 1px 1px 0 1px; border-radius: .5rem .5rem 0 0; padding-top: .7rem; }
+.sbi-border-middle { border-width: 0 1px; }
+.sbi-border-bottom { border-width: 0 1px 1px 1px; border-radius: 0 0 .5rem .5rem; padding-bottom: .7rem; margin-bottom: 1rem; }
+.sbi-border-all    { border-width: 1px; border-radius: .5rem; padding: .7rem .75rem; margin-bottom: 1rem; }
+/* A slider's always-on value bubble hangs below it; a card's padding hides that, a plain tile needs room. */
+.sbi-plain:has(.dash-slider-tooltip.always-visible) { padding-bottom: 1.5rem; }
+.row.sbi-row-plain  { margin-bottom: .4rem; }
+.row.sbi-row-joined { margin-bottom: 0; }
+.row.sbi-row-plain > [class*="col"] > .sbi-plain:last-child { margin-bottom: 0; }
+.row.sbi-row-plain > [class*="col"] > .sbi-border-bottom:last-child,
+.row.sbi-row-plain > [class*="col"] > .sbi-border-all:last-child { margin-bottom: .6rem; }
+
+/* ---- Run button on the control's own line: controls.run_position = left | right (1.8.0) ---- */
+.sbi-inline-row { display: flex; align-items: center; gap: .5rem; }
+.sbi-inline-row-end { align-items: flex-end; }
+.sbi-inline-main { flex: 1 1 auto; min-width: 0; }
+.sbi-run-inline { flex: none; }
+
+/* ---- Input labels: config.label + config.label_position = left | top (1.8.0) ---------------- */
+.sbi-input-inline { display: flex; align-items: center; gap: .6rem; }
+.sbi-input-inline-top { align-items: flex-start; }
+.sbi-input-inline-top > .sbi-input-label { padding-top: .35rem; }
+.sbi-input-inline > .sbi-input-control { flex: 1 1 auto; min-width: 0; }
+.sbi-input-label { flex: none; max-width: 50%; font-size: .9rem; }
+.sbi-input-label p { margin: 0; }
+.sbi-input-labelled > .sbi-input-label { max-width: none; margin-bottom: .2rem; }
+
+/* ---- "Updated <time>" at the foot of a card: tile.card.timestamp (1.10.0) --------------------- */
+.sbi-tile-stamp { font-size: .7rem; line-height: 1.2; opacity: .5; white-space: nowrap; min-height: .85rem;
+                  color: var(--bs-secondary-color, inherit); user-select: none; }
+
+/* Page, dashboard and app-tab changes (CSS only - nothing in Python waits for this).
+   While a page changes, Dash briefly runs callbacks against the old or the new layout: tiles can
+   show an interim message, and the console can log "nonexistent object" errors for tiles that
+   have just been replaced. New content fades in, so that moment reads as a transition:
+   - a new dashboard or app page fades its grid in (.sbi-grid is keyed by what it shows, so it
+     remounts on a change and not on a refresh - timers and results never flicker);
+   - a route change fades the whole page in;
+   - an interim tile message (.sbi-transient) stays invisible for 0.6 s and shows only if the
+     state lasts that long - a genuine problem still shows, a passing one never does. */
+@keyframes sbi-fade-in { from { opacity: 0; } to { opacity: 1; } }
+.sbi-grid, #_pages_content > * { animation: sbi-fade-in .2s ease-out both; }
+.sbi-transient { animation: sbi-fade-in .2s ease-out .6s both; }
+@media (prefers-reduced-motion: reduce) {
+  .sbi-grid, #_pages_content > * { animation: none; }
+  .sbi-transient { animation: sbi-fade-in 0s linear .6s both; }   /* still hidden while brief; no fade */
+}

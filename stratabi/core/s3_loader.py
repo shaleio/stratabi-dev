@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import io
 import json
 import logging
 import os
 import re
+import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone, timedelta, date
 from io import BytesIO, StringIO
@@ -16,6 +18,7 @@ import base64
 from urllib.parse import urlparse
 
 from boto3.dynamodb.conditions import Key
+from botocore.config import Config
 from dash import html
 
 from stratabi.core.config import config
@@ -23,7 +26,9 @@ from stratabi.core.config import config
 
 logger = logging.getLogger(__name__)
 
-s3 = boto3.client("s3")
+# Room for the parallel ranged reads of a column read (S3RangeFile.prefetch) from several request
+# threads at once; botocore's default pool is 10 connections.
+s3 = boto3.client("s3", config=Config(max_pool_connections=32))
 
 # dynamodb resource is created lazily (not at import) with an explicit region so
 # importing this module — and anything that imports it, e.g. stratabi.core.runner —
@@ -137,11 +142,26 @@ def load_bytes_from_s3(location: str, bucket: str | None = None) -> bytes:
     return obj["Body"].read()
 
 
-def load_dataframe_from_s3(location: str, bucket: str | None = None):
-    resolved_bucket, key = parse_s3_location(location, bucket)
-    obj = s3.get_object(Bucket=resolved_bucket, Key=key)
+def load_dataframe_from_s3(location: str, bucket: str | None = None, columns: list[str] | None = None):
+    """A CSV or parquet result as a DataFrame.
 
+    columns: the columns the caller reads (core/projection.py). From a parquet result only those
+    are downloaded and loaded; the rest are skipped. CSV is always read whole (every byte has to
+    be parsed to find the columns). STRATABI_COLUMN_PROJECTION=0 reads every column.
+    """
+    resolved_bucket, key = parse_s3_location(location, bucket)
     lower_key = key.lower()
+
+    if columns and lower_key.endswith(".parquet") and column_projection_enabled():
+        try:
+            df = read_parquet_columns(s3, resolved_bucket, key, columns)
+            if df is not None:
+                return df
+        except Exception as e:  # noqa: BLE001 — the whole-object read below still works
+            logger.warning("Column read of %s failed (%s: %s); reading the whole object",
+                           s3_uri(resolved_bucket, key), type(e).__name__, e)
+
+    obj = s3.get_object(Bucket=resolved_bucket, Key=key)
 
     if lower_key.endswith(".csv"):
         return pd.read_csv(StringIO(obj["Body"].read().decode("utf-8")))
@@ -150,6 +170,195 @@ def load_dataframe_from_s3(location: str, bucket: str | None = None):
         return pd.read_parquet(BytesIO(obj["Body"].read()))
 
     raise ValueError(f"Unsupported dataframe format for S3 location: {s3_uri(resolved_bucket, key)}")
+
+
+# ---------------------------------------------------------------------
+# Column projection: download only the columns a block reads
+# ---------------------------------------------------------------------
+
+_TAIL_BYTES = 1 << 20      # first GET: the object's last 1 MiB - all of a small result, and the
+                           # parquet footer (schema + where each column's bytes are) of a big one
+_PART_BYTES = 8 << 20      # column bytes come in parallel ranged GETs of at most 8 MiB
+_GAP_BYTES = 1 << 16       # column chunks closer than 64 KiB are fetched as one range
+_FETCH_THREADS = 4
+
+
+def column_projection_enabled() -> bool:
+    return os.getenv("STRATABI_COLUMN_PROJECTION", "1").strip().lower() not in ("0", "false", "off", "no")
+
+
+class S3RangeFile(io.RawIOBase):
+    """A read-only, seekable file over one S3 object that downloads only what is read.
+
+    The first GET takes the object's tail (the whole object when it is small); `prefetch`
+    downloads byte ranges ahead, in parallel; any other read is one ranged GET. Every GET after
+    the first names the first one's ETag (IfMatch), so an object replaced mid-read fails instead
+    of mixing two versions. Needs nothing beyond s3:GetObject.
+    """
+
+    def __init__(self, client, bucket: str, key: str, tail_bytes: int = _TAIL_BYTES):
+        super().__init__()
+        self._client, self._bucket, self._key = client, bucket, key
+        resp = client.get_object(Bucket=bucket, Key=key, Range=f"bytes=-{tail_bytes}")
+        body = resp["Body"].read()
+        content_range = str(resp.get("ContentRange") or "")  # "bytes 1024-2047/2048"
+        # A store that ignores Range answers with the whole object and no Content-Range.
+        self.size = int(content_range.rsplit("/", 1)[1]) if "/" in content_range else len(body)
+        self._etag = resp.get("ETag")
+        self._tail_start = self.size - len(body)
+        self._segments: list[tuple[int, bytes]] = [(self._tail_start, body)]  # sorted, disjoint
+        self._pos = 0
+        self._lock = threading.Lock()
+        self.requests, self.bytes_fetched = 1, len(body)
+
+    def readable(self) -> bool:
+        return True
+
+    def seekable(self) -> bool:
+        return True
+
+    def tell(self) -> int:
+        return self._pos
+
+    def seek(self, offset: int, whence: int = io.SEEK_SET) -> int:
+        base = {io.SEEK_SET: 0, io.SEEK_CUR: self._pos, io.SEEK_END: self.size}[whence]
+        self._pos = max(0, base + offset)
+        return self._pos
+
+    def read(self, size: int | None = -1) -> bytes:
+        end = self.size if size is None or size < 0 else min(self.size, self._pos + size)
+        data = self._read(self._pos, end) if end > self._pos else b""
+        self._pos += len(data)
+        return data
+
+    def readall(self) -> bytes:
+        return self.read(-1)
+
+    def readinto(self, buffer) -> int:
+        data = self.read(len(buffer))
+        memoryview(buffer).cast("B")[:len(data)] = data
+        return len(data)
+
+    def prefetch(self, ranges) -> None:
+        """Download the byte ranges [start, end) now, in parallel parts, so reading them later
+        costs no request."""
+        parts = []
+        for start, end in _coalesce(ranges, self._tail_start):
+            parts.extend((s, min(end, s + _PART_BYTES)) for s in range(start, end, _PART_BYTES))
+        if not parts:
+            return
+        with ThreadPoolExecutor(max_workers=min(_FETCH_THREADS, len(parts))) as pool:
+            fetched = list(pool.map(lambda part: (part[0], self._get(*part)), parts))
+        self._segments = sorted(self._segments + fetched, key=lambda seg: seg[0])
+
+    def _get(self, start: int, end: int) -> bytes:
+        kwargs = {"Bucket": self._bucket, "Key": self._key, "Range": f"bytes={start}-{end - 1}"}
+        if self._etag:
+            kwargs["IfMatch"] = self._etag
+        data = self._client.get_object(**kwargs)["Body"].read()
+        if len(data) != end - start:
+            raise OSError(f"{s3_uri(self._bucket, self._key)}: asked for bytes {start}-{end - 1}, "
+                          f"got {len(data)} bytes")
+        with self._lock:
+            self.requests += 1
+            self.bytes_fetched += len(data)
+        return data
+
+    def _read(self, start: int, end: int) -> bytes:
+        pieces, pos = [], start
+        for seg_start, data in self._segments:
+            seg_end = seg_start + len(data)
+            if seg_end <= pos:
+                continue
+            if seg_start >= end:
+                break
+            if seg_start > pos:
+                pieces.append(self._get(pos, seg_start))
+                pos = seg_start
+            stop = min(end, seg_end)
+            pieces.append(memoryview(data)[pos - seg_start:stop - seg_start])
+            pos = stop
+            if pos >= end:
+                break
+        if pos < end:
+            pieces.append(self._get(pos, end))
+        return b"".join(pieces)
+
+
+def _coalesce(ranges, limit: int) -> list[tuple[int, int]]:
+    """Ranges clipped to [0, limit), sorted, with neighbours closer than _GAP_BYTES merged."""
+    merged: list[list[int]] = []
+    for start, end in sorted((max(0, s), min(e, limit)) for s, e in ranges):
+        if start >= end:
+            continue
+        if merged and start <= merged[-1][1] + _GAP_BYTES:
+            merged[-1][1] = max(merged[-1][1], end)
+        else:
+            merged.append([start, end])
+    return [(s, e) for s, e in merged]
+
+
+def _leaf_count(arrow_type) -> int:
+    """How many parquet leaf columns one arrow field is stored as."""
+    import pyarrow as pa
+
+    if isinstance(arrow_type, pa.ExtensionType):
+        return _leaf_count(arrow_type.storage_type)
+    if pa.types.is_struct(arrow_type):
+        return sum(_leaf_count(arrow_type.field(i).type) for i in range(arrow_type.num_fields))
+    if pa.types.is_map(arrow_type):
+        return _leaf_count(arrow_type.key_type) + _leaf_count(arrow_type.item_type)
+    if pa.types.is_list(arrow_type) or pa.types.is_large_list(arrow_type) or pa.types.is_fixed_size_list(arrow_type):
+        return _leaf_count(arrow_type.value_type)
+    return 1
+
+
+def _column_chunk_ranges(parquet_file, wanted: set[str]) -> list[tuple[int, int]] | None:
+    """Byte ranges of every column chunk of the top-level columns `wanted`, or None when the
+    file's layout is not the one expected (pyarrow then fetches what it reads, range by range)."""
+    schema, meta = parquet_file.schema_arrow, parquet_file.metadata
+    owners: list[str] = []  # leaf column i belongs to top-level column owners[i] (depth-first)
+    for field in schema:
+        owners.extend([field.name] * _leaf_count(field.type))
+    if len(owners) != meta.num_columns:
+        return None
+    ranges = []
+    for g in range(meta.num_row_groups):
+        group = meta.row_group(g)
+        for i, owner in enumerate(owners):
+            if owner not in wanted:
+                continue
+            chunk = group.column(i)
+            start = chunk.data_page_offset
+            if chunk.has_dictionary_page and chunk.dictionary_page_offset:
+                start = min(start, chunk.dictionary_page_offset)
+            ranges.append((start, start + chunk.total_compressed_size))
+    return ranges
+
+
+def read_parquet_columns(client, bucket: str, key: str, columns) -> pd.DataFrame | None:
+    """The `columns` of a parquet object that it has (plus its stored index), downloading only
+    their bytes. None when it has none of them: the caller reads the whole object, so a missing
+    column fails the way it always has (the binder's "Column 'x' not found")."""
+    import pyarrow.parquet as pq
+
+    source = S3RangeFile(client, bucket, key)
+    parquet_file = pq.ParquetFile(source)
+    wanted = set(columns)
+    keep = [name for name in parquet_file.schema_arrow.names if name in wanted]
+    if not keep:
+        return None
+    index = [c for c in ((parquet_file.schema_arrow.pandas_metadata or {}).get("index_columns") or [])
+             if isinstance(c, str)]  # a RangeIndex is stored as metadata, not as a column
+    ranges = _column_chunk_ranges(parquet_file, set(keep) | set(index))
+    if ranges is not None:
+        source.prefetch(ranges)
+    # pandas reads it as it reads a whole object (dtypes, index, attrs), from the bytes fetched.
+    df = pd.read_parquet(source, columns=keep)
+    logger.debug("Read %d of %d columns of %s: %d requests, %d of %d bytes", len(keep),
+                 len(parquet_file.schema_arrow.names), s3_uri(bucket, key), source.requests,
+                 source.bytes_fetched, source.size)
+    return df
 
 
 def load_markdown_from_s3(location: str, bucket: str | None = None) -> str:
@@ -184,7 +393,8 @@ def load_image_data_uri_from_s3(location: str, bucket: str | None = None) -> str
 # Main Result Loader
 # ---------------------------------------------------------------------
 
-def load_result_from_status(status: dict):
+def load_result_from_status(status: dict, columns: list[str] | None = None):
+    """columns: for a dataframe result, the columns the block reads (load_dataframe_from_s3)."""
     result_kind = status.get("result_kind")
     result_format = status.get("result_format")
     result_s3_key = status.get("result_s3_key")
@@ -200,7 +410,7 @@ def load_result_from_status(status: dict):
         }
 
     if result_kind == "dataframe":
-        return load_dataframe_from_s3(result_s3_key, bucket=result_bucket)
+        return load_dataframe_from_s3(result_s3_key, bucket=result_bucket, columns=columns)
 
     if result_format == "json":
         return load_json_from_s3(result_s3_key, bucket=result_bucket)
@@ -230,13 +440,15 @@ def load_result_from_status(status: dict):
     }
 
 
-def load_result_from_s3(result_s3_location: str, bucket: str | None = None):
+def load_result_from_s3(result_s3_location: str, bucket: str | None = None, columns: list[str] | None = None):
     """
     Direct cache loader.
 
     Accepts:
       - s3://external-bucket/path/file.parquet
       - runtime/test/file.parquet, defaulting to system bucket
+
+    columns: for a dataframe result, the columns the block reads (load_dataframe_from_s3).
     """
 
     resolved_bucket, key = parse_s3_location(result_s3_location, bucket)
@@ -244,7 +456,7 @@ def load_result_from_s3(result_s3_location: str, bucket: str | None = None):
     resolved_location = s3_uri(resolved_bucket, key)
 
     if lower_key.endswith((".parquet", ".csv")):
-        return load_dataframe_from_s3(key, bucket=resolved_bucket)
+        return load_dataframe_from_s3(key, bucket=resolved_bucket, columns=columns)
 
     if lower_key.endswith(".json"):
         return load_json_from_s3(key, bucket=resolved_bucket)
@@ -770,79 +982,6 @@ def load_dashboard_json(
     return json.loads(body)
 
 
-# ---------------------------------------------------------------------
-# Git registry overlay: the set of dashboards version-controlled via git
-# (the StrataCTL `dashboards` commands scan this table). GLOBAL/DASHBOARD#<key>
-# overlay shape. No UI in the developer edition — register via the CLI.
-# ---------------------------------------------------------------------
-def is_dashboard_git_registered(dashboard_key: str) -> bool:
-    table = _get_table("STRATABI_DASHBOARD_GIT_REGISTRY")
-    if table is None or not dashboard_key:
-        return False
-
-    try:
-        resp = table.get_item(
-            Key={
-                "pk": "GLOBAL",
-                "sk": f"DASHBOARD#{dashboard_key}",
-            }
-        )
-        return "Item" in resp
-    except Exception:
-        return False
-
-
-def put_dashboard_git_registered(
-    dashboard_key: str,
-    *,
-    label: str | None = None,
-    registered_by: str | None = None,
-) -> None:
-    table = _get_table("STRATABI_DASHBOARD_GIT_REGISTRY")
-    if table is None:
-        raise RuntimeError("STRATABI_DASHBOARD_GIT_REGISTRY is not configured.")
-
-    dashboard_id = dashboard_id_from_value(dashboard_key)
-    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-    item = {
-        "pk": "GLOBAL",
-        "sk": f"DASHBOARD#{dashboard_key}",
-        "dashboard_key": dashboard_key,
-        "s3_key": dashboard_key,
-        "dashboard_id": dashboard_id,
-        "registered_at": now,
-    }
-
-    if label:
-        item["label"] = label
-    if registered_by:
-        item["registered_by"] = registered_by
-
-    table.put_item(Item=item)
-
-
-def delete_dashboard_git_registered(dashboard_key: str) -> None:
-    table = _get_table("STRATABI_DASHBOARD_GIT_REGISTRY")
-    if table is None:
-        return
-
-    table.delete_item(
-        Key={
-            "pk": "GLOBAL",
-            "sk": f"DASHBOARD#{dashboard_key}",
-        }
-    )
-
-
-def list_dashboard_git_registered() -> list[dict[str, Any]]:
-    """All git-registered dashboards (what the StrataCTL version-controls)."""
-    table = _get_table("STRATABI_DASHBOARD_GIT_REGISTRY")
-    if table is None:
-        return []
-    return _query_registry_items(table, pk_value="GLOBAL")
-
-
 def save_dashboard_json(
     dashboard_id: str,
     dashboard_config: dict[str, Any],
@@ -853,17 +992,14 @@ def save_dashboard_json(
 ) -> str:
     bucket = get_system_bucket()
 
-    # Git-managed identity is stable: if the dashboard being edited is registered
-    # for git, overwrite its existing artifact in place rather than minting a new
-    # timestamped/uuid key. Otherwise keep the create-new-artifact behavior.
-    if existing_key and is_dashboard_git_registered(existing_key):
-        key = existing_key
-    else:
-        key = _dashboard_key_for_new_save(
-            dashboard_id,
-            user_id=user_id,
-            global_dashboard=global_dashboard,
-        )
+    # Every save is a new artifact (timestamped key). `existing_key` is accepted for the Builder's
+    # sake and not used: keeping a saved dashboard's key stable is what git-registered dashboards
+    # (StrataBI Enterprise) do.
+    key = _dashboard_key_for_new_save(
+        dashboard_id,
+        user_id=user_id,
+        global_dashboard=global_dashboard,
+    )
 
     s3.put_object(
         Bucket=bucket,

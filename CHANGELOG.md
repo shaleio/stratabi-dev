@@ -2,6 +2,70 @@
 
 All notable changes. Versions follow `stratabi/__init__.py`.
 
+## [Unreleased]
+
+**Runtime parity with StrataBI core 1.8.0 + its unreleased large-data work** — dashboard schema
+**1.11.0**. Dashboards and module pages written here render the way they will in Enterprise.
+
+### Added
+- **Compact controls** (schema 1.8.0): invisible cards (`card.visible: false`, `card.border` to box
+  a group), the run button beside its control (`controls.run_position`), labels beside inputs
+  (`label_position` / `label_width`).
+- **External HTML blocks** (schema 1.9.0): a `raw_html` tile can name an installed block
+  (`config.extension = {module_id, block, version}`), rendered in a sealed, network-less frame from
+  checksummed files. New data-plane table `<prefix>_external_blocks` (read-only for the local
+  runtime; `STRATABI_EXTERNAL_BLOCKS_TABLE` in the `.env` preview). There is no access control in
+  this edition, and a block renders once installed in your data plane (no draft previews).
+- **`card.timestamp`** (schema 1.10.0): "Updated <time>" at the foot of a tile, in your clock.
+- **`/dashboard/<id>` deep links** work (the route was parsed but never registered, so it 404'd).
+
+### Performance (large data)
+- Bound columns reach Plotly as NumPy arrays, not Python lists (5M points: 21 s → about 1 s).
+- `plotly_resampler` is rebuilt on MinMaxLTTB (`tsdownsample`): at most `max_points` (2,000) per
+  line trace, and **zooming redraws the visible window in full detail**. Spills for zoom go to
+  `STRATABI_RESAMPLE_DIR` (default: your temp folder).
+- `plotly` line traces longer than 200,000 points (`STRATABI_PLOTLY_AUTO_RESAMPLE`) are drawn the
+  same way; `resample: false` keeps every point.
+- `table`: at most `max_rows` (100,000; `STRATABI_TABLE_MAX_ROWS`) rows go to the browser, with a
+  note.
+- Only the columns a chart binds (or a table's plain `column_defs` name) are read from a parquet
+  result, by ranged S3 GETs; `STRATABI_COLUMN_PROJECTION=0` turns it off.
+- Dependencies: `plotly-resampler` removed; `tsdownsample`, `orjson`, `numpy` listed directly
+  (they came in through it before).
+
+### Fixed
+- A tile slower than the page clock now shows its result (each tile takes ticks through a gate and
+  answers one before the next is sent), and `load.mode: "always"` async tiles poll the run they
+  started instead of starting another on every tick.
+- No "nonexistent object" console errors from module controls when the dashboard page is not
+  mounted.
+- After a Dash upgrade, stale lazily-loaded component chunks no longer bounce navigation to `/`
+  (unfingerprinted component assets revalidate).
+- Page changes fade in, so the brief "Tile not found" / "config not loaded" states between pages
+  are not flashed.
+
+### Security
+- `raw_html` frames keep their sandbox: a dashboard's `sandbox` can adjust flags but not drop the
+  sandbox or combine `allow-scripts` with `allow-same-origin`, unless you set
+  `STRATABI_RAW_HTML_TRUSTED`.
+- Framing policy available (`STRATABI_FRAME_ANCESTORS`, e.g. `'self'` when serving on
+  `--host 0.0.0.0`). Off by default here, so editor preview panes can show the local app.
+
+### Removed
+- **Git-registered dashboards (dashboards-as-code) are a StrataBI Enterprise feature** and are no
+  longer part of this edition: the data plane no longer manages the
+  `<prefix>-dashboard-git-registry` table (an existing table is forgotten by OpenTofu, not
+  deleted — remove it yourself if you no longer want it), `STRATABI_DASHBOARD_GIT_REGISTRY` and
+  the `git_registry_table` output are gone, and every Builder save is a new artifact. Keep your
+  dashboard JSON in your own repository and upload it with `stratabi dashboards push`. The data
+  plane now needs OpenTofu 1.7+.
+
+### Not in this edition (unchanged)
+- Sign-in verification (`auth_mode`, ALB / JWT tokens), RBAC, the `?dev=` developer preview and
+  block drafts (Enterprise StrataDev), public-demo mode, git-registered dashboards.
+  `tests/test_edition_boundary.py` now checks for these, and that the data plane creates no
+  Enterprise registries or hosting resources.
+
 ## [1.7.9] — 2026-11-16
 
 - **Design guide for AI-built dashboards** (`data/docs/design_guide.txt`): outlined cards, a color

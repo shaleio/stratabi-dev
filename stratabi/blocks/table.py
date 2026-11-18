@@ -22,6 +22,15 @@ def _default_aggrid_theme() -> str:
     return "ag-theme-alpine-dark" if theme in _DARK_THEMES else "ag-theme-alpine"
 
 
+def _max_rows(configured) -> int:
+    """Rows a table sends to the browser at most; 0 = no limit."""
+    raw = configured if configured is not None else os.getenv("STRATABI_TABLE_MAX_ROWS", "100000")
+    try:
+        return max(0, int(raw))
+    except (TypeError, ValueError):
+        return 100_000
+
+
 class TableBlock(Block):
     block_type = "table"
 
@@ -59,9 +68,16 @@ class TableBlock(Block):
         # tile so a table block works with no config.
         grid_id = self.config.get("grid_id") or f"grid-{self.tile_id or id(self)}"
 
-        return dag.AgGrid(
+        # AG Grid pages in the browser, so every row is sent. Past `max_rows` (default 100,000;
+        # STRATABI_TABLE_MAX_ROWS) the first rows are shown with a note: a 1M-row result was 97 MB
+        # to the browser and +0.8 GiB on the server, enough to kill workers on a 1 GiB task.
+        total = len(df)
+        max_rows = _max_rows(self.config.get("max_rows"))
+        shown = df.head(max_rows) if max_rows and total > max_rows else df
+
+        grid = dag.AgGrid(
             id=grid_id,
-            rowData=df.to_dict("records"),
+            rowData=shown.to_dict("records"),
             columnDefs=column_defs,
             defaultColDef=default_col_def,
             dashGridOptions={
@@ -80,3 +96,10 @@ class TableBlock(Block):
                 **self.config.get("style", {}),
             },
         )
+        if shown is df:
+            return grid
+        return html.Div([
+            html.Div(f"Showing the first {len(shown):,} of {total:,} rows - download the result for all of them.",
+                     className="text-muted small mb-1 sbi-table-cap"),
+            grid,
+        ])

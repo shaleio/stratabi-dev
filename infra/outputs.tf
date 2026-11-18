@@ -31,6 +31,11 @@ output "module_registry_table" {
   value = aws_dynamodb_table.stratabi_module_registry.name
 }
 
+output "external_blocks_table" {
+  description = "External HTML block registry (STRATABI_EXTERNAL_BLOCKS_TABLE)."
+  value       = aws_dynamodb_table.stratabi_external_blocks.name
+}
+
 output "source_registry_table" {
   value = aws_dynamodb_table.stratabi_source_registry.name
 }
@@ -79,14 +84,9 @@ output "env_file_preview" {
     STRATABI_STATUS_WRITER_LAMBDA_ARN=${aws_lambda_function.stratabi_status_writer.arn}
     STRATABI_TILE_STATUS_TABLE=${aws_dynamodb_table.stratabi_tile_status.name}
     STRATABI_MODULE_REGISTRY_TABLE=${aws_dynamodb_table.stratabi_module_registry.name}
+    STRATABI_EXTERNAL_BLOCKS_TABLE=${aws_dynamodb_table.stratabi_external_blocks.name}
     STRATABI_SOURCE_REGISTRY_TABLE=${aws_dynamodb_table.stratabi_source_registry.name}
-    STRATABI_DASHBOARD_GIT_REGISTRY=${aws_dynamodb_table.stratabi_dashboard_git_registry.name}
     STRATABI_RUNTIME_TABLE_PREFIX=${local.stratabi_runtime_table_prefix}
     STRATABI_STATUS_TTL_SECONDS=86400
   EOT
-}
-
-output "git_registry_table" {
-  description = "Dashboard git registry table (StrataCTL dashboards commands)."
-  value       = aws_dynamodb_table.stratabi_dashboard_git_registry.name
 }

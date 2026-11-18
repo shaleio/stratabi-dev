@@ -65,6 +65,35 @@ def _get_dynamodb():
 #define server
 server = flask.Flask(__name__)
 
+# Dash fingerprints its main bundles (…/dash_core_components.v4_5_3m123.js) but NOT the lazily
+# loaded chunks (…/dcc/async-dropdown.js, async-datepicker.js, …), and serves both with the same
+# max-age. After a Dash upgrade a browser/CDN keeps the OLD chunk under the same URL; the new
+# bundle can't load it, React throws, and Dash's error boundary rolls the page back (in-app
+# navigation bounced to "/"). Unfingerprinted component assets must revalidate.
+import re as _re  # noqa: E402
+
+_FINGERPRINTED = _re.compile(r"\.v\d+(?:_[\w]+)*m\d+\.")  # Dash: <name>.v<ver>m<mtime>.<ext…>
+
+
+@server.after_request
+def _component_asset_caching(resp):
+    path = flask.request.path
+    if path.startswith("/_dash-component-suites/") and not _FINGERPRINTED.search(path):
+        resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
+# Clickjacking: only StrataBI's own origin may frame it, unless the deployment says otherwise
+# (STRATABI_FRAME_ANCESTORS — see core/security_headers.py).
+from stratabi.core.security_headers import apply_frame_policy as _apply_frame_policy  # noqa: E402
+
+
+@server.after_request
+def _frame_policy(resp):
+    _apply_frame_policy(resp.headers)
+    return resp
+
+
 @server.route("/healthz")
 def healthz():
     return {"status": "ok"}, 200
@@ -224,6 +253,10 @@ app.layout = html.Div([
     dcc.Store(id="current-user-id-store"),
     dcc.Store(id="active-dashboard-key-store"),  
     dcc.Store(id="module-active-page-store"),
+    # What the dashboard page shows above its grid (an app's tabs, a preview banner, an error).
+    # It lives here, not on the page, so the callback that loads a dashboard writes only to
+    # components that always exist; the page renders it when it is on screen.
+    dcc.Store(id="module-controls-store"),
     dcc.Store(id="builder-selected-module-context-store", data=[]),
     dcc.Store(id="dashboard-config-store"),   # Stores parsed dashboard JSON
     dcc.Store(id="dashboard-refresh-store"),

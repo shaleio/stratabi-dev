@@ -3,6 +3,7 @@
 
 from dash import dcc, html
 from stratabi.core.base import Block
+from stratabi.blocks._label import with_label
 
 
 def _normalize_options(options):
@@ -91,17 +92,17 @@ class InputSelectBlock(Block):
         }
 
         if component == "dropdown":
-            return dcc.Dropdown(
+            return with_label(dcc.Dropdown(
                 **common_kwargs,
                 multi=cfg.get("multi", False),
                 clearable=cfg.get("clearable", True),
                 placeholder=cfg.get("placeholder"),
-            )
+            ), cfg)
 
         if component == "radio":
-            return dcc.RadioItems(**common_kwargs)
+            return with_label(dcc.RadioItems(**common_kwargs), cfg, top_aligned=True)
 
         if component == "checklist":
-            return dcc.Checklist(**common_kwargs)
+            return with_label(dcc.Checklist(**common_kwargs), cfg, top_aligned=True)
 
         raise ValueError(f"Unknown input_select component: {component}")

@@ -1,9 +1,9 @@
 """Plotly block — renders a Plotly figure, either static (inline `figure`) or bound to a tile's dataframe result via @column references."""
 # stratabi/blocks/plotly.py
 
-from dash import dcc, html
 import plotly.graph_objects as go
 
+from stratabi.core import large_data
 from stratabi.core.base import Block
 from stratabi.core.binder import bind_dataframe
 from stratabi.core.plotly_utils import apply_plotly_template, coerce_dataframe
@@ -30,10 +30,22 @@ class PlotlyBlock(Block):
         else:
             bound_figure = bind_dataframe(themed_figure_spec, df)
 
+        # A line trace longer than STRATABI_PLOTLY_AUTO_RESAMPLE points (200,000) is drawn the
+        # plotly_resampler way - representative points, zoom for detail - instead of shipping every
+        # point to the browser (5M points: 205 MB and minutes in the tab). Marker-only traces are
+        # left whole. "resample": false keeps every point.
+        token = None
+        if self.config.get("resample", True) is not False:
+            max_points = int(self.config.get("max_points") or large_data.DEFAULT_MAX_POINTS)
+            bound_figure, series = large_data.downsample_figure(
+                bound_figure, max_points, threshold=large_data.auto_threshold(), lines_only=True)
+            token = large_data.spill(series, large_data.current_owner(), max_points)
+
         fig = go.Figure(bound_figure)
 
-        return dcc.Graph(
-            figure=fig,
+        return large_data.graph(
+            fig,
+            token,
             config={
                 "responsive": True,
                 "displayModeBar": "hover",

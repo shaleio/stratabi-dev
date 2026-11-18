@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.6.0"
+  required_version = ">= 1.7.0"
 
   required_providers {
     aws = {
@@ -244,34 +244,15 @@ resource "aws_dynamodb_table" "stratabi_tile_status" {
   }
 }
 
-resource "aws_dynamodb_table" "stratabi_dashboard_git_registry" {
-  name         = "${var.name_prefix}-dashboard-git-registry"
-  billing_mode = "PAY_PER_REQUEST"
-
-  hash_key  = "pk"
-  range_key = "sk"
-
-  attribute {
-    name = "pk"
-    type = "S"
-  }
-
-  attribute {
-    name = "sk"
-    type = "S"
-  }
-
-  point_in_time_recovery {
-    enabled = true
-  }
-
-  lifecycle {
-    prevent_destroy = true
-  }
-
-  tags = {
-    Project = "stratabi"
-  }
+# The dashboard git registry (dashboards-as-code) is a StrataBI Enterprise feature and is no
+# longer part of the Developer Edition data plane. A data plane installed before this change
+# keeps its table: it is only removed from OpenTofu's state here, never destroyed, so nothing in
+# it is lost. Delete the "<name_prefix>-dashboard-git-registry" table yourself if you no longer
+# want it. (`removed` blocks need OpenTofu 1.7+. Newer OpenTofu warns that this block has no
+# `lifecycle { destroy = false }`; that form is not accepted before 1.9, and without it OpenTofu
+# forgets the table rather than destroying it.)
+removed {
+  from = aws_dynamodb_table.stratabi_dashboard_git_registry
 }
 
 resource "aws_dynamodb_table" "stratabi_source_registry" {
@@ -300,6 +281,42 @@ resource "aws_dynamodb_table" "stratabi_module_registry" {
 
   attribute {
     name = "module_id"
+    type = "S"
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+
+  tags = {
+    Project = "stratabi"
+  }
+}
+
+# ----------------------------------------------------------------------------
+# External HTML block registry (dashboard schema 1.9.0)
+#
+# Which reusable HTML/JS visualizations ("external blocks") modules have installed in this data
+# plane, and where their files are. A raw_html tile refers to one with config.extension =
+# {module_id, block, version}; the app resolves it here (stratabi/core/external_blocks.py). One
+# row per installed block VERSION, keyed module_id + "<block>#<version>", holding pointers and
+# sha256 checksums only - never HTML, JavaScript, data or credentials. Rows are written by the
+# module installer; the app only reads. Same table as the Enterprise runtime's, so a module's
+# blocks install the same way here.
+# ----------------------------------------------------------------------------
+resource "aws_dynamodb_table" "stratabi_external_blocks" {
+  name         = "${var.name_prefix}_external_blocks"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "module_id"
+  range_key    = "block_version"
+
+  attribute {
+    name = "module_id"
+    type = "S"
+  }
+
+  attribute {
+    name = "block_version"
     type = "S"
   }
 
@@ -601,10 +618,16 @@ data "aws_iam_policy_document" "local_runtime" {
       aws_dynamodb_table.stratabi_module_registry.arn,
       "${aws_dynamodb_table.stratabi_module_registry.arn}/index/*",
       aws_dynamodb_table.stratabi_source_registry.arn,
-      "${aws_dynamodb_table.stratabi_source_registry.arn}/index/*",
-      aws_dynamodb_table.stratabi_dashboard_git_registry.arn,
-      "${aws_dynamodb_table.stratabi_dashboard_git_registry.arn}/index/*"
+      "${aws_dynamodb_table.stratabi_source_registry.arn}/index/*"
     ]
+  }
+
+  # The app only reads the block registry; the module installer writes it.
+  statement {
+    sid       = "ExternalBlockRegistryRead"
+    effect    = "Allow"
+    actions   = ["dynamodb:GetItem", "dynamodb:Query"]
+    resources = [aws_dynamodb_table.stratabi_external_blocks.arn]
   }
 
   statement {
