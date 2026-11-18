@@ -10,19 +10,13 @@
       "block": {
         "type": "markdown",
         "config": {
-          "content": "### Athena-backed sample\n\nTiles below execute SQL against Glue database `stratabi_dev_demo` (the ForgeWorks demo). Each tile has an `exec` of type `athena` and a `query`; the Plotly chart binds result columns via `\"@x\"` / `\"@y\"`. Swap the database + SQL for your own data."
+          "content": "### Athena-backed sample\n\nTiles below execute SQL against Glue database `stratabi_dev_demo` (the ForgeWorks demo). Each tile has an `exec` of type `athena` and a `query`; the KPI cards fill a markdown `template` from their one-row result, and the Plotly charts bind result columns via `\"@x\"` / `\"@y\"`. Swap the database + SQL for your own data."
         }
       }
     },
-    {
-      "id": "kpis",
-      "title": "Key metrics",
-      "position": { "row": 1, "order": 0, "width": 12 },
-      "exec": { "type": "athena", "database": "stratabi_dev_demo" },
-      "load": { "mode": "load_once" },
-      "query": { "sql": "SELECT round(sum(order_total),2) AS revenue, count(*) AS orders, round(avg(order_total),2) AS avg_order_value FROM orders WHERE status <> 'canceled'" },
-      "block": { "type": "table", "config": { "page_size": 5 } }
-    },
+    {"id": "kpi_revenue", "title": "Revenue", "position": {"row": 1, "order": 0, "width": 4}, "exec": {"type": "athena", "database": "stratabi_dev_demo"}, "load": {"mode": "load_once"}, "query": {"sql": "SELECT round(sum(order_total),2) AS revenue FROM orders WHERE status <> 'canceled'"}, "block": {"type": "markdown", "config": {"content": "### \u2026", "template": "### ${revenue:,.0f}\nall non-canceled orders"}}},
+    {"id": "kpi_orders", "title": "Orders", "position": {"row": 1, "order": 1, "width": 4}, "exec": {"type": "athena", "database": "stratabi_dev_demo"}, "load": {"mode": "load_once"}, "query": {"sql": "SELECT count(*) AS orders FROM orders WHERE status <> 'canceled'"}, "block": {"type": "markdown", "config": {"content": "### \u2026", "template": "### {orders:,}\norders placed"}}},
+    {"id": "kpi_aov", "title": "Average order", "position": {"row": 1, "order": 2, "width": 4}, "exec": {"type": "athena", "database": "stratabi_dev_demo"}, "load": {"mode": "load_once"}, "query": {"sql": "SELECT round(avg(order_total),2) AS avg_order_value FROM orders WHERE status <> 'canceled'"}, "block": {"type": "markdown", "config": {"content": "### \u2026", "template": "### ${avg_order_value:,.2f}\nper order"}}},
     {
       "id": "revenue_trend",
       "title": "Revenue trend",
@@ -33,6 +27,7 @@
       "block": {
         "type": "plotly",
         "config": {
+          "theme_colors": true,
           "height": "340px",
           "figure": {
             "data": [{ "type": "scatter", "mode": "lines+markers", "x": "@x", "y": "@y" }],
@@ -51,6 +46,7 @@
       "block": {
         "type": "plotly",
         "config": {
+          "theme_colors": true,
           "height": "340px",
           "figure": {
             "data": [{ "type": "bar", "x": "@x", "y": "@y" }],

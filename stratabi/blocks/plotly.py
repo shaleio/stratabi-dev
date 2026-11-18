@@ -5,7 +5,7 @@ import plotly.graph_objects as go
 
 from stratabi.core import large_data
 from stratabi.core.base import Block
-from stratabi.core.binder import bind_dataframe
+from stratabi.core.binder import bind_figure
 from stratabi.core.plotly_utils import apply_plotly_template, coerce_dataframe
 
 
@@ -28,7 +28,7 @@ class PlotlyBlock(Block):
         if df is None:
             bound_figure = themed_figure_spec
         else:
-            bound_figure = bind_dataframe(themed_figure_spec, df)
+            bound_figure = bind_figure(themed_figure_spec, df)
 
         # A line trace longer than STRATABI_PLOTLY_AUTO_RESAMPLE points (200,000) is drawn the
         # plotly_resampler way - representative points, zoom for detail - instead of shipping every

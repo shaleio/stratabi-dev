@@ -1,0 +1,339 @@
+{
+  "name": "Support Desk Monitor",
+  "description": "Ticket volume, SLA risk, response time and satisfaction, refreshed every 5 minutes.",
+  "settings": {
+    "interval_enabled": true,
+    "interval_ms": 60000
+  },
+  "layout": [
+    {
+      "id": "intro",
+      "position": {
+        "row": 0,
+        "order": 0,
+        "width": 12
+      },
+      "card": {
+        "show_header": false
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "content": "## Support Desk Monitor\nWhere the queue stands right now, what is past its SLA, and who is carrying the load."
+        }
+      }
+    },
+    {
+      "id": "kpi_open",
+      "title": "Open tickets",
+      "position": {
+        "row": 1,
+        "order": 0,
+        "width": 3
+      },
+      "card": {
+        "color": "primary",
+        "outline": true,
+        "timestamp": true
+      },
+      "load": {
+        "mode": "interval",
+        "interval_ms": 300000,
+        "keep_previous": true
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://<your-system-bucket>/gallery/support_kpis.parquet"
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "template": "### {open_tickets:,}\nopen right now",
+          "content": "…"
+        }
+      }
+    },
+    {
+      "id": "kpi_breach",
+      "title": "Past SLA",
+      "position": {
+        "row": 1,
+        "order": 1,
+        "width": 3
+      },
+      "card": {
+        "color": "warning",
+        "outline": true,
+        "timestamp": true
+      },
+      "load": {
+        "mode": "interval",
+        "interval_ms": 300000,
+        "keep_previous": true
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://<your-system-bucket>/gallery/support_kpis.parquet"
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "template": "### {sla_breach_pct:.1f}%\nof open tickets",
+          "content": "…"
+        }
+      }
+    },
+    {
+      "id": "kpi_response",
+      "title": "First response",
+      "position": {
+        "row": 1,
+        "order": 2,
+        "width": 3
+      },
+      "card": {
+        "color": "primary",
+        "outline": true,
+        "timestamp": true
+      },
+      "load": {
+        "mode": "interval",
+        "interval_ms": 300000,
+        "keep_previous": true
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://<your-system-bucket>/gallery/support_kpis.parquet"
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "template": "### {first_response_min} min\nmedian, last 24 h",
+          "content": "…"
+        }
+      }
+    },
+    {
+      "id": "kpi_csat",
+      "title": "Satisfaction",
+      "position": {
+        "row": 1,
+        "order": 3,
+        "width": 3
+      },
+      "card": {
+        "color": "primary",
+        "outline": true,
+        "timestamp": true
+      },
+      "load": {
+        "mode": "interval",
+        "interval_ms": 300000,
+        "keep_previous": true
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://<your-system-bucket>/gallery/support_kpis.parquet"
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "template": "### {csat_pct:.1f}%\n{csat_delta:+.1f} pts vs last month",
+          "content": "…"
+        }
+      }
+    },
+    {
+      "id": "volume",
+      "title": "Tickets opened per day, by channel",
+      "position": {
+        "row": 2,
+        "order": 0,
+        "width": 8
+      },
+      "card": {
+        "color": "info",
+        "outline": true
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://<your-system-bucket>/gallery/tickets_daily.parquet"
+      },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "340px",
+          "figure": {
+            "data": [
+              {
+                "type": "bar",
+                "x": "@day",
+                "y": "@opened",
+                "split_by": "channel",
+                "hovertemplate": "%{x|%b %d}: %{y} tickets<extra>%{fullData.name}</extra>"
+              }
+            ],
+            "layout": {
+              "barmode": "stack",
+              "margin": {
+                "t": 10,
+                "r": 10,
+                "b": 40,
+                "l": 50
+              },
+              "yaxis": {
+                "title": "tickets"
+              },
+              "legend": {
+                "orientation": "h",
+                "y": 1.12
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "agent_load",
+      "title": "Open tickets by agent",
+      "position": {
+        "row": 2,
+        "order": 1,
+        "width": 4,
+        "stack": "side"
+      },
+      "card": {
+        "color": "info",
+        "outline": true
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://<your-system-bucket>/gallery/agent_load.parquet"
+      },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "250px",
+          "figure": {
+            "data": [
+              {
+                "type": "bar",
+                "orientation": "h",
+                "x": "@open_tickets",
+                "y": "@agent",
+                "transforms": [
+                  {
+                    "type": "sort",
+                    "target": "x",
+                    "order": "ascending"
+                  }
+                ],
+                "hovertemplate": "%{y}: %{x} open<extra></extra>"
+              }
+            ],
+            "layout": {
+              "margin": {
+                "t": 10,
+                "r": 10,
+                "b": 40,
+                "l": 60
+              },
+              "xaxis": {
+                "title": "open tickets"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "load_note",
+      "title": "About this chart",
+      "position": {
+        "row": 2,
+        "order": 2,
+        "width": 4,
+        "stack": "side"
+      },
+      "card": {
+        "color": "info",
+        "outline": true
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://<your-system-bucket>/gallery/support_kpis.parquet"
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "template": "Each agent's open queue. {open_tickets:,} tickets are open in total; rebalance when one agent holds far more than the rest.",
+          "content": "Each agent's open queue."
+        }
+      }
+    },
+    {
+      "id": "breaches",
+      "title": "Tickets past their SLA",
+      "position": {
+        "row": 3,
+        "order": 0,
+        "width": 12
+      },
+      "card": {
+        "color": "danger",
+        "outline": true
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://<your-system-bucket>/gallery/sla_breaches.parquet"
+      },
+      "controls": {
+        "run_button": true,
+        "run_icon": "refresh"
+      },
+      "artifact": {
+        "download": true
+      },
+      "block": {
+        "type": "table",
+        "config": {
+          "page_size": 10,
+          "height": "420px",
+          "column_defs": [
+            {
+              "field": "ticket_id",
+              "headerName": "Ticket",
+              "width": 120
+            },
+            {
+              "field": "customer",
+              "headerName": "Customer",
+              "flex": 2
+            },
+            {
+              "field": "channel",
+              "headerName": "Channel"
+            },
+            {
+              "field": "priority",
+              "headerName": "Priority"
+            },
+            {
+              "field": "opened_at",
+              "headerName": "Opened",
+              "format": "datetime"
+            },
+            {
+              "field": "hours_open",
+              "headerName": "Hours open",
+              "format": "number:1",
+              "sort": "desc"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

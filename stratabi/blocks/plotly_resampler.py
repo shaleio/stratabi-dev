@@ -3,7 +3,7 @@ import plotly.graph_objects as go
 
 from stratabi.core import large_data
 from stratabi.core.base import Block
-from stratabi.core.binder import bind_dataframe
+from stratabi.core.binder import bind_figure
 from stratabi.core.plotly_utils import apply_plotly_template, coerce_dataframe
 
 
@@ -27,7 +27,7 @@ class PlotlyResamplerBlock(Block):
             raise ValueError(f"Plotly Resampler block failed to generate dataframe result: {e}")
 
         themed_figure_spec = apply_plotly_template(figure_spec, self.config)
-        bound_figure = themed_figure_spec if df is None else bind_dataframe(themed_figure_spec, df)
+        bound_figure = themed_figure_spec if df is None else bind_figure(themed_figure_spec, df)
 
         max_points = int(self.config.get("max_points") or large_data.DEFAULT_MAX_POINTS)
         # Downsample before go.Figure validates anything: it then checks thousands of points,

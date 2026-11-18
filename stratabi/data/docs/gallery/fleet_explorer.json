@@ -1,0 +1,523 @@
+{
+  "name": "Fleet Operations",
+  "description": "Fuel economy, utilization and the units that need attention, by region.",
+  "layout": [
+    {
+      "id": "intro",
+      "position": {
+        "row": 0,
+        "order": 0,
+        "width": 12
+      },
+      "card": {
+        "show_header": false
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "content": "## Fleet Operations\nFuel economy, utilization and the units that need attention. Pick a region and a period on the left."
+        }
+      }
+    },
+    {
+      "id": "region_input",
+      "title": "Region",
+      "position": {
+        "row": 1,
+        "order": 0,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true
+      },
+      "block": {
+        "type": "input_select",
+        "config": {
+          "input_id": "region",
+          "component": "dropdown",
+          "value": "ALL",
+          "clearable": false,
+          "options": [
+            {
+              "label": "All regions",
+              "value": "ALL"
+            },
+            {
+              "label": "West",
+              "value": "West"
+            },
+            {
+              "label": "Gulf",
+              "value": "Gulf"
+            },
+            {
+              "label": "Plains",
+              "value": "Plains"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "weeks_input",
+      "title": "Weeks shown",
+      "position": {
+        "row": 1,
+        "order": 1,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true
+      },
+      "block": {
+        "type": "input_range",
+        "config": {
+          "input_id": "weeks",
+          "label": "Weeks shown",
+          "min": 4,
+          "max": 26,
+          "step": 1,
+          "value": 14
+        }
+      }
+    },
+    {
+      "id": "kpi_mpg",
+      "title": "Fuel economy",
+      "position": {
+        "row": 1,
+        "order": 2,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "primary",
+        "outline": true
+      },
+      "triggered_by": [
+        "region_input"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "exec": {
+        "type": "athena",
+        "database": "fleet",
+        "async": true,
+        "result_kind": "dataframe",
+        "result_format": "parquet"
+      },
+      "query": {
+        "sql": "SELECT mpg_avg, mpg_delta, utilization_pct, units_active, exceptions_open FROM fleet_kpis_by_region WHERE region = :region",
+        "params": {
+          "region": "region"
+        }
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "template": "### {mpg_avg:.1f} mpg\n{mpg_delta:+.1f} vs last week",
+          "content": "…"
+        }
+      }
+    },
+    {
+      "id": "kpi_util",
+      "title": "Utilization",
+      "position": {
+        "row": 1,
+        "order": 3,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "primary",
+        "outline": true
+      },
+      "triggered_by": [
+        "region_input"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "exec": {
+        "type": "athena",
+        "database": "fleet",
+        "async": true,
+        "result_kind": "dataframe",
+        "result_format": "parquet"
+      },
+      "query": {
+        "sql": "SELECT mpg_avg, mpg_delta, utilization_pct, units_active, exceptions_open FROM fleet_kpis_by_region WHERE region = :region",
+        "params": {
+          "region": "region"
+        }
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "template": "### {utilization_pct:.1f}%\n{units_active:,} units active",
+          "content": "…"
+        }
+      }
+    },
+    {
+      "id": "kpi_exceptions",
+      "title": "Needs attention",
+      "position": {
+        "row": 1,
+        "order": 4,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "warning",
+        "outline": true
+      },
+      "triggered_by": [
+        "region_input"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "exec": {
+        "type": "athena",
+        "database": "fleet",
+        "async": true,
+        "result_kind": "dataframe",
+        "result_format": "parquet"
+      },
+      "query": {
+        "sql": "SELECT mpg_avg, mpg_delta, utilization_pct, units_active, exceptions_open FROM fleet_kpis_by_region WHERE region = :region",
+        "params": {
+          "region": "region"
+        }
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "template": "### {exceptions_open} units\nwith open exceptions",
+          "content": "…"
+        }
+      }
+    },
+    {
+      "id": "fuel_trend",
+      "title": "Fuel economy by week (mpg)",
+      "position": {
+        "row": 1,
+        "order": 5,
+        "width": 9,
+        "stack": "main"
+      },
+      "card": {
+        "color": "info",
+        "outline": true
+      },
+      "triggered_by": [
+        "region_input",
+        "weeks_input"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "exec": {
+        "type": "athena",
+        "database": "fleet",
+        "async": true,
+        "result_kind": "dataframe",
+        "result_format": "parquet"
+      },
+      "query": {
+        "sql": [
+          "SELECT week, region, mpg FROM fuel_weekly",
+          "WHERE (:region = 'ALL' OR region = :region)",
+          "  AND week >= date_add('week', -:weeks, current_date)",
+          "ORDER BY week"
+        ],
+        "params": {
+          "region": "region",
+          "weeks": "weeks"
+        }
+      },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "520px",
+          "figure": {
+            "data": [
+              {
+                "type": "scatter",
+                "mode": "lines+markers",
+                "x": "@week",
+                "y": "@mpg",
+                "split_by": "region",
+                "hovertemplate": "%{x|%b %d}: %{y:.2f} mpg<extra>%{fullData.name}</extra>"
+              }
+            ],
+            "layout": {
+              "margin": {
+                "t": 10,
+                "r": 10,
+                "b": 40,
+                "l": 50
+              },
+              "yaxis": {
+                "title": "mpg"
+              },
+              "legend": {
+                "orientation": "h",
+                "y": 1.12
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "fuel_note",
+      "title": "Reading the trend",
+      "position": {
+        "row": 1,
+        "order": 6,
+        "width": 9,
+        "stack": "main"
+      },
+      "card": {
+        "color": "info",
+        "outline": true
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "content": "One line per region. A line sliding down means trucks are burning more fuel per mile - check idle time and service history in the table below."
+        }
+      }
+    },
+    {
+      "id": "miles_by_region",
+      "title": "Miles driven by region",
+      "position": {
+        "row": 2,
+        "order": 0,
+        "width": 6
+      },
+      "card": {
+        "color": "info",
+        "outline": true
+      },
+      "triggered_by": [
+        "weeks_input"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "exec": {
+        "type": "athena",
+        "database": "fleet",
+        "async": true,
+        "result_kind": "dataframe",
+        "result_format": "parquet"
+      },
+      "query": {
+        "sql": "SELECT region, miles, utilization_pct FROM region_miles WHERE weeks = :weeks",
+        "params": {
+          "weeks": "weeks"
+        }
+      },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "300px",
+          "figure": {
+            "data": [
+              {
+                "type": "bar",
+                "orientation": "h",
+                "x": "@miles",
+                "y": "@region",
+                "transforms": [
+                  {
+                    "type": "sort",
+                    "target": "x",
+                    "order": "ascending"
+                  }
+                ],
+                "hovertemplate": "%{y}: %{x:,.0f} miles<extra></extra>"
+              }
+            ],
+            "layout": {
+              "margin": {
+                "t": 10,
+                "r": 20,
+                "b": 40,
+                "l": 70
+              },
+              "xaxis": {
+                "title": "miles",
+                "tickformat": ",.2s"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "util_by_region",
+      "title": "Utilization by region (%)",
+      "position": {
+        "row": 2,
+        "order": 1,
+        "width": 6
+      },
+      "card": {
+        "color": "info",
+        "outline": true
+      },
+      "triggered_by": [
+        "weeks_input"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "exec": {
+        "type": "athena",
+        "database": "fleet",
+        "async": true,
+        "result_kind": "dataframe",
+        "result_format": "parquet"
+      },
+      "query": {
+        "sql": "SELECT region, miles, utilization_pct FROM region_miles WHERE weeks = :weeks",
+        "params": {
+          "weeks": "weeks"
+        }
+      },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "300px",
+          "figure": {
+            "data": [
+              {
+                "type": "bar",
+                "x": "@region",
+                "y": "@utilization_pct",
+                "text": "@utilization_pct",
+                "texttemplate": "%{text:.1f}%",
+                "textposition": "outside",
+                "hovertemplate": "%{x}: %{y:.1f}%<extra></extra>"
+              }
+            ],
+            "layout": {
+              "margin": {
+                "t": 20,
+                "r": 10,
+                "b": 40,
+                "l": 50
+              },
+              "yaxis": {
+                "title": "%",
+                "range": [
+                  80,
+                  100
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "exceptions",
+      "title": "Units needing attention",
+      "position": {
+        "row": 3,
+        "order": 0,
+        "width": 12
+      },
+      "card": {
+        "color": "warning",
+        "outline": true
+      },
+      "triggered_by": [
+        "region_input"
+      ],
+      "load": {
+        "mode": "input"
+      },
+      "exec": {
+        "type": "athena",
+        "database": "fleet",
+        "async": true,
+        "result_kind": "dataframe",
+        "result_format": "parquet"
+      },
+      "query": {
+        "sql": "SELECT unit_id, region, issue, since, severity, miles_since_service FROM fleet_exceptions WHERE (:region = 'ALL' OR region = :region) ORDER BY miles_since_service DESC",
+        "params": {
+          "region": "region"
+        }
+      },
+      "controls": {
+        "run_button": true,
+        "run_icon": "refresh"
+      },
+      "artifact": {
+        "download": true
+      },
+      "block": {
+        "type": "table",
+        "config": {
+          "page_size": 10,
+          "height": "420px",
+          "column_defs": [
+            {
+              "field": "unit_id",
+              "headerName": "Unit",
+              "pinned": "left",
+              "width": 120
+            },
+            {
+              "field": "region",
+              "headerName": "Region"
+            },
+            {
+              "field": "issue",
+              "headerName": "Issue",
+              "flex": 2
+            },
+            {
+              "field": "since",
+              "headerName": "Since",
+              "format": "date"
+            },
+            {
+              "field": "severity",
+              "headerName": "Severity"
+            },
+            {
+              "field": "miles_since_service",
+              "headerName": "Miles since service",
+              "format": "integer",
+              "sort": "desc"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

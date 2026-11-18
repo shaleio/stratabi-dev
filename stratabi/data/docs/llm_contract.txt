@@ -68,7 +68,8 @@ Blocks:
 * plotly: a line trace longer than 200,000 points is downsampled the same way automatically (config.resample: false keeps every point; marker-only traces are never downsampled).
 * table: sends at most config.max_rows rows to the browser (default 100000; 0 = no limit) and says so; aggregate or filter in the query for anything larger.
 * Wide parquet results: a plotly / plotly_resampler tile loads only the columns its figure binds (@column), and a table with column_defs loads only their fields when the definitions are plain (field, headerName, sizing, sort and filter keys; no valueGetter, cellRenderer or column groups). Other columns are never downloaded.
-* table: renders dataframe results in a table/grid.
+* table: renders dataframe results in a table/grid. Give it config.column_defs with a readable headerName and, for numbers and dates, a "format" (integer, number[:n], currency[:n], percent[:n], ratio[:n], compact, date, datetime); without column_defs the raw column names and unformatted numbers show.
+* markdown: config.template fills Markdown from the first row of the tile's result ({column} or {column:<Python format spec>}, e.g. "### {revenue_ytd:,.0f}\n{yoy_pct:+.1f}% vs last year"). This is how a KPI card shows live numbers; never show headline numbers as a one-row table or type them into content.
 * input_select: block.config maps to a selector component.
 * input_range: block.config maps to a range/slider-style component.
 * input_text: free-text input (multi-line textarea, or single-line with multiline: false) stored under input_id.
@@ -80,6 +81,10 @@ Data binding rules:
 
 * @column references in Plotly JSON bind to pandas DataFrame columns.
 * Example: "x": "@month" binds to df["month"].
+* "@column[0]" binds one value (the first row; "@column[-1]" the last) — for an annotation, an indicator, a reference line.
+* A Plotly indicator's "value" (and "delta.reference") bound to "@column" shows the column's LAST value: a live KPI.
+* "split_by": "<column>" on a trace draws one trace per distinct value of that column — one line per well / service / region from long-format rows (one row per entity per date). Use it instead of writing one trace per entity.
+* Plotly "transforms" on a trace are applied by StrataBI to the rows before binding: filter (target, operation =, !=, <, <=, >, >=, {} in-list, [] range, value), groupby (groups, styles), aggregate (groups, aggregations [{target, func: sum|avg|count|min|max|median|first|last}]), sort (target, order).
 * SQL queries may include :param tokens.
 * query.params maps :param names to input IDs stored in dcc.Store.
 * All input values are stored centrally in dcc.Store.
@@ -125,7 +130,11 @@ Layout sizing:
 
 * position.width is Bootstrap columns (1-12). Size tiles to their content: short text, a single
   KPI/number, a status line or one input control → 3-4; a small chart → 6; tables, wide charts
-  and long markdown → 12. Don't make every tile 12 wide.
+  and long markdown → 12. Don't make every tile 12 wide. A row's columns add up to 12.
+* position.stack stacks tiles VERTICALLY: tiles in the same row with the same stack name form one
+  column, one under another. Inputs always go in one stacked column on the left ("stack":
+  "controls"); several KPI cards go in a band of 3-wide tiles or a stack beside the main chart;
+  a note explaining a chart can be stacked directly under it. See the DESIGN GUIDE.
 * Optional position.portrait overrides layout on narrow/portrait screens; position.hide_on hides
   a tile in portrait or landscape.
 

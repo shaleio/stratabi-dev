@@ -91,6 +91,7 @@ stratabi = [
     "themes/*",
     "data/schemas/*.json",
     "data/docs/*",
+    "data/docs/gallery/*.json",
 ]
 
 [tool.pytest.ini_options]

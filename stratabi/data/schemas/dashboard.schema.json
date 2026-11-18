@@ -622,7 +622,7 @@
                   "$ref": "#/$defs/source_value"
                 }
               ],
-              "description": "Plotly figure spec. May be static or source-resolved."
+              "description": "Plotly figure spec (static, or bound to the tile's dataframe result). Bind a column as \"@column\" (an array) and one value as \"@column[0]\" (first row) or \"@column[-1]\" (last row). A trace may carry \"split_by\": \"<column>\" to draw one trace per distinct value of that column (one line per well / service / region from long-format rows), and Plotly-style \"transforms\" (filter, groupby, aggregate, sort), which StrataBI applies to the rows before binding. An indicator trace's value / delta.reference bound to a whole column shows its last value."
             },
             "template": {
               "$ref": "#/$defs/plotly_template_value",
@@ -692,7 +692,7 @@
                   "$ref": "#/$defs/source_value"
                 }
               ],
-              "description": "Plotly figure spec used for resampled rendering. Figure may also be resolved through ?source."
+              "description": "Plotly figure spec (static, or bound to the tile's dataframe result). Bind a column as \"@column\" (an array) and one value as \"@column[0]\" (first row) or \"@column[-1]\" (last row). A trace may carry \"split_by\": \"<column>\" to draw one trace per distinct value of that column (one line per well / service / region from long-format rows), and Plotly-style \"transforms\" (filter, groupby, aggregate, sort), which StrataBI applies to the rows before binding. An indicator trace's value / delta.reference bound to a whole column shows its last value."
             },
             "template": {
               "$ref": "#/$defs/plotly_template_value",
@@ -770,9 +770,24 @@
               "type": "array",
               "items": {
                 "type": "object",
-                "additionalProperties": true
+                "additionalProperties": true,
+                "properties": {
+                  "field": {
+                    "type": "string",
+                    "description": "The result column this column shows."
+                  },
+                  "headerName": {
+                    "type": "string",
+                    "description": "The column's heading (a readable label, not the raw column name)."
+                  },
+                  "format": {
+                    "type": "string",
+                    "pattern": "^(integer|compact|date|datetime|(number|currency|percent|ratio)(:[0-6])?)$",
+                    "description": "A named format StrataBI turns into the cell formatter: integer (12,345), number[:n] (12,345.68), currency[:n] ($12,346), percent[:n] (value already in percent: 36.2%), ratio[:n] (0.362 -> 36.2%), compact (26.5M), date (2026-11-16), datetime (2026-11-16 08:30). Numeric formats right-align the column."
+                  }
+                }
               },
-              "description": "Optional AG Grid columnDefs. If omitted, StrataBI infers fields from the dataframe columns."
+              "description": "Optional AG Grid columnDefs. Give each shown column a field, a readable headerName and, for numbers and dates, a format. If omitted, StrataBI shows every result column with its raw name."
             },
             "default_col_def": {
               "type": "object",
@@ -826,6 +841,10 @@
               "type": "boolean",
               "default": false,
               "description": "If true, Markdown renderer may allow raw HTML. Use only for trusted content."
+            },
+            "template": {
+              "$ref": "#/$defs/text_or_lines_or_source",
+              "description": "Markdown filled from the first row of the tile's query result (or the top-level values of a JSON result): {column} or {column:<Python format spec>}, e.g. \"### {revenue_ytd:,.0f}\n{revenue_yoy_pct:+.1f}% vs last year\". {_rows} is the row count. Missing values show as —. The way to make a live KPI card. `content` is shown until the data arrives."
             }
           }
         }
@@ -1446,7 +1465,7 @@
       }
     }
   },
-  "x-schema-version": "1.11.0",
+  "x-schema-version": "1.12.0",
   "x-schema-changelog": [
     "1.1.0: add input_text block (free-text / textarea); fix input_range & input_select default/value oneOf->anyOf numeric ambiguity.",
     "1.2.0: add optional layout_position.portrait overrides + layout_position.hide_on (orientation visibility), mobile-responsive & additive; graph_config.displayModeBar already supported.",
@@ -1458,6 +1477,7 @@
     "1.8.0: add optional tile.card.visible (false = no card, a plain container) and tile.card.border (top | middle | bottom | all, to box a run of invisible cards as one group); tile.controls.run_position (below | left | right); and label_position (left | top) + label_width on input_select / input_range / input_text config, additive.",
     "1.9.0: raw_html config gains optional `extension` ({module_id, block, version?}: render an installed external block) and `options` (that block's configuration); `html` is no longer required when `extension` is set, additive.",
     "1.10.0: add optional tile.card.timestamp (show when the content was last updated), additive.",
-    "1.11.0: table config.max_rows (default 100000); plotly config.resample and config.max_points (long line traces drawn from representative points, zoom for detail); plotly_resampler config.max_points. Additive."
+    "1.11.0: table config.max_rows (default 100000); plotly config.resample and config.max_points (long line traces drawn from representative points, zoom for detail); plotly_resampler config.max_points. Additive.",
+    "1.12.0: markdown config.template (a KPI / status line filled from the first row of the tile's result); table column_defs[].format (named number / date formats); plotly figure: \"@column[i]\" single values, trace split_by and filter / groupby / aggregate / sort transforms applied by StrataBI, indicator values bound to a column show its last value. Additive."
   ]
 }

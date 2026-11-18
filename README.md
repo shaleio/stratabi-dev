@@ -129,6 +129,16 @@ stratabi dashboards ls
 stratabi dashboards rm my-dashboard
 ```
 
+Before pushing, check how finished a dashboard looks — the same design review every StrataBI AI
+surface uses, offline (rows that fill the grid, KPI cards instead of tables, formatted table
+columns, controls in one stacked column, notes in their chart's card color):
+
+```bash
+stratabi lint my-dashboard.json                # score + the fix for each finding
+stratabi design guide                          # how a finished dashboard looks (give it to your agent)
+stratabi design examples fleet_explorer        # a reference dashboard
+```
+
 Keep the JSON files in your own repository and push them with the command above;
 git-registered dashboards (pull/push sync against a registry) are a StrataBI Enterprise
 feature. Start from the `samples/dashboards/` templates (a fully static one that renders with no AWS, and an

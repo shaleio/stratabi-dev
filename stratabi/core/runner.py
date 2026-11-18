@@ -567,6 +567,9 @@ def _result_defaults_for_tile(tile: dict) -> dict:
     if block_type == "raw_html" and isinstance(
             ((tile.get("block") or {}).get("config") or {}).get("extension"), dict):
         defaults = BLOCK_RESULT_DEFAULTS["table"]
+    # A markdown tile with a template (schema 1.12.0) is a KPI / status line filled from rows.
+    if block_type == "markdown" and ((tile.get("block") or {}).get("config") or {}).get("template"):
+        defaults = BLOCK_RESULT_DEFAULTS["table"]
 
     # Later escape hatch:
     # tile["exec"]["result_format"] or tile["exec"]["result_name"]

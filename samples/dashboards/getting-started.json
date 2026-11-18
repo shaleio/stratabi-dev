@@ -22,6 +22,7 @@
       "block": {
         "type": "plotly",
         "config": {
+          "theme_colors": true,
           "height": "340px",
           "figure": {
             "data": [{ "type": "scatter", "mode": "lines+markers", "x": ["Q1", "Q2", "Q3", "Q4"], "y": [12, 19, 23, 31] }],
@@ -37,6 +38,7 @@
       "block": {
         "type": "plotly",
         "config": {
+          "theme_colors": true,
           "height": "340px",
           "figure": {
             "data": [{ "type": "bar", "x": ["A", "B", "C"], "y": [9, 14, 6] }],
@@ -52,6 +54,7 @@
       "block": {
         "type": "plotly",
         "config": {
+          "theme_colors": true,
           "height": "260px",
           "figure": {
             "data": [{

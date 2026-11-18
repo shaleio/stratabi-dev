@@ -4,6 +4,16 @@ All notable changes. Versions follow `stratabi/__init__.py`.
 
 ## [Unreleased]
 
+**Dashboard schema 1.12.0** — the renderer matches StrataBI 1.12: `@col[i]`, `split_by`,
+`transforms`, indicator scalars, bubble scaling, markdown `template`, table `column_defs[].format`,
+and the slider trigger fix.
+
+### Added
+- `stratabi lint <file|dir>` — the design review every StrataBI AI surface uses, offline;
+  `stratabi design guide|digest|contract|module|examples` — the design guide, compact contract,
+  module guide and reference dashboards, for you or your own coding agent.
+- The samples follow the design guide (live KPI cards, theme colors) and lint 100.
+
 **Runtime parity with StrataBI core 1.8.0 + its unreleased large-data work** — dashboard schema
 **1.11.0**. Dashboards and module pages written here render the way they will in Enterprise.
 

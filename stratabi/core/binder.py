@@ -1,11 +1,19 @@
 # stratabi/binder.py
 
+import re
+from copy import deepcopy
+
 import numpy as np
 import pandas as pd
 
 
 class BindError(Exception):
     pass
+
+
+# "@column[0]" / "@column[-1]": one value of a column (the first row, the last row).
+_INDEXED = re.compile(r"^(?P<col>.+)\[(?P<idx>-?\d+)\]$")
+MAX_SPLIT_GROUPS = 60
 
 
 def bind_dataframe(obj, df: pd.DataFrame):
@@ -17,16 +25,14 @@ def bind_dataframe(obj, df: pd.DataFrame):
     Dash serializes arrays with orjson. Turning 5M values into Python objects and timestamps into
     strings was a 21 s / +1.4 GiB step at 5M points. Text columns
     stay lists.
+
+    "@column[i]" binds one value (row i; -1 is the last row) as a plain number / string - what a
+    KPI's indicator `value`, a delta `reference` or an annotation needs.
     """
 
     if isinstance(obj, str):
         if obj.startswith("@"):
-            col = obj[1:]
-            if col not in df.columns:
-                raise BindError(f"Column '{col}' not found in DataFrame")
-
-            return column_values(df[col])
-
+            return _bind_ref(obj[1:], df)
         return obj
 
     elif isinstance(obj, dict):
@@ -50,6 +56,223 @@ def bind_dataframe(obj, df: pd.DataFrame):
     else:
         # ints, floats, bools, None, etc.
         return obj
+
+
+def _bind_ref(name: str, df: pd.DataFrame):
+    if name in df.columns:
+        return column_values(df[name])
+    m = _INDEXED.match(name)
+    if m and m.group("col") in df.columns:
+        col, idx = m.group("col"), int(m.group("idx"))
+        if not -len(df) <= idx < len(df):
+            raise BindError(f"Row {idx} of column '{col}' does not exist (the result has {len(df)} rows)")
+        return native(df[col].iloc[idx])
+    raise BindError(f"Column '{name}' not found in DataFrame")
+
+
+def native(value):
+    """One cell as JSON-friendly Python: numbers, strings, ISO timestamps, None for missing."""
+    if value is None:
+        return None
+    if isinstance(value, pd.Timestamp):
+        return None if pd.isna(value) else value.isoformat()
+    if isinstance(value, np.generic):
+        value = value.item()
+    if isinstance(value, float) and value != value:   # NaN
+        return None
+    return value
+
+
+# --------------------------------------------------------------------------------------------- #
+# Figures: one trace per group, filters, aggregation - so a long-format query result (one row per
+# entity per time) can feed a multi-series chart.
+# --------------------------------------------------------------------------------------------- #
+def bind_figure(spec, df: pd.DataFrame):
+    """Bind a Plotly figure spec to a dataframe. Beyond bind_dataframe, a trace may carry:
+
+      "split_by": "well_id"     one trace per distinct value of that column (named after it)
+      "transforms": [...]       Plotly's filter / groupby / aggregate / sort transforms, applied here
+                                (Plotly itself no longer runs them)
+
+    and an indicator trace's `value` / `delta.reference` / `gauge.threshold.value` bound to a whole
+    column takes that column's last value."""
+    if not isinstance(spec, dict) or not isinstance(spec.get("data"), list):
+        return bind_dataframe(spec, df)
+    bound = bind_dataframe({k: v for k, v in spec.items() if k != "data"}, df)
+    traces = []
+    for trace in spec["data"]:
+        for trace_spec, trace_df in _expand_trace(trace, df):
+            traces.append(_scale_bubbles(_scalarize_indicator(bind_dataframe(trace_spec, trace_df))))
+    bound["data"] = traces
+    return bound
+
+
+_BUBBLE_MAX_PX = 40
+
+
+def _scale_bubbles(trace):
+    """Marker sizes bound to a column are in the data's units, which the author cannot know when
+    choosing marker.sizeref: units in the thousands with sizeref 0.02 make bubbles hundreds of
+    pixels wide. When no sizeref is given, or the given one would make the largest bubble under 4
+    or over 80 px, scale it so the largest is about 40 px (Plotly's own formula)."""
+    marker = trace.get("marker") if isinstance(trace, dict) else None
+    sizes = marker.get("size") if isinstance(marker, dict) else None
+    if not isinstance(sizes, np.ndarray) or not sizes.size or not np.issubdtype(sizes.dtype, np.number):
+        return trace
+    biggest = float(np.nanmax(np.abs(sizes))) if np.isfinite(sizes).any() else 0.0
+    if biggest <= 0:
+        return trace
+    area = marker.get("sizemode") == "area"
+    ref = marker.get("sizeref")
+    if isinstance(ref, (int, float)) and ref > 0:
+        px = (biggest / ref) ** 0.5 if area else biggest / ref
+        if 4 <= px <= 80:
+            return trace
+    marker["sizeref"] = (2.0 * biggest / _BUBBLE_MAX_PX ** 2) if area else biggest / _BUBBLE_MAX_PX
+    marker.setdefault("sizemin", 4)
+    return trace
+
+
+def _column(ref, df: pd.DataFrame, trace: dict | None = None, what: str = "column") -> str:
+    """A column named by "@col", "col", or a trace attribute whose value is "@col" ("x", "y")."""
+    if not isinstance(ref, str) or not ref:
+        raise BindError(f"{what} must name a column ('@column')")
+    name = ref[1:] if ref.startswith("@") else ref
+    if name in df.columns:
+        return name
+    if trace is not None and isinstance(trace.get(name), str) and trace[name].startswith("@"):
+        attr = trace[name][1:]
+        if attr in df.columns:
+            return attr
+    raise BindError(f"Column '{name}' not found in DataFrame")
+
+
+def _coerce(value, series: pd.Series):
+    if pd.api.types.is_datetime64_any_dtype(series) and isinstance(value, str):
+        return pd.Timestamp(value)
+    return value
+
+
+def _filter(df: pd.DataFrame, t: dict, trace: dict) -> pd.DataFrame:
+    col = _column(t.get("target", "x"), df, trace, "filter target")
+    s, op, value = df[col], t.get("operation", "="), t.get("value")
+    if op in ("{}", "}{"):
+        values = [_coerce(v, s) for v in (value if isinstance(value, list) else [value])]
+        mask = s.isin(values)
+        return df[mask if op == "{}" else ~mask]
+    if op in ("[]", "()", "[)", "(]"):
+        if not (isinstance(value, list) and len(value) == 2):
+            raise BindError(f"filter '{op}' needs a [low, high] value")
+        lo, hi = (_coerce(v, s) for v in value)
+        lower = s >= lo if op[0] == "[" else s > lo
+        upper = s <= hi if op[1] == "]" else s < hi
+        return df[lower & upper]
+    if isinstance(value, list):
+        raise BindError(f"filter '{op}' takes one value (use '{{}}' for a list of values)")
+    value = _coerce(value, s)
+    ops = {"=": s.__eq__, "!=": s.__ne__, "<": s.__lt__, "<=": s.__le__, ">": s.__gt__, ">=": s.__ge__}
+    if op not in ops:
+        raise BindError(f"filter operation '{op}' is not supported (=, !=, <, <=, >, >=, {{}}, }}{{, [], ())")
+    return df[ops[op](value)]
+
+
+_AGG = {"count": "count", "sum": "sum", "avg": "mean", "mean": "mean", "median": "median", "min": "min",
+        "max": "max", "first": "first", "last": "last", "stddev": "std"}
+
+
+def _aggregate(df: pd.DataFrame, t: dict, trace: dict) -> pd.DataFrame:
+    group = _column(t.get("groups", "x"), df, trace, "aggregate groups")
+    specs = {}
+    for a in t.get("aggregations") or []:
+        if a.get("enabled") is False:
+            continue
+        func = _AGG.get(str(a.get("func", "first")).lower())
+        if func is None:
+            raise BindError(f"aggregate func '{a.get('func')}' is not supported ({', '.join(sorted(_AGG))})")
+        col = _column(a.get("target"), df, trace, "aggregate target")
+        if col != group:
+            specs[col] = func
+    if not specs:
+        raise BindError("aggregate needs aggregations: [{target, func}]")
+    return df.groupby(group, sort=False, dropna=False).agg(specs).reset_index()
+
+
+def _sort(df: pd.DataFrame, t: dict, trace: dict) -> pd.DataFrame:
+    col = _column(t.get("target", "x"), df, trace, "sort target")
+    return df.sort_values(col, ascending=str(t.get("order", "ascending")).lower() != "descending",
+                          kind="stable")
+
+
+def _merge(base: dict, extra: dict) -> dict:
+    out = deepcopy(base)
+    for k, v in (extra or {}).items():
+        out[k] = _merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
+
+
+def _expand_trace(trace, df: pd.DataFrame) -> list:
+    """(trace spec, the rows it binds to) pairs: one, or one per group."""
+    if not isinstance(trace, dict):
+        return [(trace, df)]
+    trace = dict(trace)
+    transforms = trace.pop("transforms", None) or []
+    split = trace.pop("split_by", None)
+    if not isinstance(transforms, list):
+        raise BindError("transforms must be a list")
+    styles = {}
+    for t in transforms:
+        if not isinstance(t, dict) or t.get("enabled") is False:
+            continue
+        kind = t.get("type")
+        if kind == "filter":
+            df = _filter(df, t, trace)
+        elif kind == "sort":
+            df = _sort(df, t, trace)
+        elif kind == "aggregate":
+            df = _aggregate(df, t, trace)
+        elif kind == "groupby":
+            if split is not None:
+                raise BindError("a trace takes one groupby (or split_by)")
+            split = t.get("groups")
+            styles = {str(s.get("target")): s.get("value") or {} for s in t.get("styles") or [] if isinstance(s, dict)}
+        else:
+            raise BindError(f"transform type '{kind}' is not supported (filter, groupby, aggregate, sort; "
+                            "or split_by on the trace)")
+    if split is None:
+        return [(trace, df)]
+    col = _column(split, df, trace, "split_by")
+    groups = list(dict.fromkeys(df[col].tolist()))
+    if len(groups) > MAX_SPLIT_GROUPS:
+        raise BindError(f"split_by '{col}' makes {len(groups)} series (at most {MAX_SPLIT_GROUPS}); "
+                        "filter the rows or aggregate first")
+    out, base_name = [], trace.get("name")
+    for g in groups:
+        blank = g is None or (isinstance(g, float) and g != g)
+        rows = df[df[col].isna()] if blank else df[df[col] == g]
+        label = "(blank)" if blank else str(native(g))
+        spec = _merge(trace, styles.get(label, {}))
+        if "name" not in styles.get(label, {}):
+            spec["name"] = f"{label} · {base_name}" if base_name else label
+        spec.setdefault("legendgroup", label)
+        out.append((spec, rows))
+    return out
+
+
+_INDICATOR_SCALARS = (("value",), ("delta", "reference"), ("gauge", "threshold", "value"))
+
+
+def _scalarize_indicator(trace):
+    """An indicator shows one number. Bound to a whole column it shows that column's last value."""
+    if not (isinstance(trace, dict) and trace.get("type") == "indicator"):
+        return trace
+    for path in _INDICATOR_SCALARS:
+        holder = trace
+        for key in path[:-1]:
+            holder = holder.get(key) if isinstance(holder, dict) else None
+        if isinstance(holder, dict) and isinstance(holder.get(path[-1]), (np.ndarray, list, tuple)):
+            values = holder[path[-1]]
+            holder[path[-1]] = native(values[-1]) if len(values) else None
+    return trace
 
 
 def column_values(series: pd.Series):

@@ -91,6 +91,17 @@ def _build_parser() -> argparse.ArgumentParser:
     dashsub.add_parser("ls", help="List dashboards in the system bucket.")
     drm = dashsub.add_parser("rm", help="Remove a dashboard by name.")
     drm.add_argument("name", help="Dashboard name (with or without .json).")
+
+    lint = sub.add_parser("lint", help="Design review of dashboard JSON: a score and the fix for each "
+                                       "finding (no AWS needed).")
+    lint.add_argument("paths", nargs="+", help="Dashboard .json file(s), or a directory of them.")
+    lint.add_argument("--all", action="store_true", help="Also show polish (info) findings.")
+    lint.add_argument("--strict", action="store_true", help="Exit 1 on warnings as well as errors.")
+
+    design = sub.add_parser("design", help="Print the design guide, the compact dashboard contract, the module "
+                                           "guide, or a reference dashboard (for you or your coding agent).")
+    design.add_argument("what", choices=["guide", "digest", "contract", "module", "examples"])
+    design.add_argument("name", nargs="?", help="With 'examples': the example to print.")
     return p
 
 
@@ -311,8 +322,78 @@ def _dashboards(args) -> int:
     return 1
 
 
+def _lint(args) -> int:
+    """The design lint every StrataBI AI surface reviews its dashboards with: what makes a dashboard
+    look unfinished (rows that do not fill the grid, KPI numbers in tables, unformatted columns,
+    controls spread across a row...) and the fix for each. Pure JSON in, no app import."""
+    import json
+    from pathlib import Path
+
+    from stratabi.core import design_lint
+
+    files: list[Path] = []
+    for target in args.paths:
+        path = Path(target)
+        files += sorted(path.rglob("*.json")) if path.is_dir() else [path]
+    errors = warnings = 0
+    for path in files:
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            print(f"  error  {path}: {exc}")
+            errors += 1
+            continue
+        if not (isinstance(doc, dict) and isinstance(doc.get("layout"), list)):
+            continue
+        result = design_lint.lint(doc)
+        shown = [f for f in result["findings"] if args.all or f["severity"] != "info"]
+        print(f"{result['score']:>3}/100  {path}")
+        for line in design_lint.summary({**result, "findings": shown}, limit=40).splitlines()[1:]:
+            print("         " + line)
+        errors += sum(1 for f in result["findings"] if f["severity"] == "error")
+        warnings += sum(1 for f in result["findings"] if f["severity"] == "warning")
+    print(f"design lint {design_lint.LINT_VERSION}: {errors} error(s), {warnings} warning(s)")
+    return 1 if errors or (args.strict and warnings) else 0
+
+
+def _design(args) -> int:
+    from importlib.resources import files
+
+    docs = files("stratabi.data.docs")
+    if args.what == "examples":
+        gallery = docs.joinpath("gallery")
+        names = sorted(p.name[:-5] for p in gallery.iterdir() if p.name.endswith(".json"))
+        if not args.name:
+            print("\n".join(names))
+            return 0
+        if args.name not in names:
+            print(f"error: no example '{args.name}' (have: {', '.join(names)})", file=sys.stderr)
+            return 1
+        print(gallery.joinpath(args.name + ".json").read_text(encoding="utf-8"))
+        return 0
+    name = {"guide": "design_guide.txt", "digest": "dashboard_digest.txt", "contract": "llm_contract.txt",
+            "module": "module_guide.txt"}[args.what]
+    print(docs.joinpath(name).read_text(encoding="utf-8"))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
+
+    if getattr(args, "command", None) in ("lint", "design"):
+        # Guides and findings carry typographic characters (→, —) a Windows console code page
+        # cannot print: UTF-8 when piped to a tool or agent, replacement characters on a console.
+        try:
+            if sys.stdout.isatty():
+                sys.stdout.reconfigure(errors="replace")
+            else:
+                sys.stdout.reconfigure(encoding="utf-8")
+        except (AttributeError, ValueError):
+            pass
+    if getattr(args, "command", None) == "lint":
+        return _lint(args)
+    if getattr(args, "command", None) == "design":
+        return _design(args)
 
     if getattr(args, "command", None) == "dashboards":
         _load_env()

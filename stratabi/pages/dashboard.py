@@ -705,6 +705,10 @@ def render_tile_card(tile, polling_enabled=False, dashboard_key=None, url_search
     # was passed on to it, and the last tick it answered.
     tick_stores = [
         dcc.Store(id={"type": "tile-meta", "tile_id": tile_id}, data=_tick_meta(tile)),
+        # The trigger gate (see _TRIGGER_GATE): which input / action triggers concern this tile, and
+        # the last one passed on to it.
+        dcc.Store(id={"type": "tile-trigger-meta", "tile_id": tile_id}, data=_trigger_meta(tile)),
+        dcc.Store(id={"type": "tile-trigger", "tile_id": tile_id}),
         dcc.Store(id={"type": "tile-tick", "tile_id": tile_id}),
         dcc.Store(id={"type": "tile-ack", "tile_id": tile_id}),
         # The async run this tile has in flight. An "always" tile needs it to ask about that run:
@@ -880,7 +884,7 @@ def build_dashboard_grid(dashboard_config, url_search=None):
                 groups.append(("tile", tile))
 
         def card(tile, stacked=False):
-            return render_tile_card(tile, polling_enabled=polling_enabled,
+            return render_tile_card(_with_resolved_triggers(tile, dashboard_config), polling_enabled=polling_enabled,
                                     dashboard_key=dashboard_config.get("_dashboard_key"),
                                     url_search=url_search, stacked=stacked)
 
@@ -1491,7 +1495,12 @@ def _tile_exec_error(tile: dict, exc: Exception):
     # Not the page clock itself: each tile gets its ticks through its own gate (_TICK_GATE), so a
     # tick only reaches a tile that uses ticks and has answered its previous one.
     Input({"type": "tile-tick", "tile_id": MATCH}, "data"),
-    Input("dashboard-trigger-store", "data"),
+    # Not the trigger bus itself: an input change or a finished action reaches only the tiles it
+    # concerns, through each tile's own gate (_TRIGGER_GATE). A request sent to every tile made Dash
+    # discard each tile's first render still in flight - tiles the trigger did not concern then
+    # answered "no update" and stayed on their placeholder for good (a dashboard whose dropdown
+    # settled on load left every slider-driven tile building forever).
+    Input({"type": "tile-trigger", "tile_id": MATCH}, "data"),
     Input("dashboard-run-store", "data"),
     State("dashboard-input-store", "data"),
     State("active-dashboard-key-store", "data"),
@@ -1531,7 +1540,40 @@ def _tile_trigger():
     tid = ctx.triggered_id
     if isinstance(tid, dict) and tid.get("type") == "tile-tick":
         return "dashboard-interval"
+    if isinstance(tid, dict) and tid.get("type") == "tile-trigger":
+        return "dashboard-trigger-store"
     return tid
+
+
+def _trigger_meta(tile: dict) -> dict:
+    """What the trigger gate needs to know about a tile: the input / action names it lists in
+    triggered_by (tile ids and input ids, already resolved) and its load mode. Mirrors
+    should_execute_tile for the "dashboard-trigger-store" trigger."""
+    return {"triggers": [str(n) for n in tile.get("triggered_by") or []],
+            "mode": (tile.get("load") or {}).get("mode", "load_once")}
+
+
+# Runs in the browser for every trigger, once per tile; forwards it only to the tiles it concerns
+# (the same rule as should_execute_tile for "dashboard-trigger-store"). No request otherwise.
+_TRIGGER_GATE = """
+function (data, meta) {
+    var skip = window.dash_clientside.no_update;
+    if (!data || !meta) { return skip; }
+    var by = meta.triggers || [];
+    var id = data.trigger_tile_id;
+    if (data.trigger_type === "action") { return (id && by.indexOf(id) !== -1) ? data : skip; }
+    if (by.length && id) { return by.indexOf(id) !== -1 ? data : skip; }
+    return (meta.mode === "always" || meta.mode === "input") ? data : skip;
+}
+"""
+
+dash.clientside_callback(
+    _TRIGGER_GATE,
+    Output({"type": "tile-trigger", "tile_id": MATCH}, "data"),
+    Input("dashboard-trigger-store", "data"),
+    State({"type": "tile-trigger-meta", "tile_id": MATCH}, "data"),
+    prevent_initial_call=True,
+)
 
 
 def _tick_meta(tile: dict) -> dict:

@@ -1,0 +1,15 @@
+{
+  "source": "stratabi",
+  "schema_version": "1.12.0",
+  "files": {
+    "stratabi/data/schemas/dashboard.schema.json": "8208fdb8ad6e6a151936a34e6eefa3e1faee8569ae7095307361723a00566733",
+    "stratabi/data/docs/llm_contract.txt": "8da2f1a0d82e150e4966fb28f24e0d73a2d6b46f18f19699dbb79d2465b347df",
+    "stratabi/data/docs/design_guide.txt": "a7c4ff91195aebf97a267181b2a9ae5ee882ec178112b7d6ed440bc7880655ea",
+    "stratabi/data/docs/module_guide.txt": "74898f415075019bb8cedc23f437545dfe6856e9f8137a10f57c83da7825c135",
+    "stratabi/data/docs/dashboard_digest.txt": "646cead36c833811d9be146b86b980a448339d4d18b8ec8c36d6690be48db77a",
+    "stratabi/core/design_lint.py": "f90e7baa8916486d4f3135a73a51c233132acbe9e25c0fdc9c4dbc5fd6e5bb60",
+    "stratabi/data/docs/gallery/fleet_explorer.json": "b7904f2438eaf52a98473f2e53652d31a26e1a353b64080d1934a00654085bd9",
+    "stratabi/data/docs/gallery/order_explorer.json": "4e764eebb4c8c73e68c486951409640da088a86e65fc20de1ac714059e47b52a",
+    "stratabi/data/docs/gallery/support_monitor.json": "c05533da5664d5345c7782204e2779116f25f063513535dbc9d3c6ee76b8b5d6"
+  }
+}

@@ -14,9 +14,12 @@ type.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 _FIGURE_BLOCKS = ("plotly", "plotly_resampler")
+# "@column[0]" names a column too (one of its values).
+_INDEXED = re.compile(r"^(?P<col>.+)\[-?\d+\]$")
 
 # Column definition keys that only lay out or sort the column named by "field". Any other key
 # (valueGetter, cellRenderer, tooltipField, children, ...) may read other fields of the row.
@@ -27,6 +30,7 @@ _TABLE_COLUMN_KEYS = frozenset({
     "sortable", "sort", "initialSort", "sortIndex", "initialSortIndex", "unSortIcon",
     "filter", "floatingFilter", "resizable", "suppressMovable", "suppressSizeToFit",
     "wrapText", "autoHeight", "wrapHeaderText", "autoHeaderHeight", "editable",
+    "format",   # a named format (schema 1.12.0), turned into a fixed formatter of this column only
 })
 
 # Grid option names that are row callbacks (getRowId, isRowSelectable, processCellForClipboard, ...).
@@ -45,6 +49,9 @@ def columns_for_block(block: Any) -> list[str] | None:
         return _figure_columns(config)
     if btype == "table":
         return _table_columns(config)
+    if btype == "markdown" and config.get("template"):
+        from stratabi.blocks.markdown import template_fields
+        return template_fields(config["template"]) or None
     return None
 
 
@@ -64,11 +71,26 @@ def _figure_columns(config: dict) -> list[str] | None:
 
 
 def _collect_refs(obj: Any, names: set[str]) -> None:
-    """Every "@column" string the binder would bind (core/binder.py binds values, not keys)."""
+    """Every column the binder may read (core/binder.py): "@column" strings (values, not keys),
+    "@column[i]" (both spellings kept: a column may literally be named "x[0]"), and the columns a
+    trace's split_by / transforms name with or without "@"."""
     if isinstance(obj, str):
         if obj.startswith("@"):
             names.add(obj[1:])
+            m = _INDEXED.match(obj[1:])
+            if m:
+                names.add(m.group("col"))
     elif isinstance(obj, dict):
+        if isinstance(obj.get("split_by"), str):
+            names.add(obj["split_by"].lstrip("@"))
+        for t in obj.get("transforms") or [] if isinstance(obj.get("transforms"), list) else []:
+            if isinstance(t, dict):
+                for key in ("target", "groups"):
+                    if isinstance(t.get(key), str):
+                        names.add(t[key].lstrip("@"))
+                for a in t.get("aggregations") or []:
+                    if isinstance(a, dict) and isinstance(a.get("target"), str):
+                        names.add(a["target"].lstrip("@"))
         for value in obj.values():
             _collect_refs(value, names)
     elif isinstance(obj, (list, tuple)):

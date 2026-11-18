@@ -1,0 +1,582 @@
+{
+  "name": "Order Explorer",
+  "description": "Filter by region, category, period and order size, then Apply: headline numbers, the trend, products and the matching orders.",
+  "layout": [
+    {
+      "id": "intro",
+      "position": {
+        "row": 0,
+        "order": 0,
+        "width": 12
+      },
+      "card": {
+        "show_header": false
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "content": "## Order Explorer\nSet the filters on the left and press **Apply**; every number, chart and the order list follow them."
+        }
+      }
+    },
+    {
+      "id": "f_region",
+      "position": {
+        "row": 1,
+        "order": 0,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true,
+        "visible": false,
+        "border": "top"
+      },
+      "block": {
+        "type": "input_select",
+        "config": {
+          "input_id": "region",
+          "component": "dropdown",
+          "value": "ALL",
+          "clearable": false,
+          "label": "Region",
+          "label_position": "left",
+          "label_width": "6rem",
+          "options": [
+            {
+              "label": "All regions",
+              "value": "ALL"
+            },
+            {
+              "label": "North",
+              "value": "North"
+            },
+            {
+              "label": "South",
+              "value": "South"
+            },
+            {
+              "label": "East",
+              "value": "East"
+            },
+            {
+              "label": "West",
+              "value": "West"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f_category",
+      "position": {
+        "row": 1,
+        "order": 1,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true,
+        "visible": false,
+        "border": "middle"
+      },
+      "block": {
+        "type": "input_select",
+        "config": {
+          "input_id": "category",
+          "component": "dropdown",
+          "value": "ALL",
+          "clearable": false,
+          "label": "Category",
+          "label_position": "left",
+          "label_width": "6rem",
+          "options": [
+            {
+              "label": "All categories",
+              "value": "ALL"
+            },
+            {
+              "label": "Analytics",
+              "value": "Analytics"
+            },
+            {
+              "label": "Platform",
+              "value": "Platform"
+            },
+            {
+              "label": "Services",
+              "value": "Services"
+            },
+            {
+              "label": "Hardware",
+              "value": "Hardware"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f_min",
+      "position": {
+        "row": 1,
+        "order": 2,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true,
+        "visible": false,
+        "border": "middle"
+      },
+      "block": {
+        "type": "input_text",
+        "config": {
+          "input_id": "min_amount",
+          "value": "50000",
+          "placeholder": "e.g. 50000",
+          "multiline": false,
+          "label": "Min order $",
+          "label_position": "left",
+          "label_width": "6rem"
+        }
+      }
+    },
+    {
+      "id": "f_months",
+      "position": {
+        "row": 1,
+        "order": 3,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true,
+        "visible": false,
+        "border": "middle"
+      },
+      "block": {
+        "type": "input_range",
+        "config": {
+          "input_id": "months",
+          "label": "Months back",
+          "label_position": "top",
+          "min": 3,
+          "max": 21,
+          "step": 1,
+          "value": 12
+        }
+      }
+    },
+    {
+      "id": "apply",
+      "position": {
+        "row": 1,
+        "order": 4,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true,
+        "visible": false,
+        "border": "bottom"
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "content": "**Apply filters**"
+        }
+      },
+      "controls": {
+        "run_button": true,
+        "run_position": "left"
+      }
+    },
+    {
+      "id": "kpi_revenue",
+      "title": "Revenue",
+      "position": {
+        "row": 1,
+        "order": 5,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "primary",
+        "outline": true
+      },
+      "triggered_by": [
+        "apply"
+      ],
+      "controls": {
+        "run_button": false
+      },
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "exec": {
+        "type": "athena",
+        "database": "sales",
+        "result_kind": "dataframe",
+        "result_format": "parquet"
+      },
+      "query": {
+        "sql": [
+          "SELECT sum(revenue) AS revenue, sum(gross_margin) AS margin,",
+          "  100.0 * sum(gross_margin) / nullif(sum(revenue), 0) AS margin_pct, sum(orders) AS orders",
+          "FROM sales_monthly WHERE (:region = 'ALL' OR region = :region) AND month > date_add('month', -:months, (SELECT max(month) FROM sales_monthly))"
+        ],
+        "params": {
+          "region": "region",
+          "months": "months"
+        }
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "template": "### ${revenue:,.0f}\nselected period",
+          "content": "…"
+        }
+      }
+    },
+    {
+      "id": "kpi_margin",
+      "title": "Gross margin",
+      "position": {
+        "row": 1,
+        "order": 6,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "primary",
+        "outline": true
+      },
+      "triggered_by": [
+        "apply"
+      ],
+      "controls": {
+        "run_button": false
+      },
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "exec": {
+        "type": "athena",
+        "database": "sales",
+        "result_kind": "dataframe",
+        "result_format": "parquet"
+      },
+      "query": {
+        "sql": [
+          "SELECT sum(revenue) AS revenue, sum(gross_margin) AS margin,",
+          "  100.0 * sum(gross_margin) / nullif(sum(revenue), 0) AS margin_pct, sum(orders) AS orders",
+          "FROM sales_monthly WHERE (:region = 'ALL' OR region = :region) AND month > date_add('month', -:months, (SELECT max(month) FROM sales_monthly))"
+        ],
+        "params": {
+          "region": "region",
+          "months": "months"
+        }
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "template": "### {margin_pct:.1f}%\n${margin:,.0f}",
+          "content": "…"
+        }
+      }
+    },
+    {
+      "id": "kpi_orders",
+      "title": "Orders",
+      "position": {
+        "row": 1,
+        "order": 7,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "primary",
+        "outline": true
+      },
+      "triggered_by": [
+        "apply"
+      ],
+      "controls": {
+        "run_button": false
+      },
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "exec": {
+        "type": "athena",
+        "database": "sales",
+        "result_kind": "dataframe",
+        "result_format": "parquet"
+      },
+      "query": {
+        "sql": [
+          "SELECT sum(revenue) AS revenue, sum(gross_margin) AS margin,",
+          "  100.0 * sum(gross_margin) / nullif(sum(revenue), 0) AS margin_pct, sum(orders) AS orders",
+          "FROM sales_monthly WHERE (:region = 'ALL' OR region = :region) AND month > date_add('month', -:months, (SELECT max(month) FROM sales_monthly))"
+        ],
+        "params": {
+          "region": "region",
+          "months": "months"
+        }
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "template": "### {orders:,}\nin the period",
+          "content": "…"
+        }
+      }
+    },
+    {
+      "id": "trend",
+      "title": "Revenue by month and region",
+      "position": {
+        "row": 1,
+        "order": 8,
+        "width": 9,
+        "stack": "main"
+      },
+      "card": {
+        "color": "info",
+        "outline": true
+      },
+      "triggered_by": [
+        "apply"
+      ],
+      "controls": {
+        "run_button": false
+      },
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "exec": {
+        "type": "athena",
+        "database": "sales",
+        "result_kind": "dataframe",
+        "result_format": "parquet"
+      },
+      "query": {
+        "sql": [
+          "SELECT month, region, revenue FROM sales_monthly",
+          "WHERE (:region = 'ALL' OR region = :region) AND month > date_add('month', -:months, (SELECT max(month) FROM sales_monthly))",
+          "ORDER BY month"
+        ],
+        "params": {
+          "region": "region",
+          "months": "months"
+        }
+      },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "420px",
+          "figure": {
+            "data": [
+              {
+                "type": "bar",
+                "x": "@month",
+                "y": "@revenue",
+                "split_by": "region",
+                "hovertemplate": "%{x|%b %Y}: $%{y:,.0f}<extra>%{fullData.name}</extra>"
+              }
+            ],
+            "layout": {
+              "barmode": "stack",
+              "margin": {
+                "t": 10,
+                "r": 10,
+                "b": 40,
+                "l": 60
+              },
+              "yaxis": {
+                "title": "revenue ($)",
+                "tickformat": "$,.2s"
+              },
+              "legend": {
+                "orientation": "h",
+                "y": 1.1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "products",
+      "title": "Revenue by product (year to date)",
+      "position": {
+        "row": 1,
+        "order": 9,
+        "width": 9,
+        "stack": "main"
+      },
+      "card": {
+        "color": "info",
+        "outline": true
+      },
+      "triggered_by": [
+        "apply"
+      ],
+      "controls": {
+        "run_button": false
+      },
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "exec": {
+        "type": "athena",
+        "database": "sales",
+        "result_kind": "dataframe",
+        "result_format": "parquet"
+      },
+      "query": {
+        "sql": "SELECT product, revenue_ytd, margin_pct FROM sales_by_product WHERE (:category = 'ALL' OR category = :category)",
+        "params": {
+          "category": "category"
+        }
+      },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "340px",
+          "figure": {
+            "data": [
+              {
+                "type": "bar",
+                "orientation": "h",
+                "x": "@revenue_ytd",
+                "y": "@product",
+                "transforms": [
+                  {
+                    "type": "sort",
+                    "target": "x",
+                    "order": "ascending"
+                  }
+                ],
+                "customdata": "@margin_pct",
+                "hovertemplate": "%{y}: $%{x:,.0f} · margin %{customdata:.1f}%<extra></extra>"
+              }
+            ],
+            "layout": {
+              "margin": {
+                "t": 10,
+                "r": 20,
+                "b": 40,
+                "l": 90
+              },
+              "xaxis": {
+                "title": "revenue ytd ($)",
+                "tickformat": "$,.2s"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "orders",
+      "title": "Matching orders",
+      "position": {
+        "row": 2,
+        "order": 0,
+        "width": 12
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true
+      },
+      "triggered_by": [
+        "apply"
+      ],
+      "controls": {
+        "run_button": false
+      },
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "exec": {
+        "type": "athena",
+        "database": "sales",
+        "result_kind": "dataframe",
+        "result_format": "parquet"
+      },
+      "artifact": {
+        "download": true
+      },
+      "query": {
+        "sql": [
+          "SELECT o.order_id, o.order_date, o.region, o.customer, o.product, p.category, o.amount",
+          "FROM sales_recent_orders o JOIN sales_by_product p ON p.product = o.product",
+          "WHERE (:region = 'ALL' OR o.region = :region) AND (:category = 'ALL' OR p.category = :category)",
+          "  AND o.amount >= CAST(:min_amount AS bigint)",
+          "ORDER BY o.amount DESC"
+        ],
+        "params": {
+          "region": "region",
+          "category": "category",
+          "min_amount": "min_amount"
+        }
+      },
+      "block": {
+        "type": "table",
+        "config": {
+          "page_size": 10,
+          "height": "420px",
+          "column_defs": [
+            {
+              "field": "order_id",
+              "headerName": "Order",
+              "width": 120
+            },
+            {
+              "field": "order_date",
+              "headerName": "Date",
+              "format": "date"
+            },
+            {
+              "field": "region",
+              "headerName": "Region"
+            },
+            {
+              "field": "customer",
+              "headerName": "Customer",
+              "flex": 2
+            },
+            {
+              "field": "product",
+              "headerName": "Product"
+            },
+            {
+              "field": "category",
+              "headerName": "Category"
+            },
+            {
+              "field": "amount",
+              "headerName": "Amount",
+              "format": "currency",
+              "sort": "desc"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
