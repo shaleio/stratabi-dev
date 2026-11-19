@@ -1,4 +1,4 @@
-DASHBOARD CONTRACT (schema 1.12.0 — emit JSON conforming to this)
+DASHBOARD CONTRACT (schema 1.13.0 — emit JSON conforming to this)
 
 Dashboard: {"name": str, "description"?: str, "settings"?: {...}, "layout": [tile, ...]}.
 settings: {"interval_enabled": bool, "interval_ms": 1000..3600000}.
@@ -13,7 +13,8 @@ position: {"row": int, "order": int, "width": 1..12, "stack"?: name,
   Controls always go in one stack ("stack": "controls", width 3); KPI cards in a band or a stack.
 card: an OBJECT — {"color": primary|secondary|info|warning|danger|..., "outline": true,
   "show_header"?: bool, "visible"?: false (no card chrome), "border"?: top|middle|bottom|all
-  (box a run of visible:false tiles), "timestamp"?: true}.
+  (box a run of visible:false tiles), "timestamp"?: true, "badge"?: {"text": "Slow · ~20 s", "level"?:
+  warning|danger|info|success, "detail"?: "on hover"} (a pill in the header, e.g. for a slow tile)}.
 load: {"mode": load_once|input|manual|interval|always, "indicator"?: none|auto|loading|spinner|status,
   "keep_previous"?: bool, "interval_ms"?: 5000..3600000}.
 controls: {"run_button"?: bool, "run_icon"?: play|refresh, "run_position"?: left|right}.

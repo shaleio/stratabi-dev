@@ -1,5 +1,5 @@
 MODULE GUIDE — building a StrataBI module: Python Lambdas, OpenTofu, pages, HTML blocks, AWS
-(schema 1.12; for anyone building or changing a module. Dashboards and pages: the DESIGN GUIDE.)
+(schema 1.13; for anyone building or changing a module. Dashboards and pages: the DESIGN GUIDE.)
 
 0. FIRST: does it need a module at all?
   - A dashboard built from Athena SQL, cached results and the installed modules' Lambdas needs no

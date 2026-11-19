@@ -36,6 +36,7 @@ Load rules:
 * always: creates new work every render cycle, including every tick of the page clock; use sparingly. A synchronous tile re-reads on each tick. An async tile runs one run after another (the next starts once the previous result has been shown) — give it "keep_previous": true so the result stays on screen in between.
 * An async tile that refreshes on a fixed cadence uses "load": {"mode": "interval", "interval_ms": N, "keep_previous": true}, with N comfortably longer than the run takes plus two ticks of settings.interval_ms (e.g. settings.interval_ms 5000 and N 60000).
 * card.timestamp: true shows when a tile's content was last updated, in small faint print at the bottom of the card; useful on tiles that refresh.
+* card.badge: {"text": "Slow · ~20 s", "level": "warning", "detail": "why, and what would fix it"} puts a short pill in the tile's header (detail on hover). Use it for something viewers should know about a tile — typically that it is slow — and remove it when it no longer holds.
 
 Exec rules:
 

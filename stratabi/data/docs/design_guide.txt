@@ -1,4 +1,4 @@
-DESIGN GUIDE — dashboards that look finished, not generated (schema 1.12; follow unless the user asks otherwise)
+DESIGN GUIDE — dashboards that look finished, not generated (schema 1.13; follow unless the user asks otherwise)
 
 0. BEFORE YOU BUILD — reuse what this deployment already has
   - MODULES FIRST. Each installed module's manual (MODULE CONTEXT, llm_context) lists the Lambda
@@ -133,6 +133,9 @@ DESIGN GUIDE — dashboards that look finished, not generated (schema 1.12; foll
 8. REFRESH
   Async tiles that refresh in place: "load": {"keep_previous": true}. On a timer: "load": {"mode":
   "interval", "interval_ms": 60000, "keep_previous": true} and "card": {"timestamp": true}.
+  A tile that is slow to load (seconds, not a blink) says so in its header: "card": {"badge": {"text":
+  "Slow · ~20 s", "level": "warning", "detail": "Scans 40 GB per run; a cache module would make it instant"}}.
+  Fix the cause when you can (narrower SQL, exec.async, a cache tile) and remove the badge.
 
 9. BEFORE YOU ANSWER, CHECK
   [ ] every row's widths add to 12; controls in ONE stacked column (4+: one compact group with an

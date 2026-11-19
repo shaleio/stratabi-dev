@@ -362,6 +362,38 @@
           "type": "boolean",
           "default": false,
           "description": "If true, show when the tile's content was last updated, in small faint print at the bottom of the card (\"Updated 3:25:01 PM\", the viewer's local time; the full date on hover). For tiles that run something (have an exec); a static tile never changes and shows none. The time changes when a result is shown — not while a placeholder or the working indicator is on screen — so on a tile that refreshes (load.mode interval / always, or keep_previous) it says how fresh the content is."
+        },
+        "badge": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "text"
+          ],
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40,
+              "description": "A few words, e.g. \"Slow · ~20 s\", \"Preview data\", \"Cached daily\"."
+            },
+            "level": {
+              "type": "string",
+              "enum": [
+                "info",
+                "warning",
+                "danger",
+                "success"
+              ],
+              "default": "warning",
+              "description": "Its colour: warning (default) for something the viewer should know, danger for a known problem, info or success for notes."
+            },
+            "detail": {
+              "type": "string",
+              "maxLength": 300,
+              "description": "Shown on hover: why, and what would fix it."
+            }
+          },
+          "description": "A short pill in the tile's header (right side; beside the title of a plain tile, or at the top of the card when it shows no header) that tells viewers something about the tile — typically that it is slow to load, with detail saying why and what would fix it. Set by the dashboard's author (or their assistant); remove it when it no longer holds."
         }
       }
     },
@@ -1465,7 +1497,7 @@
       }
     }
   },
-  "x-schema-version": "1.12.0",
+  "x-schema-version": "1.13.0",
   "x-schema-changelog": [
     "1.1.0: add input_text block (free-text / textarea); fix input_range & input_select default/value oneOf->anyOf numeric ambiguity.",
     "1.2.0: add optional layout_position.portrait overrides + layout_position.hide_on (orientation visibility), mobile-responsive & additive; graph_config.displayModeBar already supported.",
@@ -1478,6 +1510,7 @@
     "1.9.0: raw_html config gains optional `extension` ({module_id, block, version?}: render an installed external block) and `options` (that block's configuration); `html` is no longer required when `extension` is set, additive.",
     "1.10.0: add optional tile.card.timestamp (show when the content was last updated), additive.",
     "1.11.0: table config.max_rows (default 100000); plotly config.resample and config.max_points (long line traces drawn from representative points, zoom for detail); plotly_resampler config.max_points. Additive.",
-    "1.12.0: markdown config.template (a KPI / status line filled from the first row of the tile's result); table column_defs[].format (named number / date formats); plotly figure: \"@column[i]\" single values, trace split_by and filter / groupby / aggregate / sort transforms applied by StrataBI, indicator values bound to a column show its last value. Additive."
+    "1.12.0: markdown config.template (a KPI / status line filled from the first row of the tile's result); table column_defs[].format (named number / date formats); plotly figure: \"@column[i]\" single values, trace split_by and filter / groupby / aggregate / sort transforms applied by StrataBI, indicator values bound to a column show its last value. Additive.",
+    "1.13.0: add optional tile.card.badge (a short status pill in the tile's header: text, level, detail on hover), additive."
   ]
 }
