@@ -25,12 +25,15 @@
     },
     "module_type": {
       "type": "string",
-      "description": "Primary module execution/application type.",
+      "description": "What the module is, and so what StrataBI does with it. app / multi_page_app: an application StrataBI renders from its pages (Apps catalog, /dashboard/apps/<module_id>). single_lambda / microservices: Lambda functions that dashboard tiles call (exec.type lambda). standalone_service: an application deployed beside StrataBI with its own UI or API (e.g. a Fargate or ECS service, an API Gateway endpoint) - StrataBI never renders it and never offers it to tiles; its Apps entry links to entry_url when set. background_service: Lambda functions or workers with no StrataBI surface (scheduled, stream- or event-driven) - never rendered, never offered to tiles. service: earlier name for standalone_service, still accepted.",
       "enum": [
         "app",
         "multi_page_app",
         "microservices",
-        "single_lambda"
+        "single_lambda",
+        "standalone_service",
+        "background_service",
+        "service"
       ]
     },
     "label": {
@@ -60,6 +63,11 @@
       "format": "uri",
       "pattern": "^https://",
       "description": "Public documentation page for this module (linked from the app catalog). Lets people — and AI tools reading module.json — find the module's docs without crawling the site."
+    },
+    "entry_url": {
+      "type": "string",
+      "pattern": "^(/[^\\s]*|https://[^\\s]+)$",
+      "description": "standalone_service only: where people open it - a path on the StrataBI site (\"/forge/\") or an https URL. StrataBI's Apps catalog links here instead of rendering the module."
     },
     "ui": {
       "type": "object",
@@ -410,11 +418,93 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "module_type": {
+            "enum": [
+              "standalone_service",
+              "service"
+            ]
+          }
+        },
+        "required": [
+          "module_type"
+        ]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "pages"
+              ]
+            },
+            {
+              "required": [
+                "navigation_type"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "module_type": {
+            "const": "background_service"
+          }
+        },
+        "required": [
+          "module_type"
+        ]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "pages"
+              ]
+            },
+            {
+              "required": [
+                "navigation_type"
+              ]
+            }
+          ]
+        },
+        "properties": {
+          "lambdas": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "entry_url"
+        ]
+      },
+      "then": {
+        "properties": {
+          "module_type": {
+            "enum": [
+              "standalone_service",
+              "service"
+            ]
+          }
+        }
+      }
     }
   ],
-  "x-schema-version": "1.4.0",
+  "x-schema-version": "1.5.0",
   "x-schema-changelog": [
     "1.1.0: add page.dashboard_source (session dashboard loading seam).",
-    "1.2.0: add optional min_tier (catalog tier badge) and docs_url, additive."
+    "1.2.0: add optional min_tier (catalog tier badge) and docs_url, additive.",
+    "1.5.0: add module_type standalone_service (with entry_url) and background_service - modules StrataBI lists but never renders or offers to tiles; service accepted as the earlier name of standalone_service."
   ]
 }

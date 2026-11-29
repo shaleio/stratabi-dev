@@ -1,7 +1,7 @@
 """Design lint for StrataBI dashboards: what makes a generated dashboard look unfinished, found
 from the JSON alone, with the fix spelled out - so a model can be told exactly what to change.
 
-Deterministic, dependency-free (copied as-is into StrataChat, StrataMCP and StrataDev; the copies
+Deterministic, dependency-free (copied as-is into StrataChat, StrataMCP and StrataForge; the copies
 are kept identical by scripts/sync_ai_context.py). Complements the schema: the schema says what is
 valid, this says what looks broken or generated. Rules come from the design guide
 (data/docs/design_guide.txt) and from what blank-agent evaluations actually got wrong.

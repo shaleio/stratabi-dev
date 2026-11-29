@@ -8,10 +8,10 @@ MODULE GUIDE — building a StrataBI module: Python Lambdas, OpenTofu, pages, HT
   - Build a module when you need code: a model, an API call, a write-back, a multi-step job, a
     reusable visualization (an HTML block), or pages that belong together as an app.
 
-1. ANATOMY (stratadev new module <id> scaffolds it; every file below is checked by stratadev validate)
-    module.json             the manifest: module_id, module_type (multi_page_app | lambda_module…),
-                            label, version, lambdas[] {function_id, handler, runtime, memory_mb,
-                            timeout_seconds, trigger}, pages[] {page_id, label, layout[]}
+1. ANATOMY (strataforge new module <id> scaffolds it; every file below is checked by strataforge validate)
+    module.json             the manifest: module_id, module_type (below), label, version,
+                            lambdas[] {function_id, handler, runtime, memory_mb, timeout_seconds,
+                            trigger}, pages[] {page_id, label, layout[]}
     pages/<page>.json       a page = an ordinary dashboard layout (the DESIGN GUIDE applies)
     src/<function_id>/      handler.py (+ requirements.txt): one Lambda per function_id
     terraform/              main.tf, variables.tf: deploys the Lambdas, registers the module
@@ -21,6 +21,14 @@ MODULE GUIDE — building a StrataBI module: Python Lambdas, OpenTofu, pages, HT
     blocks/<block>/         optional external HTML blocks (section 5)
   module_id: lowercase, [a-z0-9_]. Tiles call a function with
     "exec": {"type": "lambda", "module_id": "<id>", "lambda_index": <index in lambdas[]>}
+  module_type says what StrataBI does with it (module schema 1.5.0):
+    app | multi_page_app     an application StrataBI renders from pages[] (Apps catalog)
+    single_lambda | microservices   Lambdas that tiles call (exec.type lambda)
+    standalone_service       runs beside StrataBI with its own UI or API (a Fargate / ECS service, an
+                             API Gateway endpoint); StrataBI never renders it or offers it to tiles;
+                             entry_url ("/forge/" or https://…) is where its Apps entry opens. No pages.
+    background_service       Lambdas or workers with no StrataBI surface (scheduled, stream- or
+                             event-driven); never rendered, never callable by tiles. No pages.
 
 2. THE TILE LAMBDA CONTRACT (Python)
   Core invokes the function with an event:
@@ -74,12 +82,12 @@ MODULE GUIDE — building a StrataBI module: Python Lambdas, OpenTofu, pages, HT
     scaffold does. Sandboxes also pass sandbox_owner / sandbox_expires_at: put them on the row
     ("sandbox": {owner, expires_at}) so StrataBI shows the sandbox to its owner only.
   - Outputs: function names/ARNs. Mark anything secret sensitive = true (the runner masks them).
-  - tofu fmt and tofu validate pass; stratadev facies check finds no shared names.
+  - tofu fmt and tofu validate pass; strataforge facies check finds no shared names.
 
 4. PAGES (multi_page_app)
   - Each page's layout is a dashboard: follow the DESIGN GUIDE (rails, compact control groups,
     KPI cards, formatted tables). Tiles call this module's own functions by lambda_index.
-  - stratadev preview module.json --page <page_id> shows a page before anything is installed
+  - strataforge preview module.json --page <page_id> shows a page before anything is installed
     (its tiles call the INSTALLED module, or the module's sandbox once deployed).
 
 5. EXTERNAL HTML BLOCKS (JS / HTML) — blocks/<block>/
@@ -97,7 +105,7 @@ MODULE GUIDE — building a StrataBI module: Python Lambdas, OpenTofu, pages, HT
   a clear message for bad options or empty data. A tile uses it:
     "block": {"type": "raw_html", "config": {"extension": {"module_id": "<id>", "block": "<name>",
               "version": "1.0.0"}, "options": {…}}}
-  Preview a block before installing it: stratadev preview blocks/<block>/ [--in <dashboard.json>].
+  Preview a block before installing it: strataforge preview blocks/<block>/ [--in <dashboard.json>].
 
 6. AWS PRACTICE (the account is the customer's; leave it as you would want to find it)
   - Athena: Parquet, partitioned by date (partition projection), queries that filter on partition
@@ -126,9 +134,9 @@ MODULE GUIDE — building a StrataBI module: Python Lambdas, OpenTofu, pages, HT
     {a complete, working tile JSON calling it}
   Keep it short, exact and current: column names, types and input ids are the contract.
 
-8. THE LOOP (in StrataDev)
-    stratadev validate <project>  →  stratadev lint (its pages)  →  stratadev package  →
-    stratadev sandbox deploy <project> (StrataCI's sandbox pipeline; torn down at expiry)  →
+8. THE LOOP (in StrataForge)
+    strataforge validate <project>  →  strataforge lint (its pages)  →  strataforge package  →
+    strataforge sandbox deploy <project> (StrataCI's sandbox pipeline; torn down at expiry)  →
     preview the pages, look and drive (view_observe / view_set_input)  →  fix  →  redeploy  →
-    stratadev sandbox destroy  →  facies / handoff for a permanent install by an operator.
+    strataforge sandbox destroy  →  facies / handoff for a permanent install by an operator.
   Never deploy around the pipeline: no tofu apply from a workspace, no AWS console changes.

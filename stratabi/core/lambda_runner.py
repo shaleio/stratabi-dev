@@ -137,6 +137,10 @@ def resolve_module_for_execution(module_id: str, lambda_index: int) -> dict[str,
     if module.get("status", "active") != "active":
         raise ValueError(f"Module is not active: {module_id}")
 
+    if module.get("module_type") in ("standalone_service", "service", "background_service"):
+        raise ValueError(f"Module {module_id} is a {module.get('module_type')}: dashboard tiles cannot call it "
+                         "(module schema 1.5.0 - only app, multi_page_app, single_lambda and microservices modules serve tiles).")
+
     version = module.get("version")
 
     # -------------------------------------------------------
