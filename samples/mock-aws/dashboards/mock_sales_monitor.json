@@ -53,7 +53,7 @@
         "type": "markdown",
         "config": {
           "template": "### {orders_ytd:,}\nOrders placed this year to date",
-          "content": "### \u2026\nOrders placed this year to date"
+          "content": "### …\nOrders placed this year to date"
         }
       }
     },
@@ -67,7 +67,7 @@
         "type": "markdown",
         "config": {
           "template": "### {margin_pct:.1f}%\nRevenue-weighted, this year",
-          "content": "### \u2026\nRevenue-weighted, this year"
+          "content": "### …\nRevenue-weighted, this year"
         }
       }
     },
@@ -81,7 +81,7 @@
         "type": "markdown",
         "config": {
           "template": "### {late_orders:,}\nPast their promised date",
-          "content": "### \u2026\nPast their promised date"
+          "content": "### …\nPast their promised date"
         }
       }
     },

@@ -23,7 +23,7 @@
         "config": {
           "content": [
             "## Mock Renderer Features",
-            "One million points drawn as 2,000 (zoom in and the visible window redraws in full detail), block types filled from S3 artifacts, and the load modes: `load_once`, `manual` (press \u25b7), and `interval` (re-reads every 10 s; see the timestamp). Every object comes from the mock S3 on this machine. Synthetic data."
+            "One million points drawn as 2,000 (zoom in and the visible window redraws in full detail), block types filled from S3 artifacts, and the load modes: `load_once`, `manual` (press ▷), and `interval` (re-reads every 10 s; see the timestamp). Every object comes from the mock S3 on this machine. Synthetic data."
           ]
         }
       }
@@ -72,7 +72,7 @@
                 "l": 50
               },
               "yaxis": {
-                "title": "\u00b0C"
+                "title": "°C"
               }
             }
           }
@@ -104,7 +104,7 @@
       "block": {
         "type": "markdown",
         "config": {
-          "content": "Loading the note\u2026"
+          "content": "Loading the note…"
         }
       }
     },
@@ -156,7 +156,7 @@
       "block": {
         "type": "raw_html",
         "config": {
-          "html": "<p>Loading the HTML object\u2026</p>",
+          "html": "<p>Loading the HTML object…</p>",
           "height": "230px"
         }
       }
@@ -221,7 +221,7 @@
     },
     {
       "id": "manual_kpi",
-      "title": "Manual: press \u25b7",
+      "title": "Manual: press ▷",
       "position": {
         "row": 3,
         "order": 1,
@@ -237,7 +237,7 @@
       "controls": {
         "run_button": true
       },
-      "placeholder": "Press **\u25b7** to read `kpis.parquet`.",
+      "placeholder": "Press **▷** to read `kpis.parquet`.",
       "exec": {
         "type": "cache",
         "cache_s3_uri": "s3://stratabi-mock/mock/kpis.parquet"
@@ -274,7 +274,7 @@
         "type": "markdown",
         "config": {
           "template": "### {orders_ytd:,}\nOrders this year, re-read every 10 s",
-          "content": "\u2026"
+          "content": "…"
         }
       }
     }

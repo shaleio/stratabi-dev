@@ -39,10 +39,9 @@ def test_sample_lints_clean(path):
     assert [f for f in result["findings"] if f["severity"] in ("error", "warning")] == []
 
 
-@pytest.mark.parametrize("path", MOCK, ids=lambda p: p.name)
-def test_mock_sample_is_ascii(path):
-    # Escaped (…), so the samples read the same whatever a platform's default file encoding is.
-    path.read_bytes().decode("ascii")
+@pytest.mark.parametrize("path", SAMPLES, ids=lambda p: p.name)
+def test_sample_is_utf8(path):
+    path.read_bytes().decode("utf-8")
 
 
 # The seed builds its objects with the real numpy / pandas / pyarrow, which the unit suite stubs (see
