@@ -166,7 +166,11 @@ to read them directly. Three rules they do not spell out:
   `"xaxis": {"rangeslider": {"visible": true}}` (and `rangeselector` buttons): it runs in the
   browser with no new query. An `input_range` is for a value that changes what the query returns
   (a threshold, a number of weeks), wired through `query.params` and `triggered_by` as the guide
-  shows.
+  shows. Two details: give `rangeselector` a `bgcolor` and `activecolor` (for example
+  `"rgba(128,128,128,0.2)"` and `"rgba(128,128,128,0.5)"`), since Plotly's default buttons are
+  unreadable on the dark theme; and on a downsampled series (`plotly_resampler`, or a long line),
+  pin the slider to the whole period (`"rangeslider": {"visible": true, "autorange": false,
+  "range": ["@ts[0]", "@ts[-1]"]}` for a time column `ts`), or it shrinks to the zoomed window.
 
 The digest mentions a PERMITTED EXECUTION list: deployments that generate dashboards for their users
 append one (the modules, workgroups and S3 locations allowed). This CLI prints none. Here a tile may
@@ -319,6 +323,7 @@ python samples/mock-aws/serve.py --check
 #      ...
 #    18 tile(s) ok, 0 failed
 #    a broken binding reads:  FAIL visits/visits: BindError: Column 'town' not found in DataFrame
+#    an Athena or Lambda tile reads:  skip sales/trend: athena tile, runs only on AWS (...)
 ```
 
 **Use your own data.** Put CSV or parquet files (or `.md`, `.json`, `.html`, `.png`, `.svg`) in a

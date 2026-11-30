@@ -192,23 +192,20 @@ def _describe(result) -> str:
 def check_tiles(folder: Path, timings: bool = False) -> int:
     """Without a browser: run every tile of every dashboard in `folder` the way the Dashboard page
     does (execute_tile, then render_block) against the seeded mock, and print one line per tile.
-    With `timings`, also the milliseconds each tile took (run + render) and the size of what the
-    page would send the browser for it. Returns the number of tiles that failed."""
+    Athena and Lambda tiles cannot run here: they are listed as skipped, not failed. With
+    `timings`, also each tile's milliseconds (run, render, and serializing what the page sends) and
+    the size it sends the browser. Returns the number of tiles that failed."""
     import json
     import time
 
     from stratabi.core.renderer import render_block
     from stratabi.core.runner import execute_tile
 
-    payload_size = None
+    to_json = None
     if timings:
-        from plotly.io.json import to_json_plotly
+        from plotly.io.json import to_json_plotly as to_json
 
-        def payload_size(component) -> str:
-            kb = len(to_json_plotly(component)) / 1024
-            return f"{kb:,.1f} KB" if kb < 10 else f"{kb:,.0f} KB"
-
-    failed = total = 0
+    failed = skipped = total = 0
     for path in sorted(folder.glob("*.json")):
         try:
             layout = json.loads(path.read_text(encoding="utf-8")).get("layout") or []
@@ -219,12 +216,19 @@ def check_tiles(folder: Path, timings: bool = False) -> int:
         for tile in layout:
             total += 1
             label = f"{path.stem}/{tile.get('id')}"
+            exec_type = (tile.get("exec") or {}).get("type")
+            if exec_type in ("athena", "lambda"):
+                print(f"  skip {label}: {exec_type} tile, runs only on AWS (check a cache stand-in "
+                      "of it locally)")
+                skipped += 1
+                continue
             started = time.perf_counter()
             try:
                 result = execute_tile(tile, dashboard_key=path.stem) if tile.get("exec") else None
                 if isinstance(result, dict) and str(result.get("status", "")).upper() == "FAILED":
                     raise RuntimeError(result.get("message") or "the run failed")
                 component = render_block(tile["block"], result, tile_id=tile.get("id"))
+                payload = to_json(component) if to_json else ""
             except Exception as exc:  # noqa: BLE001 - report every tile, then the count
                 print(f"  FAIL {label}: {type(exc).__name__}: {exc}")
                 failed += 1
@@ -232,9 +236,12 @@ def check_tiles(folder: Path, timings: bool = False) -> int:
             line = f"  ok   {label}: {_describe(result)}"
             if timings:
                 ms = (time.perf_counter() - started) * 1000
-                line += f"  {ms:,.0f} ms  {payload_size(component)} to the browser"
+                kb = len(payload) / 1024
+                line += f"  {ms:,.0f} ms  {kb:,.1f} KB" if kb < 10 else f"  {ms:,.0f} ms  {kb:,.0f} KB"
+                line += " to the browser"
             print(line)
-    print(f"{total - failed} tile(s) ok, {failed} failed")
+    tail = f", {skipped} skipped (need AWS)" if skipped else ""
+    print(f"{total - failed - skipped} tile(s) ok, {failed} failed{tail}")
     return failed
 
 

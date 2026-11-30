@@ -27,9 +27,11 @@ python samples/mock-aws/serve.py --check --timings --data ./my-data --dashboards
 ```
 
 Each line is one tile run and rendered as the Dashboard page does it, against the mock: the time
-includes reading the object, binding, downsampling and building the component, and the size is what
-the page would send the browser for that tile. Run it three times and take the median; the first
-tile of a run also pays imports and connection setup.
+includes reading the object, binding, downsampling, building the component and serializing it, and
+the size is what the page would send the browser for that tile. Run it three times and take the
+median; the first tile (and the first chart) of a run also pays imports and connection setup.
+`--check` runs tiles one at a time; a page runs them together in one Python process, so the page's
+time to its last tile is closer to the sum of the heavy tiles than to the slowest one.
 
 Compare settings by changing one at a time (set them in the same command, `VAR=value python ...`,
 or `$env:VAR="value"; python ...` in PowerShell):
@@ -41,6 +43,23 @@ or `$env:VAR="value"; python ...` in PowerShell):
 | `STRATABI_PLOTLY_AUTO_RESAMPLE` | 200000 | above this many points a plain `plotly` line is downsampled |
 | block `max_rows`, `STRATABI_TABLE_MAX_ROWS` | 100000 | rows a table sends (0 = all) |
 | `STRATABI_COLUMN_PROJECTION` | 1 | 0 reads every column of a parquet result instead of the bound ones |
+
+What heavy runs typically show, and the fix (no setting replaces these):
+
+- **Many long series through `split_by`** is the expensive step: grouping millions of rows by a text
+  column per render. Aggregate in the query (an hourly or daily heatmap for many entities, as the
+  design guide suggests for 8+), or filter to the entity shown.
+- **A histogram of raw rows** sends every row to the browser, which then bins them. Aggregate to
+  counts per bucket in the query and draw bars.
+- **A table's row cap keeps the first rows** of the result. For "latest events", order and limit in
+  the query (`ORDER BY ts DESC LIMIT 500`); the cap is a safety net. A table also sends every
+  column of its result, not only its `column_defs`: select only the columns shown.
+- **Transforms run after the read.** A `filter` or `aggregate` transform still reads the whole
+  column first; filter and aggregate in the query when the input is large.
+- **The automatic downsampling threshold is per trace.** Many traces just under it are all sent in
+  full; use `plotly_resampler` for long series instead of relying on the threshold.
+- **Column projection works on parquet only.** A CSV result is read whole; keep heavy results in
+  parquet.
 
 ## 3. In a browser (if you have a browser tool)
 
