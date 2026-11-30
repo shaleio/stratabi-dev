@@ -151,7 +151,7 @@ they drive), **live KPI cards** (markdown templates or a Plotly indicator, never
 **Plotly** charts (`theme_colors`, heights, axis titles and formats, `split_by`, transforms, which
 chart for which question), formatted tables, card colors, **Markdown notes** beside charts, refresh,
 and a checklist to run before you answer. The same files are at `stratabi/data/docs/` if you prefer
-to read them directly. Three rules they do not spell out:
+to read them directly. Rules they do not spell out:
 
 - **Use the existing blocks, not HTML.** Plotly, markdown, table, image and the input blocks cover
   charts, KPIs, text, lists, gauges, progress bars, status colors (card `color`, table cell formats) and
@@ -171,8 +171,12 @@ to read them directly. Three rules they do not spell out:
   unreadable on the dark theme; and on a downsampled series (`plotly_resampler`, or a long line),
   pin the slider to the whole period (`"rangeslider": {"visible": true, "autorange": false,
   "range": ["@ts[0]", "@ts[-1]"]}` for a time column `ts`), or it shrinks to the zoomed window.
+- **Series the reader must tell apart.** With `theme_colors`, the default dark theme's first two
+  series colors (teal, then blue) look alike. For a pair that must read at a glance (opened against
+  closed, actual against target), draw one as bars and one as a line, or set one trace's color.
 
-`card.badge` (a pill in the card header) is in the schema and the guides, but this edition does not draw it yet: put what a badge would say ("slow, about 20 s") in the tile's title or a note.
+`card.badge` (a pill in the card header) is in the schema and the guides, but this edition does not
+draw it yet: put what a badge would say ("slow, about 20 s") in the tile's title or a note.
 
 The digest mentions a PERMITTED EXECUTION list: deployments that generate dashboards for their users
 append one (the modules, workgroups and S3 locations allowed). This CLI prints none. Here a tile may

@@ -18,6 +18,8 @@ publicly in `stratabi-dev` already; "new" means written for this repo.
 | 3. Rule: clean Markdown | new | no HTML tags, start at `###` under a tile title, numbers from data through `template` | n/a |
 | 3. Rule: a time slider is Plotly's | new; Plotly's public range slider; input wiring as in `design_guide.txt` section 6 (in this repo) | range slider for scrubbing time, `input_range` for values that change the query | yes |
 | 3. Time slider details (range-selector colors, pinned range) | new, from benchmark round 1 runs (two agents hit the unreadable buttons; one found the shrinking slider) | two Plotly settings and why | n/a |
+| 3. Rule: series the reader must tell apart | new, from benchmark rounds 1 and 2 (task t8 both times); colors from `stratabi/themes/guildmaster.css` (in this repo) | the first two theme series colors look alike; bars plus a line, or one explicit color | yes |
+| 3. Note: `card.badge` not drawn by this edition | new, from benchmark round 2 (task t2), checked in `stratabi/pages/dashboard.py` | say slowness in the title or a note instead | n/a |
 | 3. PERMITTED EXECUTION note | `dashboard_digest.txt` (in this repo) | why the digest names a list this CLI does not print; never invent locations | yes |
 | 3. Bigger jobs: work in parallel | new | pointer to `docs/claude/workflow.md` | n/a |
 | 3. How to tell a dashboard works | new, from this branch's runs | page HTML holds no tile data; trust validate, lint, preview, then rendered tiles | n/a |

@@ -52,8 +52,9 @@ What heavy runs typically show, and the fix (no setting replaces these):
 - **A histogram of raw rows** sends every row to the browser, which then bins them. Aggregate to
   counts per bucket in the query and draw bars.
 - **A table's row cap keeps the first rows** of the result. For "latest events", order and limit in
-  the query (`ORDER BY ts DESC LIMIT 500`); the cap is a safety net. A table also sends every
-  column of its result, not only its `column_defs`: select only the columns shown.
+  the query (`ORDER BY ts DESC LIMIT 500`); the cap is a safety net. A table reads and sends only
+  its plain `column_defs` fields from a parquet result; from a CSV result, with projection off, or
+  with getters or renderers in `column_defs`, it sends every column. Select only the columns shown.
 - **Transforms run after the read.** A `filter` or `aggregate` transform still reads the whole
   column first; filter and aggregate in the query when the input is large.
 - **The automatic downsampling threshold is per trace.** Many traces just under it are all sent in

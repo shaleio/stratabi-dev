@@ -30,3 +30,27 @@ Changes after round 1:
 - `performance.md`: what heavy runs show and the fix for each (grouping many long series,
   histograms of raw rows, a table's row cap keeping the first rows, transforms after the read, the
   per-trace downsampling threshold, projection on parquet only).
+
+## Round 2 (2026-11-29, steering at 4d13dd0; the tasks the round-1 changes touch)
+
+| Task | Dashboards | Schema errors | Lint | Lint err/warn | Controls | Plotly | Markdown | HTML | Task check |
+|---|---|---|---|---|---|---|---|---|---|
+| t1 KPI explorer with controls | 2 | 0 | 100 | 0/0 | pass | pass | pass | pass | pass (Athena tiles listed as skipped by `--check`, stand-in 10/10) |
+| t2 time slider | 1 | 0 | 100 | 0/0 | n/a | pass | pass | pass | pass (pinned slider and readable buttons, unprompted) |
+| t5 performance test | 2 | 0 | 100 | 0/0 | n/a | pass | pass | pass | pass (1) |
+| t8 support lead | 1 | 0 | 100 | 0/0 | n/a | pass | pass | pass | pass |
+
+(1) As in round 1, the report came back in the agent's message.
+
+Changes after round 2:
+
+- CLAUDE.md: `card.badge` is accepted by the schema but not drawn by this edition, so slowness goes
+  in the title or a note (the feature table, `performance.md` and a mock sample no longer use it).
+- CLAUDE.md: a rule for series that must be told apart (the default dark theme's first two series
+  colors look alike; both t8 runs hit it).
+- `performance.md`: a table sends only its plain `column_defs` fields from a parquet result (the
+  round-1 wording said every column; t5 measured otherwise).
+
+Scores held across both rounds: every dashboard written in 12 runs validated with 0 schema errors,
+linted 100 with no errors or warnings, and passed the controls, Plotly, Markdown and HTML checks; no
+run used a `raw_html` block.
