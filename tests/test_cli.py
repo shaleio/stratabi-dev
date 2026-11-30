@@ -1,5 +1,6 @@
 """stratabi-dev CLI: --version/--help/--check must work without AWS or Dash present."""
 
+import os
 import subprocess
 import sys
 
@@ -20,6 +21,16 @@ def test_help_lists_flags():
     assert r.returncode == 0
     for flag in ("--host", "--port", "--debug", "--check"):
         assert flag in r.stdout
+
+
+def test_sign_off_prints_through_a_pipe():
+    # A coding agent reads stdout through a pipe; on Windows a pipe defaults to the ANSI code page,
+    # which cannot encode the "done 🐒🔨" sign-off (it raised after the command had done its work).
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONIOENCODING", "PYTHONUTF8")}
+    r = subprocess.run([sys.executable, "-m", "stratabi.cli", "demo", "status"], capture_output=True,
+                       encoding="utf-8", errors="replace", env=env)
+    assert r.returncode == 0, r.stderr
+    assert "done 🐒🔨" in r.stdout
 
 
 def test_check_reports_and_exits_nonzero_without_env():

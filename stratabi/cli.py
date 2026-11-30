@@ -554,18 +554,19 @@ def _design(args) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = _build_parser().parse_args(argv)
-
-    if getattr(args, "command", None) in ("lint", "design", "validate", "preview"):
-        # Guides and findings carry typographic characters (→, —) a Windows console code page
-        # cannot print: UTF-8 when piped to a tool or agent, replacement characters on a console.
+    # Output carries typographic characters (→, —) and the 🐒🔨 sign-off, which a Windows code page
+    # cannot encode: printing them to a pipe (a coding agent, CI, `| more`) raised UnicodeEncodeError
+    # after the command had done its work. UTF-8 when piped, replacement characters on a console.
+    for stream in (sys.stdout, sys.stderr):
         try:
-            if sys.stdout.isatty():
-                sys.stdout.reconfigure(errors="replace")
+            if stream.isatty():
+                stream.reconfigure(errors="replace")
             else:
-                sys.stdout.reconfigure(encoding="utf-8")
+                stream.reconfigure(encoding="utf-8")
         except (AttributeError, ValueError):
             pass
+    args = _build_parser().parse_args(argv)
+
     if getattr(args, "command", None) == "lint":
         return _lint(args)
     if getattr(args, "command", None) == "design":
