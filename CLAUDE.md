@@ -65,10 +65,10 @@ Check the install (about 15 s):
 
 ```bash
 python -m pytest -q
-# -> 202 passed, 3 skipped
+# -> 206 passed, 3 skipped
 #    The 3 always skip here: the suite swaps numpy/pandas for stubs, and those files test the
 #    real libraries (Shaleio runs them in the app image). Without Node.js on the PATH, 3 more skip
-#    (they test browser-side scripts): 199 passed, 6 skipped. Both results are a pass.
+#    (they test browser-side scripts): 203 passed, 6 skipped. Both results are a pass.
 stratabi --help
 # -> lists: demo, dashboards, validate, preview, lint, design
 ```
