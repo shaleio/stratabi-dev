@@ -1,0 +1,221 @@
+{
+  "name": "Mock Sales Monitor",
+  "version": "1.0.0",
+  "description": "A Monitor-style dashboard whose tiles read parquet and CSV objects from a mock S3 (samples/mock-aws/serve.py). Synthetic data.",
+  "settings": { "interval_enabled": false },
+  "layout": [
+    {
+      "id": "intro",
+      "position": { "row": 0, "order": 0, "width": 12 },
+      "card": { "color": "info", "outline": true, "show_header": false },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "content": [
+            "## Mock Sales Monitor",
+            "Every tile below reads an object from **mock S3** (`s3://stratabi-mock/mock/...`) with a `cache` exec: the same S3 read path a real deployment uses, served by moto on this machine. KPI cards are markdown templates and a Plotly indicator filled from a one-row result; the trend uses `split_by`; the table formats its columns. Synthetic data."
+          ]
+        }
+      }
+    },
+    {
+      "id": "kpi_revenue",
+      "title": "Revenue YTD",
+      "position": { "row": 1, "order": 0, "width": 3 },
+      "card": { "color": "primary", "outline": true },
+      "exec": { "type": "cache", "cache_s3_uri": "s3://stratabi-mock/mock/kpis.parquet" },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "110px",
+          "figure": {
+            "data": [{
+              "type": "indicator",
+              "mode": "number+delta",
+              "value": "@revenue_ytd",
+              "number": { "valueformat": "$,.0f" },
+              "delta": { "reference": "@revenue_prior_ytd", "relative": true, "valueformat": ".1%" }
+            }],
+            "layout": { "margin": { "t": 10, "r": 10, "b": 10, "l": 10 } }
+          },
+          "graph_config": { "displayModeBar": false }
+        }
+      }
+    },
+    {
+      "id": "kpi_orders",
+      "title": "Orders YTD",
+      "position": { "row": 1, "order": 1, "width": 3 },
+      "card": { "color": "primary", "outline": true },
+      "exec": { "type": "cache", "cache_s3_uri": "s3://stratabi-mock/mock/kpis.parquet" },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "template": "### {orders_ytd:,}\nOrders placed this year to date",
+          "content": "### \u2026\nOrders placed this year to date"
+        }
+      }
+    },
+    {
+      "id": "kpi_margin",
+      "title": "Gross margin",
+      "position": { "row": 1, "order": 2, "width": 3 },
+      "card": { "color": "primary", "outline": true },
+      "exec": { "type": "cache", "cache_s3_uri": "s3://stratabi-mock/mock/kpis.parquet" },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "template": "### {margin_pct:.1f}%\nRevenue-weighted, this year",
+          "content": "### \u2026\nRevenue-weighted, this year"
+        }
+      }
+    },
+    {
+      "id": "kpi_late",
+      "title": "Late orders",
+      "position": { "row": 1, "order": 3, "width": 3 },
+      "card": { "color": "warning", "outline": true },
+      "exec": { "type": "cache", "cache_s3_uri": "s3://stratabi-mock/mock/kpis.parquet" },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "template": "### {late_orders:,}\nPast their promised date",
+          "content": "### \u2026\nPast their promised date"
+        }
+      }
+    },
+    {
+      "id": "revenue_trend",
+      "title": "Revenue by month and region",
+      "position": { "row": 2, "order": 0, "width": 8 },
+      "card": { "color": "primary", "outline": true },
+      "exec": { "type": "cache", "cache_s3_uri": "s3://stratabi-mock/mock/sales_monthly.parquet" },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "340px",
+          "figure": {
+            "data": [{
+              "type": "scatter",
+              "mode": "lines",
+              "x": "@month",
+              "y": "@revenue",
+              "split_by": "region",
+              "hovertemplate": "%{x|%b %Y}: $%{y:,.0f}<extra>%{fullData.name}</extra>"
+            }],
+            "layout": {
+              "margin": { "t": 10, "r": 10, "b": 40, "l": 60 },
+              "yaxis": { "title": "Revenue ($)", "tickformat": "$,.2s" },
+              "legend": { "orientation": "h", "y": 1.12 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "revenue_ranking",
+      "title": "Revenue by region since Jan 2025",
+      "position": { "row": 2, "order": 1, "width": 4 },
+      "card": { "color": "primary", "outline": true },
+      "exec": { "type": "cache", "cache_s3_uri": "s3://stratabi-mock/mock/revenue_by_region.parquet" },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "340px",
+          "figure": {
+            "data": [{
+              "type": "bar",
+              "orientation": "h",
+              "x": "@revenue",
+              "y": "@region",
+              "hovertemplate": "%{y}: $%{x:,.0f}<extra></extra>"
+            }],
+            "layout": {
+              "margin": { "t": 10, "r": 10, "b": 40, "l": 60 },
+              "xaxis": { "title": "Revenue ($)", "tickformat": "$,.2s" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "orders_stacked",
+      "title": "Orders per month",
+      "position": { "row": 3, "order": 0, "width": 6 },
+      "card": { "color": "primary", "outline": true },
+      "exec": { "type": "cache", "cache_s3_uri": "s3://stratabi-mock/mock/sales_monthly.parquet" },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "320px",
+          "figure": {
+            "data": [{ "type": "bar", "x": "@month", "y": "@orders", "split_by": "region" }],
+            "layout": {
+              "barmode": "stack",
+              "margin": { "t": 10, "r": 10, "b": 40, "l": 50 },
+              "yaxis": { "title": "Orders", "tickformat": ",.0f" },
+              "legend": { "orientation": "h", "y": 1.12 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "west_margin",
+      "title": "West margin (filter transform)",
+      "position": { "row": 3, "order": 1, "width": 6 },
+      "card": { "color": "primary", "outline": true },
+      "exec": { "type": "cache", "cache_s3_uri": "s3://stratabi-mock/mock/sales_monthly.parquet" },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "320px",
+          "figure": {
+            "data": [{
+              "type": "scatter",
+              "mode": "lines+markers",
+              "x": "@month",
+              "y": "@margin_pct",
+              "transforms": [{ "type": "filter", "target": "@region", "operation": "=", "value": "West" }],
+              "hovertemplate": "%{x|%b %Y}: %{y:.1f}%<extra></extra>"
+            }],
+            "layout": {
+              "margin": { "t": 10, "r": 10, "b": 40, "l": 50 },
+              "yaxis": { "title": "Margin (%)", "ticksuffix": "%" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "orders_table",
+      "title": "Recent orders",
+      "position": { "row": 4, "order": 0, "width": 12 },
+      "card": { "color": "primary", "outline": true },
+      "exec": { "type": "cache", "cache_s3_uri": "s3://stratabi-mock/mock/orders.csv" },
+      "artifact": { "download": true },
+      "block": {
+        "type": "table",
+        "config": {
+          "page_size": 15,
+          "height": "460px",
+          "column_defs": [
+            { "field": "order_date", "headerName": "Date", "format": "date", "sort": "desc" },
+            { "field": "order_id", "headerName": "Order" },
+            { "field": "customer", "headerName": "Customer", "flex": 1 },
+            { "field": "region", "headerName": "Region" },
+            { "field": "category", "headerName": "Category" },
+            { "field": "amount", "headerName": "Amount", "format": "currency:2" },
+            { "field": "margin_pct", "headerName": "Margin", "format": "percent:1" },
+            { "field": "status", "headerName": "Status" }
+          ]
+        }
+      }
+    }
+  ]
+}

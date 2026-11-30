@@ -4,6 +4,20 @@ All notable changes. Versions follow `stratabi/__init__.py`.
 
 ## [Unreleased]
 
+**Try it without AWS** — a guide for coding agents and a no-AWS authoring loop.
+
+### Added
+- `CLAUDE.md`: install, the Quick Demo, previewing and checking dashboard JSON, a first dashboard,
+  what the renderer does and where to see it, and the optional AWS path, with expected output.
+- `stratabi validate <file|dir>` — checks dashboard JSON against the packaged schema offline and
+  lists every error with its path (a misspelt block type names the allowed types).
+- `stratabi preview <dir|file>` — serves a folder of dashboard JSON in local mode (the mode the
+  Quick Demo uses), with no data plane; files are re-read on each page load.
+- `samples/mock-aws/`: `serve.py` runs the app against an in-memory S3 (moto) seeded with synthetic
+  tables and artifacts (`--data` adds your own files), and two dashboards of `cache` tiles: KPI
+  templates and an indicator, `split_by`, transforms, a formatted AG Grid table, a 1,000,000-point
+  series, artifacts, and the manual and interval load modes.
+
 **Dashboard schema 1.12.0** — the renderer matches StrataBI 1.12: `@col[i]`, `split_by`,
 `transforms`, indicator scalars, bubble scaling, markdown `template`, table `column_defs[].format`,
 and the slider trigger fix.

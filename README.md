@@ -144,6 +144,17 @@ git-registered dashboards (pull/push sync against a registry) are a StrataBI Ent
 feature. Start from the `samples/dashboards/` templates (a fully static one that renders with no AWS, and an
 Athena-backed template against the ForgeWorks demo database).
 
+Author and look at dashboards with **no AWS at all**:
+
+```bash
+stratabi validate my-dashboards/               # JSON Schema check, every error with its path
+stratabi preview my-dashboards/                # serve a folder of JSON locally; edit, then reload
+python samples/mock-aws/serve.py               # data-bound tiles against an in-memory mock S3 (needs moto)
+```
+
+**Using Claude Code (or another coding agent)?** Point it at [`CLAUDE.md`](./CLAUDE.md): install,
+try it without AWS, a tour of the renderer, a first dashboard, and the optional AWS path.
+
 ## Requirements
 
 - **Python 3.11+**

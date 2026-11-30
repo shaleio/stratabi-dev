@@ -1,0 +1,282 @@
+{
+  "name": "Mock Renderer Features",
+  "version": "1.0.0",
+  "description": "Large-series downsampling, artifacts from S3 (markdown, SVG, HTML), transforms and load modes, all read from a mock S3 (samples/mock-aws/serve.py). Synthetic data.",
+  "settings": {
+    "interval_enabled": false
+  },
+  "layout": [
+    {
+      "id": "intro",
+      "position": {
+        "row": 0,
+        "order": 0,
+        "width": 12
+      },
+      "card": {
+        "color": "info",
+        "outline": true,
+        "show_header": false
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "content": [
+            "## Mock Renderer Features",
+            "One million points drawn as 2,000 (zoom in and the visible window redraws in full detail), block types filled from S3 artifacts, and the load modes: `load_once`, `manual` (press \u25b7), and `interval` (re-reads every 10 s; see the timestamp). Every object comes from the mock S3 on this machine. Synthetic data."
+          ]
+        }
+      }
+    },
+    {
+      "id": "sensor_series",
+      "title": "Temperature, 1,000,000 samples",
+      "position": {
+        "row": 1,
+        "order": 0,
+        "width": 12
+      },
+      "card": {
+        "color": "primary",
+        "outline": true,
+        "badge": {
+          "text": "1M points",
+          "level": "info",
+          "detail": "Drawn with MinMaxLTTB at most 2,000 points per trace; zoom to redraw the window in detail."
+        }
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://stratabi-mock/mock/sensor_1m.parquet"
+      },
+      "block": {
+        "type": "plotly_resampler",
+        "config": {
+          "theme_colors": true,
+          "height": "360px",
+          "figure": {
+            "data": [
+              {
+                "type": "scattergl",
+                "mode": "lines",
+                "x": "@ts",
+                "y": "@temperature_c",
+                "name": "Temperature"
+              }
+            ],
+            "layout": {
+              "margin": {
+                "t": 10,
+                "r": 10,
+                "b": 40,
+                "l": 50
+              },
+              "yaxis": {
+                "title": "\u00b0C"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "note_md",
+      "title": "Markdown artifact",
+      "position": {
+        "row": 2,
+        "order": 0,
+        "width": 4
+      },
+      "card": {
+        "color": "primary",
+        "outline": true
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://stratabi-mock/mock/notes.md",
+        "result_kind": "artifact",
+        "result_format": "md"
+      },
+      "controls": {
+        "run_button": true,
+        "run_icon": "refresh"
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "content": "Loading the note\u2026"
+        }
+      }
+    },
+    {
+      "id": "status_svg",
+      "title": "SVG artifact",
+      "position": {
+        "row": 2,
+        "order": 1,
+        "width": 4
+      },
+      "card": {
+        "color": "primary",
+        "outline": true
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://stratabi-mock/mock/status.svg",
+        "result_kind": "artifact",
+        "result_format": "svg"
+      },
+      "block": {
+        "type": "image",
+        "config": {
+          "src": "s3://stratabi-mock/mock/status.svg",
+          "alt": "An SVG read from S3",
+          "width": "100%"
+        }
+      }
+    },
+    {
+      "id": "report_html",
+      "title": "HTML artifact (sandboxed)",
+      "position": {
+        "row": 2,
+        "order": 2,
+        "width": 4
+      },
+      "card": {
+        "color": "primary",
+        "outline": true
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://stratabi-mock/mock/report.html",
+        "result_kind": "artifact",
+        "result_format": "html"
+      },
+      "block": {
+        "type": "raw_html",
+        "config": {
+          "html": "<p>Loading the HTML object\u2026</p>",
+          "height": "230px"
+        }
+      }
+    },
+    {
+      "id": "monthly_total",
+      "title": "All regions per month (aggregate transform)",
+      "position": {
+        "row": 3,
+        "order": 0,
+        "width": 4
+      },
+      "card": {
+        "color": "primary",
+        "outline": true
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://stratabi-mock/mock/sales_monthly.parquet"
+      },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "200px",
+          "figure": {
+            "data": [
+              {
+                "type": "bar",
+                "x": "@month",
+                "y": "@revenue",
+                "transforms": [
+                  {
+                    "type": "aggregate",
+                    "groups": "@month",
+                    "aggregations": [
+                      {
+                        "target": "@revenue",
+                        "func": "sum"
+                      }
+                    ]
+                  }
+                ],
+                "hovertemplate": "%{x|%b %Y}: $%{y:,.0f}<extra></extra>"
+              }
+            ],
+            "layout": {
+              "margin": {
+                "t": 10,
+                "r": 10,
+                "b": 30,
+                "l": 50
+              },
+              "yaxis": {
+                "title": "Revenue ($)",
+                "tickformat": "$,.2s"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "manual_kpi",
+      "title": "Manual: press \u25b7",
+      "position": {
+        "row": 3,
+        "order": 1,
+        "width": 4
+      },
+      "card": {
+        "color": "primary",
+        "outline": true
+      },
+      "load": {
+        "mode": "manual"
+      },
+      "controls": {
+        "run_button": true
+      },
+      "placeholder": "Press **\u25b7** to read `kpis.parquet`.",
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://stratabi-mock/mock/kpis.parquet"
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "template": "### ${revenue_ytd:,.0f}\nRevenue this year, {yoy_pct:+.1f}% on last year"
+        }
+      }
+    },
+    {
+      "id": "interval_kpi",
+      "title": "Interval: every 10 s",
+      "position": {
+        "row": 3,
+        "order": 2,
+        "width": 4
+      },
+      "card": {
+        "color": "primary",
+        "outline": true,
+        "timestamp": true
+      },
+      "load": {
+        "mode": "interval",
+        "interval_ms": 10000
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://stratabi-mock/mock/kpis.parquet"
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "template": "### {orders_ytd:,}\nOrders this year, re-read every 10 s",
+          "content": "\u2026"
+        }
+      }
+    }
+  ]
+}

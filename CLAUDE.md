@@ -1,0 +1,373 @@
+# CLAUDE.md — StrataBI Developer Edition
+
+Guidance for a Claude Code session in a clone of this repository. A developer will usually ask you
+to install StrataBI Developer Edition, try it without AWS, show what the dashboard renderer can do,
+help write dashboards, and only then (maybe) test against their own AWS account. This file walks
+through that order. The commands in sections 1-6 were run as written on Windows and Linux; expected
+output is shown so you can tell whether a step worked.
+
+## What this is
+
+StrataBI is a business-intelligence runtime you own and run. Dashboards are **declarative JSON**
+validated against a published JSON Schema (`stratabi/data/schemas/dashboard.schema.json`,
+schema 1.13.0) and rendered with Dash/Plotly. In a full install, tiles get their data from
+**Athena** queries, **Lambda** modules, or **S3** objects in the customer's own AWS account.
+
+The **Developer Edition** in this repo is the free local runtime: a Python process on
+`http://127.0.0.1:8050`, no hosting stack. It is **source-available under the Shaleio Guild
+Community License (SGCL) 1.0** (`LICENSE.md`), not open source. In short, and `LICENSE.md` governs:
+use it to develop, evaluate and for your own internal, self-managed use; do not resell or
+white-label it, host it for others, or build a competing offering; do not publish benchmarks of it
+without Shaleio's written approval. There is no support or SLA, and any AWS costs are the
+developer's.
+
+## Rules for you, the agent
+
+- **Sections 1-6 need no AWS account, no credentials and no network after install.** Start there.
+- **Section 7 creates billable resources in the developer's AWS account.** Do not run anything in
+  it (`stratactl`, `tofu apply`, `stratabi demo aws install`, `stratabi dashboards push`,
+  `stratabi --check --online`) unless the developer asked to test against AWS, and confirm the
+  account, region and profile with them first.
+- Never print or commit credentials, `.env`, `*.tfvars` or Terraform state (all git-ignored).
+- The servers below run until stopped. Start them in the background, then check the URL; stop them
+  when done. Each serves on `127.0.0.1` only (it has no authentication; do not use `--host 0.0.0.0`).
+- Shell state does not persist between your commands, so call the virtualenv's programs by path
+  (or activate in the same command). Below, `stratabi` and `python` mean the venv's:
+  `.venv/bin/stratabi` and `.venv/bin/python` on macOS/Linux, `.venv/Scripts/stratabi` and
+  `.venv/Scripts/python` on Windows.
+
+## 1. Install (from this checkout)
+
+Needs **Python 3.11 or newer** (`python3 --version`; on Windows `py -3.12 --version`).
+
+Install this checkout rather than the PyPI release: PyPI's `stratabi` (1.7.9) predates the
+`validate`, `preview`, `lint` and `design` commands used below.
+
+```bash
+python3 -m venv .venv                      # Windows: py -3.12 -m venv .venv
+.venv/bin/python -m pip install -e ".[dev]"   # Windows: .venv/Scripts/python -m pip install -e ".[dev]"
+.venv/bin/stratabi --version               # -> stratabi 1.7.9
+```
+
+With **uv** instead: `uv venv .venv` then `uv pip install -e ".[dev]"` (same `.venv` paths after).
+To only *run* the app without tests: `pipx install .` puts `stratabi` on the PATH (`pipx install
+stratabi` gives the older PyPI release).
+
+Check the install (about 15 s):
+
+```bash
+python -m pytest -q
+# -> 201 passed, 3 skipped
+#    (the 3 skipped need the real numpy/pandas; the unit suite stubs the UI and AWS libraries)
+stratabi --help
+# -> lists: demo, dashboards, validate, preview, lint, design
+```
+
+`stratabi --check` checks the **AWS** setup. Without AWS it prints `[FAIL] AWS credentials: NOT
+found` and `missing STRATABI_* settings` and exits 1. That is expected until section 7; ignore it.
+
+## 2. See it running: the ForgeWorks Quick Demo (no AWS)
+
+A fictional distributor with synthetic data baked into a static dashboard.
+
+```bash
+stratabi demo quick                  # run in the background; add --port 8051 if 8050 is taken
+# -> ForgeWorks Quick Demo — ForgeWorks Distribution is fictional. ...
+#      dashboard: <user cache dir>/stratabi/demo/forgeworks/v2/dashboards/forgeworks_quick_demo.json
+#      serving on http://127.0.0.1:8050  (Ctrl-C to stop)
+curl -s http://127.0.0.1:8050/healthz        # -> {"status":"ok"}   (PowerShell: curl.exe -s ...)
+```
+
+Open `http://127.0.0.1:8050/dashboard/forgeworks_quick_demo`. `stratabi demo remove-local --yes`
+deletes the generated files.
+
+## 3. Preview, validate and lint dashboard JSON (no AWS)
+
+`stratabi preview <folder>` serves every `.json` in a folder. Each file is a dashboard at
+`/dashboard/<file name without .json>`. The folder is re-read on every page load, so edit a file and
+reload the browser.
+
+```bash
+stratabi preview samples/dashboards          # background
+# -> StrataBI Developer Edition 1.7.9 — preview (local mode, no AWS data plane)
+#      folder: .../samples/dashboards
+#      ok       http://127.0.0.1:8050/dashboard/forgeworks-athena
+#      ok       http://127.0.0.1:8050/dashboard/getting-started
+#      serving on http://127.0.0.1:8050  (Ctrl-C to stop)
+```
+
+`getting-started` renders fully. `forgeworks-athena` shows its layout but its Athena tiles need AWS
+(section 7). `--no-launch` checks the folder and prints the URLs without serving. Given a file
+instead of a folder, it serves that file's folder.
+
+The three checks to run on every dashboard you write, in this order:
+
+```bash
+stratabi validate my-dashboards/            # JSON Schema: every error, with its path
+# -> ok       my-dashboards/hello.json
+#    dashboard schema 1.13.0: 1 valid, 0 invalid          (exit 0; exit 1 if any are invalid)
+#    an error reads:  invalid  my-dashboards/bad.json
+#                              layout/0/block/type: 'markdwn' is not one of: plotly, plotly_resampler, ...
+#                              layout/0/position/width: 14 is greater than the maximum of 12
+stratabi lint my-dashboards/                # design review: score and the fix for each finding
+# -> 100/100  my-dashboards/hello.json
+#    design lint 1.12.0: 0 error(s), 0 warning(s)          (--all adds polish notes, --strict fails on warnings)
+stratabi preview my-dashboards/             # then look at it
+```
+
+Before writing JSON, read the contract and the design guide (they are written for coding agents):
+
+```bash
+stratabi design digest        # the compact dashboard contract: every field, in about 60 lines
+stratabi design guide         # how a finished dashboard looks: page skeletons, KPI cards, charts, tables
+stratabi design examples      # reference dashboards: fleet_explorer, order_explorer, support_monitor
+stratabi design examples order_explorer   # prints one (Athena-backed: read it for structure)
+```
+
+The full schema is `stratabi/data/schemas/dashboard.schema.json`; public docs are at
+https://shaleio.com/docs (Dashboard JSON, Tiles, Blocks, Execution types, Inputs).
+
+The **Builder** page (`/builder`) shows a dashboard's JSON in an editor and copies the LLM contract.
+In preview mode edit the files on disk; the Builder's Save writes to S3 (section 7).
+
+## 4. Write a first dashboard
+
+Create `my-dashboards/hello.json`:
+
+```json
+{
+  "name": "Hello StrataBI",
+  "description": "A first dashboard: a note and two charts, no data source needed.",
+  "layout": [
+    {
+      "id": "intro",
+      "position": { "row": 0, "order": 0, "width": 12 },
+      "card": { "color": "info", "outline": true, "show_header": false },
+      "block": { "type": "markdown", "config": { "content": "## Hello StrataBI\nEvery value here is in the JSON, so it renders with no AWS." } }
+    },
+    {
+      "id": "trend",
+      "title": "Signups per week",
+      "position": { "row": 1, "order": 0, "width": 8 },
+      "card": { "color": "primary", "outline": true },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "320px",
+          "figure": {
+            "data": [{ "type": "scatter", "mode": "lines+markers", "x": ["W1", "W2", "W3", "W4", "W5"], "y": [42, 51, 48, 63, 70] }],
+            "layout": { "margin": { "t": 10, "r": 10, "b": 40, "l": 50 }, "yaxis": { "title": "Signups" } }
+          }
+        }
+      }
+    },
+    {
+      "id": "split",
+      "title": "Signups by plan",
+      "position": { "row": 1, "order": 1, "width": 4 },
+      "card": { "color": "primary", "outline": true },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "320px",
+          "figure": {
+            "data": [{ "type": "bar", "orientation": "h", "x": [38, 96, 140], "y": ["Team", "Pro", "Free"] }],
+            "layout": { "margin": { "t": 10, "r": 10, "b": 40, "l": 60 }, "xaxis": { "title": "Signups" } }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+Then `stratabi validate my-dashboards/hello.json`, `stratabi lint my-dashboards/hello.json`
+(expect 100/100) and `stratabi preview my-dashboards` → `http://127.0.0.1:8050/dashboard/hello`.
+
+What to know when writing one:
+
+- A tile is `id` + `position` + `block`; everything else is optional. `position` is a 12-column grid:
+  tiles with the same `row` sit side by side in `order`, and a row's widths should add up to 12.
+- `"height"` is a string (`"320px"`), not a number. Card `color` is a Bootstrap token (`primary`,
+  `info`, `warning`, `danger`, ...).
+- A tile **without** `exec` shows what its JSON holds. A tile **with** `exec` gets data, and its
+  block binds to the result: `"@column"` in a Plotly figure, `template` in markdown, columns in a
+  table. Exec tiles need a data source: the mock S3 of section 6, or AWS (section 7).
+- On Windows, keep dashboard JSON ASCII (write `°C`, not `°C`) until the local loader reads
+  files as UTF-8; see the Troubleshooting note.
+
+## 5. What the renderer does out of the box
+
+Where each feature can be seen: **static** = section 2-4 with no AWS, **mock** = section 6 (no AWS
+account), **AWS** = section 7.
+
+| Feature | JSON | See it |
+|---|---|---|
+| Grid layout, stacks (one column of tiles), portrait overrides, `hide_on` | `position.row/order/width/stack/portrait/hide_on` | static |
+| Cards: color, outline, no header, invisible card, border, header badge, "Updated" timestamp | `card.color/outline/show_header/visible/border/badge/timestamp` | static, mock |
+| `markdown`: literal content, or a **template** filled from the first row of the tile's data | `config.content`, `config.template: "### {revenue:,.0f}"` | static, mock |
+| `plotly`: any Plotly figure; `"@col"` binds a column, `"@col[0]"` one value | `config.figure`, `theme_colors: true` | static, mock |
+| One trace per entity, Plotly transforms run by StrataBI | `split_by`, `transforms: filter / aggregate / sort / groupby` | mock |
+| Live KPI with delta | Plotly `indicator` with `"value": "@col"` | mock |
+| 1,000,000-point series drawn as 2,000, redrawn in detail on zoom | `plotly_resampler` (also automatic for plain `plotly` lines over 200,000 points) | mock |
+| `table`: AG Grid with formatted columns, sorting, paging, download button | `column_defs[].format: currency / percent / date / ...`, `artifact.download` | mock |
+| `image`, `raw_html` (sandboxed iframe) from literal content or an S3 artifact | `config.src`, `config.html` | static, mock |
+| Load modes: once, manual with ▷ and a placeholder, every N seconds, every event | `load.mode: load_once / manual / interval / always`, `controls`, `placeholder` | mock |
+| Inputs: dropdown / radio / checklist, slider, text | `input_select`, `input_range`, `input_text` | static (they render) |
+| Inputs that re-run tiles: Athena SQL `:params`, Lambda `inputs`, `triggered_by`, `keep_previous` | `query.params`, `load.mode: "input"` | AWS |
+| Data sources | `exec.type: cache` (S3 object), `athena` (SQL), `lambda` (module) | cache: mock; athena, lambda: AWS |
+| Async runs with a building badge and polling | `exec.async: true` (Athena), Lambda default | AWS |
+
+## 6. Data-bound tiles without an AWS account (mock S3)
+
+`samples/mock-aws/serve.py` starts an in-memory S3 ([moto](https://github.com/getmoto/moto)) in the
+same process, seeds the bucket `stratabi-mock` with synthetic tables and artifacts, and serves the
+dashboards in `samples/mock-aws/dashboards` with `stratabi preview`. Tiles read the objects through
+`"exec": {"type": "cache", "cache_s3_uri": "s3://stratabi-mock/..."}`, the same S3 read path a real
+install uses. It replaces any AWS credentials with dummy ones and points boto3 at the mock
+(`AWS_ENDPOINT_URL`), so nothing leaves the machine.
+
+```bash
+python -m pip install "moto[server]>=5"
+python samples/mock-aws/serve.py               # background; --port / --s3-port to move it
+# -> mock S3: http://127.0.0.1:5055  bucket stratabi-mock  (8 objects, in memory)
+#      s3://stratabi-mock/mock/sales_monthly.parquet  5,146 bytes
+#      ... revenue_by_region.parquet, orders.csv, kpis.parquet, sensor_1m.parquet (about 8.5 MB),
+#          notes.md, status.svg, report.html
+#    StrataBI Developer Edition 1.7.9 — preview (local mode, no AWS data plane)
+#      ok       http://127.0.0.1:8050/dashboard/mock_renderer_features
+#      ok       http://127.0.0.1:8050/dashboard/mock_sales_monitor
+#      serving on http://127.0.0.1:8050  (Ctrl-C to stop)
+```
+
+- `mock_sales_monitor`: a KPI band (a Plotly indicator with a year-on-year delta and markdown
+  templates), revenue by region with `split_by`, a sorted ranking, stacked bars, a `filter`
+  transform, and a 400-row AG Grid table with formatted columns and a download button.
+- `mock_renderer_features`: a 1,000,000-point series drawn as 2,000 points (zoom to redraw), markdown,
+  SVG and sandboxed HTML artifacts read from S3, an `aggregate` transform, a `manual` tile (press ▷)
+  and an `interval` tile that re-reads every 10 s with an "Updated" timestamp.
+
+**Use your own data.** Put CSV or parquet files (or `.md`, `.json`, `.html`, `.png`, `.svg`) in a
+folder and dashboards that read them in another:
+
+```bash
+python samples/mock-aws/serve.py --data ./my-data --dashboards ./my-dashboards
+# -> ... s3://stratabi-mock/data/visits.csv  31 bytes      (my-data/visits.csv)
+```
+
+A tile reading `my-data/visits.csv` (columns `city,visits`):
+
+```json
+{
+  "id": "visits",
+  "title": "Visits by city",
+  "position": { "row": 1, "order": 0, "width": 12 },
+  "card": { "color": "primary", "outline": true },
+  "exec": { "type": "cache", "cache_s3_uri": "s3://stratabi-mock/data/visits.csv" },
+  "block": {
+    "type": "plotly",
+    "config": {
+      "theme_colors": true,
+      "height": "320px",
+      "figure": {
+        "data": [{ "type": "bar", "x": "@city", "y": "@visits" }],
+        "layout": { "margin": { "t": 10, "r": 10, "b": 40, "l": 50 }, "yaxis": { "title": "Visits" } }
+      }
+    }
+  }
+}
+```
+
+The same file as a table: `"block": {"type": "table", "config": {"column_defs": [{"field": "city",
+"headerName": "City"}, {"field": "visits", "headerName": "Visits", "format": "integer", "sort":
+"desc"}]}}`. A file with one row (say `totals.csv` with a `total` column) fills a KPI card:
+`"block": {"type": "markdown", "config": {"template": "### {total:,}\nVisits this week"}}`.
+
+The mock covers S3 only. Athena SQL, Lambda modules, inputs that filter, and async runs need the AWS
+data plane. The mock bucket lives in memory and is gone when the script stops.
+
+## 7. Optional: test against AWS (creates billable resources)
+
+Only when the developer asks. It deploys a small data plane into **their** AWS account: an S3
+system bucket, a Glue database and Athena workgroups, two Lambdas, DynamoDB tables and an IAM
+policy/role for the local app (`infra/README.md` lists them). S3, Athena, Lambda and DynamoDB may
+charge small amounts; no data goes to Shaleio. Confirm the AWS profile and region with the
+developer before running anything here.
+
+Prerequisites: AWS credentials that resolve through the standard chain (`aws sts
+get-caller-identity` works for the chosen profile or SSO session), and either StrataCTL
+(`pipx install stratactl`) or OpenTofu/Terraform 1.6+.
+
+**A. With StrataCTL** (runs OpenTofu for you in your account):
+
+```bash
+stratactl --profile <profile> --region <region> bootstrap --run         # one time: StrataCI
+stratactl --profile <profile> --region <region> dev install             # deploy the data plane
+stratactl --profile <profile> --region <region> dev configure-local     # write a non-secret .env here
+```
+
+**B. By hand** with the OpenTofu in `infra/`:
+
+```bash
+cd infra
+cp terraform.tfvars.example terraform.tfvars     # set region and name_prefix
+tofu init && tofu plan                           # review the plan with the developer
+tofu apply
+tofu output -raw env_file_preview > ../.env      # the STRATABI_* settings (no secrets)
+```
+
+Then add `AWS_PROFILE` and `AWS_REGION` to `.env` and attach the `local_runtime_policy_arn` output to
+the developer's IAM identity (or assume `local_runtime_role_arn`).
+
+Then, from the folder holding `.env`:
+
+```bash
+stratabi --check --online       # -> each line [ok], ending PASS
+stratabi demo aws install       # ForgeWorks data in S3 + Glue + Athena; prints what it will create, asks y/N
+stratabi                        # serves http://127.0.0.1:8050, dashboards read from S3
+stratabi dashboards push my-dashboards/hello.json   # validate + upload to analyst/dashboards/
+stratabi dashboards ls
+```
+
+`samples/dashboards/forgeworks-athena.json` and the `stratabi design examples` dashboards use
+Athena: push them (after pointing `database` at a real one) and open them in `stratabi`. Athena and
+Lambda tiles run in this AWS mode, where runs have a status store. Modules (Lambda functions a tile
+calls): `stratabi design module`, and https://shaleio.com/docs.
+
+Teardown, in reverse: `stratabi demo aws remove` (only the demo namespace), then `stratactl
+--profile <profile> dev uninstall` (and `bootstrap destroy` if bootstrapped). For a hand install,
+`tofu destroy` refuses while the S3 bucket and DynamoDB tables carry `prevent_destroy`; see
+`infra/README.md`.
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| `stratabi: command not found` | The venv is not active: call `.venv/bin/stratabi` (`.venv/Scripts/stratabi` on Windows), or `python -m stratabi.cli`. |
+| `Address already in use` / port 8050 busy | Another server is running: stop it, or pass `--port 8051` (mock: `--port` and `--s3-port`). |
+| Bare `stratabi` shows no dashboards | Without a `.env` it has nothing to load. Use `stratabi preview <folder>` or `stratabi demo quick`. |
+| `stratabi --check` prints FAIL | It checks the AWS setup; expected without AWS (sections 1-6 do not need it). |
+| Text like `Â°C` or `â–·` on a dashboard (Windows) | The local loader reads JSON with the Windows code page. Write non-ASCII as `\u` escapes (`"°C"`). |
+| A tile says `Column 'x' not found` | The figure binds `"@x"` but the result has no such column: check the CSV/parquet header or the SQL alias. |
+| `validate` passes but the tile looks wrong | Run `stratabi lint` and apply its fixes; read `stratabi design guide`. |
+
+## Repository map
+
+| Path | What |
+|---|---|
+| `stratabi/cli.py` | The `stratabi` command (preview, validate, lint, design, demo, dashboards, --check) |
+| `stratabi/app.py`, `stratabi/pages/` | Dash app: Dashboard, Builder and landing pages |
+| `stratabi/blocks/` | One renderer per block type |
+| `stratabi/core/runner.py`, `binder.py` | Tile execution (cache / athena / lambda) and `@column` binding |
+| `stratabi/core/design_lint.py` | The design lint (shared with StrataBI's AI surfaces; change it upstream) |
+| `stratabi/data/schemas/` | `dashboard.schema.json`, `module.schema.json` |
+| `stratabi/data/docs/` | Design guide, contract, module guide, reference dashboards |
+| `stratabi/demo/` | ForgeWorks synthetic demo (Quick Demo and AWS demo) |
+| `samples/dashboards/` | Starter dashboards; `samples/mock-aws/` the mock-S3 sample |
+| `infra/` | OpenTofu/Terraform for the AWS data plane |
+| `tests/` | `python -m pytest -q` |
+
+Contributions are accepted under the SGCL's contribution terms (`CONTRIBUTING.md`); report security
+issues privately as `SECURITY.md` describes.
