@@ -14,7 +14,7 @@ publicly in `stratabi-dev` already; "new" means written for this repo.
 | 2. Quick Demo | README.md ("ForgeWorks demo") | `stratabi demo quick` with expected output | yes |
 | 3. Preview, validate, lint | new (the `preview` and `validate` commands were added on this branch); `stratabi lint` from README.md | the authoring loop and its expected output | yes |
 | 3. Read the packaged guides | `stratabi/data/docs/design_guide.txt`, `dashboard_digest.txt`, `llm_contract.txt`, `module_guide.txt`, `gallery/*.json` (in this repo) | a pointer to each and one paragraph naming the topics the design guide covers; nothing restated | yes |
-| 3. Rule: existing blocks before `raw_html` | new; wording decided by Alex (2026-11-29); related: shaleio.com/docs/blocks (raw_html warning) | `raw_html` only when no existing block reaches parity or the developer overrides, and say which | yes |
+| 3. Rule: existing blocks before `raw_html` | new; wording set by the maintainers (2026-11-29); related: shaleio.com/docs/blocks (raw_html warning) | `raw_html` only when no existing block reaches parity or the developer overrides, and say which | yes |
 | 3. Rule: clean Markdown | new | no HTML tags, start at `###` under a tile title, numbers from data through `template` | n/a |
 | 3. Rule: a time slider is Plotly's | new; Plotly's public range slider; input wiring as in `design_guide.txt` section 6 (in this repo) | range slider for scrubbing time, `input_range` for values that change the query | yes |
 | 3. Time slider details (range-selector colors, pinned range) | new, from benchmark round 1 runs (two agents hit the unreadable buttons; one found the shrinking slider) | two Plotly settings and why | n/a |
@@ -44,11 +44,10 @@ publicly in `stratabi-dev` already; "new" means written for this repo.
 
 ## Consulted, nothing taken
 
-- `stratadev/docs/benchmarks-2026-11.md`, `stratadev/docs/agent-lifecycle-testing.md`: read for the
-  benchmarking method (above); no text, numbers or per-model findings were copied.
-- Not used: `stratadev/docs/assistant.md`, `stratadev/ide/extension/assistant/skills.js`, the
-  stratadev `design_lint.py` / `design.py`, the Guildmaster Archive corpus, and any model-specific
-  tuning, model routing, tool definitions or orchestration prompts.
+- Shaleio's internal benchmark notes (not in this repo): read for the benchmarking method (above);
+  no text, numbers or per-model findings were copied.
+- Not used: Shaleio's internal assistant material (skills, prompts, design rules, the knowledge
+  corpus), and any model-specific tuning, model routing, tool definitions or orchestration prompts.
 
 ## Code on this branch (tools, not steering)
 
