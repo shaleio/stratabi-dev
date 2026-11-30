@@ -104,8 +104,8 @@ stratabi preview samples/dashboards          # background
 #      serving on http://127.0.0.1:8050  (Ctrl-C to stop)
 ```
 
-`getting-started` renders fully. `forgeworks-athena` shows its layout but its Athena tiles need AWS
-(section 7). `--no-launch` checks the folder and prints the URLs without serving. Given a file
+`getting-started` renders fully. `forgeworks-athena` renders its layout, and each Athena tile shows
+`Athena config missing: STRATABI_ATHENA_OUTPUT` until section 7. `--no-launch` checks the folder and prints the URLs without serving. Given a file
 instead of a folder, it serves that file's folder.
 
 The three checks to run on every dashboard you write, in this order:
@@ -203,7 +203,7 @@ What to know when writing one:
 - A tile **without** `exec` shows what its JSON holds. A tile **with** `exec` gets data, and its
   block binds to the result: `"@column"` in a Plotly figure, `template` in markdown, columns in a
   table. Exec tiles need a data source: the mock S3 of section 6, or AWS (section 7).
-- On Windows, keep dashboard JSON ASCII (write `°C`, not `°C`) until the local loader reads
+- On Windows, keep dashboard JSON ASCII (write `\u00b0C`, not `°C`) until the local loader reads
   files as UTF-8; see the Troubleshooting note.
 
 ## 5. What the renderer does out of the box
@@ -358,7 +358,7 @@ Teardown, in reverse: `stratabi demo aws remove` (only the demo namespace), then
 | Bare `stratabi` shows no dashboards | Without a `.env` it has nothing to load. Use `stratabi preview <folder>` or `stratabi demo quick`. |
 | `stratabi --check` prints FAIL | It checks the AWS setup; expected without AWS (sections 1-6 do not need it). |
 | `--check` shows AWS settings you did not expect | A `.env` in a parent folder (often the home folder) was loaded; `--check` prints its path. |
-| Text like `Â°C` or `â–·` on a dashboard (Windows) | The local loader reads JSON with the Windows code page. Write non-ASCII as `\u` escapes (`"°C"`). |
+| Text like `Â°C` or `â–·` on a dashboard (Windows) | The local loader reads JSON with the Windows code page. Write non-ASCII as `\u` escapes (`"\u00b0C"`). |
 | A tile says `Column 'x' not found` | The figure binds `"@x"` but the result has no such column: check the CSV/parquet header or the SQL alias. |
 | `validate` passes but the tile looks wrong | Run `stratabi lint` and apply its fixes; read `stratabi design guide`. |
 
