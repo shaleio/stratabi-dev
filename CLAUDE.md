@@ -50,7 +50,9 @@ python3 -m venv .venv                      # Windows: py -3 -m venv .venv
 .venv/bin/stratabi --version               # -> stratabi 1.7.9
 ```
 
-With **uv** instead: `uv venv .venv` then `uv pip install -e ".[dev]"` (same `.venv` paths after).
+The install downloads Dash, Plotly, pandas, pyarrow and boto3 and takes a few minutes (about 5 on
+Windows); run it with a long timeout. With **uv** instead: `uv venv .venv` then
+`uv pip install -e ".[dev]"` (same `.venv` paths after).
 To only *run* the app without tests: `pipx install .` puts `stratabi` on the PATH (`pipx install
 stratabi` gives the older PyPI release).
 
@@ -59,8 +61,9 @@ Check the install (about 15 s):
 ```bash
 python -m pytest -q
 # -> 202 passed, 3 skipped
-#    The 3 need the real numpy/pandas (the unit suite stubs the UI and AWS libraries). Without
-#    Node.js on the PATH, 3 more are skipped (they test browser-side scripts): 199 passed, 6 skipped.
+#    The 3 always skip here: the suite swaps numpy/pandas for stubs, and those files test the
+#    real libraries (Shaleio runs them in the app image). Without Node.js on the PATH, 3 more skip
+#    (they test browser-side scripts): 199 passed, 6 skipped. Both results are a pass.
 stratabi --help
 # -> lists: demo, dashboards, validate, preview, lint, design
 ```
@@ -81,7 +84,7 @@ A fictional distributor with synthetic data baked into a static dashboard.
 ```bash
 stratabi demo quick                  # run in the background; add --port 8051 if 8050 is taken
 # -> ForgeWorks Quick Demo — ForgeWorks Distribution is fictional. ...
-#      dashboard: <user cache dir>/stratabi/demo/forgeworks/v2/dashboards/forgeworks_quick_demo.json
+#      dashboard: ~/.cache/stratabi/demo/forgeworks/v2/dashboards/forgeworks_quick_demo.json
 #      serving on http://127.0.0.1:8050  (Ctrl-C to stop)
 curl -s http://127.0.0.1:8050/healthz        # -> {"status":"ok"}   (PowerShell: curl.exe -s ...)
 ```
@@ -132,8 +135,20 @@ stratabi design examples      # reference dashboards: fleet_explorer, order_expl
 stratabi design examples order_explorer   # prints one (Athena-backed: read it for structure)
 ```
 
+The digest is shared with StrataBI's hosted AI surfaces, which append a PERMITTED EXECUTION list
+(the modules, workgroups and S3 locations a deployment allows). The CLI prints no such list: here, a
+tile may read any S3 location the credentials (or the mock in section 6) can read, and Athena
+databases and modules are the ones in the developer's account. Never invent them.
+
 The full schema is `stratabi/data/schemas/dashboard.schema.json`; public docs are at
 https://shaleio.com/docs (Dashboard JSON, Tiles, Blocks, Execution types, Inputs).
+
+**How to tell a dashboard works.** Dash draws tiles in the browser, so the page's HTML holds no
+tile data, and `/dashboard/<anything>` answers 200 even for a name that does not exist. Trust, in
+order: `validate` (structure), `lint` (design), the `ok`/`invalid` line `preview` prints per file,
+then the rendered tiles: in a browser tool if you have one, or `serve.py --check` (section 6), which
+runs and renders every tile the way the page does and prints `ok` or the error for each. A tile
+that fails shows its error in its card (`Column 'x' not found`, `Athena config missing ...`).
 
 The **Builder** page (`/builder`) shows a dashboard's JSON in an editor and copies the LLM contract.
 In preview mode edit the files on disk; the Builder's Save writes to S3 (section 7).
@@ -257,8 +272,22 @@ python samples/mock-aws/serve.py               # background; --port / --s3-port 
   SVG and sandboxed HTML artifacts read from S3, an `aggregate` transform, a `manual` tile (press ▷)
   and an `interval` tile that re-reads every 10 s with an "Updated" timestamp.
 
+Check every tile without a browser (seeds the mock, runs and renders each tile as the page does,
+then exits; 1 if any tile failed):
+
+```bash
+python samples/mock-aws/serve.py --check
+# -> ... the seeded objects, then one line per tile:
+#      ok   mock_renderer_features/sensor_series: 1,000,000 row(s) x 2 column(s)
+#      ok   mock_sales_monitor/orders_table: 400 row(s) x 8 column(s)
+#      ...
+#    18 tile(s) ok, 0 failed
+#    a broken binding reads:  FAIL visits/visits: BindError: Column 'town' not found in DataFrame
+```
+
 **Use your own data.** Put CSV or parquet files (or `.md`, `.json`, `.html`, `.png`, `.svg`) in a
-folder and dashboards that read them in another:
+folder and dashboards that read them in another. `--dashboards` serves that folder instead of the
+bundled mock dashboards; `--check` works with both options too.
 
 ```bash
 python samples/mock-aws/serve.py --data ./my-data --dashboards ./my-dashboards

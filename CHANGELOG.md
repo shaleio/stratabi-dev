@@ -14,9 +14,12 @@ All notable changes. Versions follow `stratabi/__init__.py`.
 - `stratabi preview <dir|file>` — serves a folder of dashboard JSON in local mode (the mode the
   Quick Demo uses), with no data plane; files are re-read on each page load.
 - `samples/mock-aws/`: `serve.py` runs the app against an in-memory S3 (moto) seeded with synthetic
-  tables and artifacts (`--data` adds your own files), and two dashboards of `cache` tiles: KPI
-  templates and an indicator, `split_by`, transforms, a formatted AG Grid table, a 1,000,000-point
-  series, artifacts, and the manual and interval load modes.
+  tables and artifacts (`--data` adds your own files, `--check` runs and renders every tile without
+  a browser), and two dashboards of `cache` tiles: KPI templates and an indicator, `split_by`,
+  transforms, a formatted AG Grid table, a 1,000,000-point series, artifacts, and the manual and
+  interval load modes.
+- CLI output is UTF-8 when piped: on Windows the `🐒🔨` sign-off raised `UnicodeEncodeError` (exit 1,
+  after the work was done) when a coding agent or CI read the output.
 
 **Dashboard schema 1.12.0** — the renderer matches StrataBI 1.12: `@col[i]`, `split_by`,
 `transforms`, indicator scalars, bubble scaling, markdown `template`, table `column_defs[].format`,

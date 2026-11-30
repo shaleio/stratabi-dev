@@ -3,6 +3,7 @@
     pip install "moto[server]>=5"
     python samples/mock-aws/serve.py                  # mock S3 on 127.0.0.1:5055, app on :8050
     python samples/mock-aws/serve.py --seed-only      # start the mock, seed it, list the objects, exit
+    python samples/mock-aws/serve.py --check          # run + render every tile, no browser; ok/FAIL each
     python samples/mock-aws/serve.py --data ./my-data --dashboards ./my-dashboards
                                                       # your files at s3://stratabi-mock/data/..., your JSON
 
@@ -176,12 +177,59 @@ def _port_free(port: int) -> bool:
     return True
 
 
+def check_tiles(folder: Path) -> int:
+    """Without a browser: run every tile of every dashboard in `folder` the way the Dashboard page
+    does (execute_tile, then render_block) against the seeded mock, and print one line per tile.
+    Returns the number of tiles that failed."""
+    import json
+
+    from stratabi.core.renderer import render_block
+    from stratabi.core.runner import execute_tile
+
+    failed = total = 0
+    for path in sorted(folder.glob("*.json")):
+        try:
+            layout = json.loads(path.read_text(encoding="utf-8")).get("layout") or []
+        except (OSError, ValueError) as exc:
+            print(f"  FAIL {path.name}: not valid JSON ({exc})")
+            failed += 1
+            continue
+        for tile in layout:
+            total += 1
+            label = f"{path.stem}/{tile.get('id')}"
+            try:
+                result = execute_tile(tile, dashboard_key=path.stem) if tile.get("exec") else None
+                if isinstance(result, dict) and str(result.get("status", "")).upper() == "FAILED":
+                    raise RuntimeError(result.get("message") or "the run failed")
+                render_block(tile["block"], result, tile_id=tile.get("id"))
+            except Exception as exc:  # noqa: BLE001 - report every tile, then the count
+                print(f"  FAIL {label}: {type(exc).__name__}: {exc}")
+                failed += 1
+                continue
+            if result is None:
+                what = "static"
+            elif hasattr(result, "shape"):
+                what = f"{result.shape[0]:,} row(s) x {result.shape[1]} column(s)"
+            elif isinstance(result, str):
+                what = f"{len(result):,} characters"
+            elif isinstance(result, dict) and result.get("data_uri"):
+                what = "image"
+            else:
+                what = type(result).__name__
+            print(f"  ok   {label}: {what}")
+    print(f"{total - failed} tile(s) ok, {failed} failed")
+    return failed
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="StrataBI Developer Edition against a mock S3 (moto).")
     p.add_argument("--host", default="127.0.0.1", help="App interface (default 127.0.0.1).")
     p.add_argument("--port", type=int, default=8050, help="App port (default 8050).")
     p.add_argument("--s3-port", type=int, default=5055, help="Mock S3 port (default 5055).")
     p.add_argument("--seed-only", action="store_true", help="Seed the mock, list the objects, and exit.")
+    p.add_argument("--check", action="store_true",
+                   help="Seed the mock, run and render every tile of the dashboards (no browser), "
+                        "print ok/FAIL per tile, and exit (1 if any failed).")
     p.add_argument("--dashboards", default=str(HERE / "dashboards"),
                    help="Folder of dashboard JSON to serve (default: ./dashboards next to this script).")
     p.add_argument("--data", default=None,
@@ -202,7 +250,8 @@ def main(argv: list[str] | None = None) -> int:
     if data and not data.is_dir():
         print(f"error: --data {args.data}: not a folder", file=sys.stderr)
         return 1
-    busy = [p for p in ([args.s3_port] + ([] if args.seed_only else [args.port])) if not _port_free(p)]
+    serve_app = not (args.seed_only or args.check)
+    busy = [p for p in ([args.s3_port] + ([args.port] if serve_app else [])) if not _port_free(p)]
     if busy:
         print(f"error: port {', '.join(map(str, busy))} is in use (another StrataBI or mock running?). "
               "Stop it, or pick others with --port / --s3-port.", file=sys.stderr)
@@ -223,6 +272,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  s3://{BUCKET}/{key}  {size:,} bytes")
         if args.seed_only:
             return 0
+        if args.check:
+            os.environ["STRATABI_MODE"] = "local"  # as `stratabi preview` serves them
+            return 1 if check_tiles(Path(args.dashboards).expanduser().resolve()) else 0
         from stratabi.cli import main as stratabi_main
         return stratabi_main(["preview", args.dashboards, "--host", args.host, "--port", str(args.port)])
     finally:
