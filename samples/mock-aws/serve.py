@@ -95,7 +95,8 @@ def build_objects() -> dict[str, bytes]:
         "margin_pct": rng.normal(32, 4, 400).round(1),
         "status": rng.choice(statuses, 400),
     }).sort_values("order_date", ascending=False)
-    objects[f"{PREFIX}/orders.csv"] = orders.to_csv(index=False).encode("utf-8")
+    # "\n" on every platform (pandas defaults to os.linesep), so the bytes match everywhere.
+    objects[f"{PREFIX}/orders.csv"] = orders.to_csv(index=False, lineterminator="\n").encode("utf-8")
 
     # One row for the KPI cards: Jan-Nov 2026 against the same months of 2025.
     this_year = monthly[monthly["month"].dt.year == 2026]

@@ -38,13 +38,14 @@ developer's.
 
 ## 1. Install (from this checkout)
 
-Needs **Python 3.11 or newer** (`python3 --version`; on Windows `py -3.12 --version`).
+Needs **Python 3.11 or newer**: check `python3 --version` (Windows: `py -3 --version`; `py -0p` lists
+the installed versions, `py -3.12` picks one).
 
 Install this checkout rather than the PyPI release: PyPI's `stratabi` (1.7.9) predates the
 `validate`, `preview`, `lint` and `design` commands used below.
 
 ```bash
-python3 -m venv .venv                      # Windows: py -3.12 -m venv .venv
+python3 -m venv .venv                      # Windows: py -3 -m venv .venv
 .venv/bin/python -m pip install -e ".[dev]"   # Windows: .venv/Scripts/python -m pip install -e ".[dev]"
 .venv/bin/stratabi --version               # -> stratabi 1.7.9
 ```
@@ -58,13 +59,20 @@ Check the install (about 15 s):
 ```bash
 python -m pytest -q
 # -> 201 passed, 3 skipped
-#    (the 3 skipped need the real numpy/pandas; the unit suite stubs the UI and AWS libraries)
+#    The 3 need the real numpy/pandas (the unit suite stubs the UI and AWS libraries). Without
+#    Node.js on the PATH, 3 more are skipped (they test browser-side scripts): 198 passed, 6 skipped.
 stratabi --help
 # -> lists: demo, dashboards, validate, preview, lint, design
 ```
 
-`stratabi --check` checks the **AWS** setup. Without AWS it prints `[FAIL] AWS credentials: NOT
-found` and `missing STRATABI_* settings` and exits 1. That is expected until section 7; ignore it.
+`stratabi --check` checks the **AWS** setup. Without one it prints `[FAIL] missing STRATABI_*
+settings` (and `[FAIL] AWS credentials: NOT found` if none are configured) and exits 1. That is
+expected until section 7; ignore it.
+
+`stratabi` reads a `.env` from the current folder or the nearest parent folder that has one. None is
+needed before section 7. If one from an AWS setup is found (say in the home folder), `--check`
+reports its settings and the navbar's Apps button lists that account's modules; dashboards in
+sections 2-6 still come from local files.
 
 ## 2. See it running: the ForgeWorks Quick Demo (no AWS)
 
@@ -254,7 +262,7 @@ folder and dashboards that read them in another:
 
 ```bash
 python samples/mock-aws/serve.py --data ./my-data --dashboards ./my-dashboards
-# -> ... s3://stratabi-mock/data/visits.csv  31 bytes      (my-data/visits.csv)
+# -> ... s3://stratabi-mock/data/visits.csv  ... bytes      (one line per file in my-data)
 ```
 
 A tile reading `my-data/visits.csv` (columns `city,visits`):
@@ -349,6 +357,7 @@ Teardown, in reverse: `stratabi demo aws remove` (only the demo namespace), then
 | `Address already in use` / port 8050 busy | Another server is running: stop it, or pass `--port 8051` (mock: `--port` and `--s3-port`). |
 | Bare `stratabi` shows no dashboards | Without a `.env` it has nothing to load. Use `stratabi preview <folder>` or `stratabi demo quick`. |
 | `stratabi --check` prints FAIL | It checks the AWS setup; expected without AWS (sections 1-6 do not need it). |
+| `--check` shows AWS settings you did not expect | A `.env` in a parent folder (often the home folder) was loaded; `--check` prints its path. |
 | Text like `Â°C` or `â–·` on a dashboard (Windows) | The local loader reads JSON with the Windows code page. Write non-ASCII as `\u` escapes (`"°C"`). |
 | A tile says `Column 'x' not found` | The figure binds `"@x"` but the result has no such column: check the CSV/parquet header or the SQL alias. |
 | `validate` passes but the tile looks wrong | Run `stratabi lint` and apply its fixes; read `stratabi design guide`. |
