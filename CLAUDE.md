@@ -58,9 +58,9 @@ Check the install (about 15 s):
 
 ```bash
 python -m pytest -q
-# -> 201 passed, 3 skipped
+# -> 202 passed, 3 skipped
 #    The 3 need the real numpy/pandas (the unit suite stubs the UI and AWS libraries). Without
-#    Node.js on the PATH, 3 more are skipped (they test browser-side scripts): 198 passed, 6 skipped.
+#    Node.js on the PATH, 3 more are skipped (they test browser-side scripts): 199 passed, 6 skipped.
 stratabi --help
 # -> lists: demo, dashboards, validate, preview, lint, design
 ```
