@@ -7,6 +7,8 @@ the app package, so they never trigger the app's import-time AWS clients.
 
     stratabi                 # run on http://127.0.0.1:8050
     stratabi --check         # validate environment/config, then exit
+    stratabi validate FILE   # dashboard JSON against the schema (no AWS)
+    stratabi preview DIR     # serve a folder of dashboard JSON in local mode (no AWS data plane)
     stratabi --host 0.0.0.0 --port 8060 --debug
     stratabi --version
 """
@@ -91,6 +93,19 @@ def _build_parser() -> argparse.ArgumentParser:
     dashsub.add_parser("ls", help="List dashboards in the system bucket.")
     drm = dashsub.add_parser("rm", help="Remove a dashboard by name.")
     drm.add_argument("name", help="Dashboard name (with or without .json).")
+
+    val = sub.add_parser("validate", help="Check dashboard JSON against the packaged JSON Schema and list "
+                                          "every error (no AWS needed).")
+    val.add_argument("paths", nargs="+", help="Dashboard .json file(s), or a directory of them.")
+
+    prev = sub.add_parser("preview", help="Serve the dashboard JSON in a local folder, with no AWS data "
+                                          "plane (edit a file, reload the page).")
+    prev.add_argument("path", help="A folder of dashboard .json files, or one file (its folder is served).")
+    prev.add_argument("--host", default="127.0.0.1")
+    prev.add_argument("--port", type=int, default=8050)
+    prev.add_argument("--debug", action="store_true")
+    prev.add_argument("--no-launch", action="store_true",
+                      help="Check the folder and print the dashboard URLs, but don't start the server.")
 
     lint = sub.add_parser("lint", help="Design review of dashboard JSON: a score and the fix for each "
                                        "finding (no AWS needed).")
@@ -356,6 +371,167 @@ def _lint(args) -> int:
     return 1 if errors or (args.strict and warnings) else 0
 
 
+def _schema_errors(doc) -> list[str]:
+    """Every JSON Schema error in a dashboard document, as "path: message" lines (path order)."""
+    import json
+    from importlib.resources import files
+
+    import jsonschema
+
+    schema = json.loads(files("stratabi.data.schemas").joinpath("dashboard.schema.json")
+                        .read_text(encoding="utf-8"))
+    validator = jsonschema.Draft202012Validator(schema)
+    found = [pm for e in validator.iter_errors(doc) for pm in _explain_error(e)]
+    found.sort(key=lambda pm: [str(p) for p in pm[0]])
+    return [f"{'/'.join(str(p) for p in path) or '(root)'}: {msg}" for path, msg in found]
+
+
+def _explain_error(e) -> list[tuple[list, str]]:
+    """A oneOf/anyOf error ("... is not valid under any of the given schemas") says little. Blocks
+    and execs are told apart by their "type": report the errors of the branch whose type matches, or,
+    when no branch's type matches, the types that are allowed."""
+    path = list(e.absolute_path)
+    if e.validator not in ("oneOf", "anyOf") or not e.context:
+        return [(path, e.message)]
+
+    def type_miss(sub):
+        return sub.validator in ("const", "enum") and list(sub.relative_path) == ["type"]
+
+    branches: dict = {}
+    for sub in e.context:
+        branches.setdefault(sub.relative_schema_path[0], []).append(sub)
+    matching = [subs for subs in branches.values() if not any(type_miss(s) for s in subs)]
+    if len(matching) == 1:
+        return [pm for sub in matching[0] for pm in _explain_error(sub)]
+    if not matching and isinstance(e.instance, dict) and "type" in e.instance:
+        allowed: list = []
+        for subs in branches.values():
+            for s in subs:
+                if type_miss(s):
+                    vals = [s.validator_value] if s.validator == "const" else list(s.validator_value)
+                    allowed += [v for v in vals if v not in allowed]
+        if allowed:
+            return [(path + ["type"], f"{e.instance['type']!r} is not one of: "
+                                      f"{', '.join(map(str, allowed))}")]
+    if not matching or len(matching) == len(branches):
+        from jsonschema.exceptions import best_match
+        return [(path, f"{e.message} (closest: {best_match(e.context).message})")]
+    return [(path, e.message)]
+
+
+def _schema_version() -> str:
+    import json
+    from importlib.resources import files
+
+    schema = json.loads(files("stratabi.data.schemas").joinpath("dashboard.schema.json")
+                        .read_text(encoding="utf-8"))
+    return str(schema.get("x-schema-version", "?"))
+
+
+def _validate(args) -> int:
+    """Validate dashboard JSON against the packaged schema, offline. Files named on the command line
+    are always checked; in a directory, JSON that is not a dashboard (no "layout") is skipped."""
+    import json
+    from pathlib import Path
+
+    valid = invalid = 0
+    for target in args.paths:
+        path = Path(target)
+        if path.is_dir():
+            files_, explicit = sorted(path.rglob("*.json")), False
+        elif path.is_file():
+            files_, explicit = [path], True
+        else:
+            print(f"error    {path}: no such file or directory")
+            invalid += 1
+            continue
+        for f in files_:
+            try:
+                doc = json.loads(f.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as exc:
+                print(f"error    {f}: not valid JSON ({exc})")
+                invalid += 1
+                continue
+            if not explicit and not (isinstance(doc, dict) and "layout" in doc):
+                print(f"skip     {f}: not a dashboard (no \"layout\")")
+                continue
+            errors = _schema_errors(doc)
+            if not errors:
+                print(f"ok       {f}")
+                valid += 1
+                continue
+            invalid += 1
+            print(f"invalid  {f}")
+            for line in errors[:50]:
+                print(f"         {line}")
+            if len(errors) > 50:
+                print(f"         ... and {len(errors) - 50} more")
+    print(f"dashboard schema {_schema_version()}: {valid} valid, {invalid} invalid")
+    return 1 if invalid else 0
+
+
+def _preview(args) -> int:
+    """Serve the dashboards in one local folder in local mode — the mode `demo quick` uses: the
+    Dashboard page reads the folder on each load, so an edited file shows on reload. Tiles without an
+    `exec` render with no AWS at all; tiles with one run against whatever AWS credentials (or
+    AWS_ENDPOINT_URL mock) the environment provides."""
+    import json
+    from pathlib import Path
+
+    target = Path(args.path).expanduser().resolve()
+    if target.is_file():
+        folder = target.parent
+    elif target.is_dir():
+        folder = target
+    else:
+        print(f"error: no such file or directory: {args.path}", file=sys.stderr)
+        return 1
+    files_ = sorted(folder.glob("*.json"))
+    if not files_:
+        print(f"error: no .json files in {folder}", file=sys.stderr)
+        return 1
+
+    url = f"http://{args.host}:{args.port}"
+    print(f"StrataBI Developer Edition {_VERSION} — preview (local mode, no AWS data plane)")
+    print(f"  folder: {folder}")
+    unreadable = 0
+    for f in files_:
+        try:
+            doc = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            # The Dashboard page loads every .json in the folder; one that does not parse breaks it.
+            print(f"  error    {f.name}: not valid JSON ({exc})")
+            unreadable += 1
+            continue
+        errors = _schema_errors(doc)
+        if errors:
+            print(f"  invalid  {url}/dashboard/{f.stem}  ({len(errors)} schema error(s): "
+                  f"stratabi validate {f.name})")
+        else:
+            print(f"  ok       {url}/dashboard/{f.stem}")
+    if unreadable:
+        print("fix or move the files above: every .json in the folder is loaded as a dashboard.",
+              file=sys.stderr)
+        return 1
+    if args.no_launch:
+        return 0
+
+    _load_env()
+    os.environ["STRATABI_MODE"] = "local"
+    os.environ["STRATABI_LOCAL_DASHBOARD_DIR"] = str(folder)
+    # boto3 clients are built at import; a region lets that succeed with no AWS configuration.
+    os.environ.setdefault("AWS_REGION", "us-east-1")
+    os.environ.setdefault("AWS_DEFAULT_REGION", os.environ["AWS_REGION"])
+    try:
+        from stratabi.app import app
+    except Exception as exc:  # noqa: BLE001
+        print(f"error: could not start StrataBI Dev ({type(exc).__name__}): {exc}", file=sys.stderr)
+        return 1
+    print(f"  serving on {url}  (Ctrl-C to stop)", flush=True)
+    app.run(host=args.host, port=args.port, debug=args.debug, threaded=True)
+    return 0
+
+
 def _design(args) -> int:
     from importlib.resources import files
 
@@ -380,7 +556,7 @@ def _design(args) -> int:
 def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
 
-    if getattr(args, "command", None) in ("lint", "design"):
+    if getattr(args, "command", None) in ("lint", "design", "validate", "preview"):
         # Guides and findings carry typographic characters (→, —) a Windows console code page
         # cannot print: UTF-8 when piped to a tool or agent, replacement characters on a console.
         try:
@@ -394,6 +570,10 @@ def main(argv: list[str] | None = None) -> int:
         return _lint(args)
     if getattr(args, "command", None) == "design":
         return _design(args)
+    if getattr(args, "command", None) == "validate":
+        return _validate(args)
+    if getattr(args, "command", None) == "preview":
+        return _preview(args)
 
     if getattr(args, "command", None) == "dashboards":
         _load_env()
