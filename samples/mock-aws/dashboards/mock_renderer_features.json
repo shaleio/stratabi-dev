@@ -38,12 +38,7 @@
       },
       "card": {
         "color": "primary",
-        "outline": true,
-        "badge": {
-          "text": "1M points",
-          "level": "info",
-          "detail": "Drawn with MinMaxLTTB at most 2,000 points per trace; zoom to redraw the window in detail."
-        }
+        "outline": true
       },
       "exec": {
         "type": "cache",

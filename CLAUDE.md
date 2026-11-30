@@ -154,7 +154,7 @@ and a checklist to run before you answer. The same files are at `stratabi/data/d
 to read them directly. Three rules they do not spell out:
 
 - **Use the existing blocks, not HTML.** Plotly, markdown, table, image and the input blocks cover
-  charts, KPIs, text, lists, gauges, progress bars, status colors (card `color`, `badge`) and
+  charts, KPIs, text, lists, gauges, progress bars, status colors (card `color`, table cell formats) and
   formatted numbers. Use a `raw_html` block only when no existing block can reach parity with what
   is needed, or when the developer explicitly overrides that choice, and say which of the two
   applies. Styling alone is never a reason.
@@ -171,6 +171,8 @@ to read them directly. Three rules they do not spell out:
   unreadable on the dark theme; and on a downsampled series (`plotly_resampler`, or a long line),
   pin the slider to the whole period (`"rangeslider": {"visible": true, "autorange": false,
   "range": ["@ts[0]", "@ts[-1]"]}` for a time column `ts`), or it shrinks to the zoomed window.
+
+`card.badge` (a pill in the card header) is in the schema and the guides, but this edition does not draw it yet: put what a badge would say ("slow, about 20 s") in the tile's title or a note.
 
 The digest mentions a PERMITTED EXECUTION list: deployments that generate dashboards for their users
 append one (the modules, workgroups and S3 locations allowed). This CLI prints none. Here a tile may
@@ -269,7 +271,7 @@ account), **AWS** = section 7.
 | Feature | JSON | See it |
 |---|---|---|
 | Grid layout, stacks (one column of tiles), portrait overrides, `hide_on` | `position.row/order/width/stack/portrait/hide_on` | static |
-| Cards: color, outline, no header, invisible card, border, header badge, "Updated" timestamp | `card.color/outline/show_header/visible/border/badge/timestamp` | static, mock |
+| Cards: color, outline, no header, invisible card, border, "Updated" timestamp | `card.color/outline/show_header/visible/border/timestamp` | static, mock |
 | `markdown`: literal content, or a **template** filled from the first row of the tile's data | `config.content`, `config.template: "### {revenue:,.0f}"` | static, mock |
 | `plotly`: any Plotly figure; `"@col"` binds a column, `"@col[0]"` one value | `config.figure`, `theme_colors: true` | static, mock |
 | One trace per entity, Plotly transforms run by StrataBI | `split_by`, `transforms: filter / aggregate / sort / groupby` | mock |
