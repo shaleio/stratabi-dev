@@ -27,7 +27,8 @@ def load_dashboards_local():
         return dashboards
 
     for file in folder.glob("*.json"):
-        dashboards[file.stem] = json.loads(file.read_text())
+        # JSON is UTF-8; without the encoding, Windows read it in its ANSI code page (°C -> Â°C).
+        dashboards[file.stem] = json.loads(file.read_text(encoding="utf-8"))
 
     return dashboards
 
