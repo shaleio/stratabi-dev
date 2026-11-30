@@ -1,0 +1,61 @@
+# Performance-testing a heavy dashboard locally
+
+The renderer is built for large results: long line traces are downsampled (at most `max_points`,
+default 2,000, per trace, redrawn in detail on zoom), tables send at most `max_rows` (default
+100,000) to the browser, and a parquet result is read only for the columns a tile binds. This guide
+measures that on your own data, with no AWS.
+
+## 1. Build the heavy case
+
+Generate data with the shape and size of the real thing (numpy and pandas are installed), as parquet
+in `my-data/`. For example, 5,000,000 timestamped readings across 20 sensors, a 1,000,000-row event
+table with a dozen columns, and a one-row KPI result. Fix the random seed so runs compare.
+
+Write the dashboard the design guide's way, then make it heavy on purpose:
+
+- long series: `plotly` lines (downsampled automatically over 200,000 points) or `plotly_resampler`
+  (always), with `split_by` for many series;
+- a wide `table` with `column_defs` that name only the columns shown;
+- KPI cards reading a one-row result.
+
+## 2. Measure without a browser
+
+```bash
+python samples/mock-aws/serve.py --check --timings --data ./my-data --dashboards ./perf
+# ->   ok   perf/sensors: 5,000,000 row(s) x 3 column(s)  2,104 ms  130 KB to the browser
+#      ok   perf/events: 1,000,000 row(s) x 6 column(s)  1,850 ms  9,734 KB to the browser
+```
+
+Each line is one tile run and rendered as the Dashboard page does it, against the mock: the time
+includes reading the object, binding, downsampling and building the component, and the size is what
+the page would send the browser for that tile. Run it three times and take the median; the first
+tile of a run also pays imports and connection setup.
+
+Compare settings by changing one at a time (set them in the same command, `VAR=value python ...`,
+or `$env:VAR="value"; python ...` in PowerShell):
+
+| Setting | Default | What it changes |
+|---|---|---|
+| block `max_points` | 2,000 | points per line trace sent to the browser |
+| block `"resample": false` | on | keep every point of a plain `plotly` line (slow on purpose) |
+| `STRATABI_PLOTLY_AUTO_RESAMPLE` | 200000 | above this many points a plain `plotly` line is downsampled |
+| block `max_rows`, `STRATABI_TABLE_MAX_ROWS` | 100000 | rows a table sends (0 = all) |
+| `STRATABI_COLUMN_PROJECTION` | 1 | 0 reads every column of a parquet result instead of the bound ones |
+
+## 3. In a browser (if you have a browser tool)
+
+Open the page served by `serve.py` (no `--check`), wait for every tile, and note the time to the
+last tile and how the browser tab behaves; zoom into a long series and confirm the detail
+redraws. Without a browser tool, say that this part was not measured.
+
+## 4. Report
+
+A table: tile, rows in, milliseconds (median of 3), size to the browser, the settings used, and the
+machine (CPU, RAM, OS). Then what it means: which tile is slow and why (rows read, columns read,
+points drawn), and the fix (bind fewer columns, aggregate before the tile, lower `max_points`, a
+paged table, a precomputed result).
+
+What a local run does not include: Athena query time and bytes scanned, the network to AWS, async
+runs, and many viewers at once. On AWS, measure those separately (Athena's query statistics, the
+tile's time to result), and mark a tile that stays slow with a `card.badge` as the design guide
+(section 8) describes.

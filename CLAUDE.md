@@ -35,6 +35,11 @@ developer's.
   (or activate in the same command). Below, `stratabi` and `python` mean the venv's:
   `.venv/bin/stratabi` and `.venv/bin/python` on macOS/Linux, `.venv/Scripts/stratabi` and
   `.venv/Scripts/python` on Windows.
+- Before writing a dashboard, read the packaged guides (section 3). Finish every dashboard with
+  `validate` (no errors), `lint` (no warnings) and a rendered check (section 6 `--check`, or a
+  browser), and say what you could not check.
+- More in `docs/claude/`: `workflow.md` (splitting work across subagents), `local-mocks.md` (Docker,
+  Athena-style SQL run locally), `performance.md` (heavy dashboards), `modules.md` (module seams).
 
 ## 1. Install (from this checkout)
 
@@ -126,22 +131,55 @@ stratabi lint my-dashboards/                # design review: score and the fix f
 stratabi preview my-dashboards/             # then look at it
 ```
 
-Before writing JSON, read the contract and the design guide (they are written for coding agents):
+### Before you write a dashboard: read the packaged guides
+
+This repo ships the same dashboard guidance StrataBI itself uses, written for coding agents. Read
+it before writing or changing any dashboard; do not work from memory of other BI tools.
 
 ```bash
-stratabi design digest        # the compact dashboard contract: every field, in about 60 lines
-stratabi design guide         # how a finished dashboard looks: page skeletons, KPI cards, charts, tables
+stratabi design guide         # how a finished dashboard looks (read all of it, every time)
+stratabi design digest        # every dashboard field, in about 60 lines
 stratabi design examples      # reference dashboards: fleet_explorer, order_explorer, support_monitor
-stratabi design examples order_explorer   # prints one (Athena-backed: read it for structure)
+stratabi design examples order_explorer   # print one and copy its patterns
+stratabi design contract      # the full dashboard contract, when the digest is not enough
+stratabi design module        # modules: the Lambda contract, manifest, infrastructure (docs/claude/modules.md)
 ```
 
-The digest is shared with StrataBI's hosted AI surfaces, which append a PERMITTED EXECUTION list
-(the modules, workgroups and S3 locations a deployment allows). The CLI prints no such list: here, a
-tile may read any S3 location the credentials (or the mock in section 6) can read, and Athena
-databases and modules are the ones in the developer's account. Never invent them.
+The guide covers what makes a dashboard look finished: page skeletons and rows that fill 12 columns,
+**controls** (one stacked rail, compact groups with an Apply row, how inputs are wired to the tiles
+they drive), **live KPI cards** (markdown templates or a Plotly indicator, never typed numbers),
+**Plotly** charts (`theme_colors`, heights, axis titles and formats, `split_by`, transforms, which
+chart for which question), formatted tables, card colors, **Markdown notes** beside charts, refresh,
+and a checklist to run before you answer. The same files are at `stratabi/data/docs/` if you prefer
+to read them directly. Three rules they do not spell out:
 
-The full schema is `stratabi/data/schemas/dashboard.schema.json`; public docs are at
-https://shaleio.com/docs (Dashboard JSON, Tiles, Blocks, Execution types, Inputs).
+- **Use the existing blocks, not HTML.** Plotly, markdown, table, image and the input blocks cover
+  charts, KPIs, text, lists, gauges, progress bars, status colors (card `color`, `badge`) and
+  formatted numbers. Use a `raw_html` block only when no existing block can reach parity with what
+  is needed, or when the developer explicitly overrides that choice, and say which of the two
+  applies. Styling alone is never a reason.
+- **Clean Markdown.** Plain Markdown only, no HTML tags (`<br>`, `<span>`, `<div>`): a blank line
+  or a list instead. Tile `title`s already head each card, so start text at `###` (or `##` for the
+  intro tile) and keep a note to a few sentences or a short list. Numbers that come from data go
+  through a `template` (`"{revenue:,.0f}"`), never typed in.
+- **A time slider is Plotly's.** To let the reader zoom or pan a time axis, use the figure's own
+  `"xaxis": {"rangeslider": {"visible": true}}` (and `rangeselector` buttons): it runs in the
+  browser with no new query. An `input_range` is for a value that changes what the query returns
+  (a threshold, a number of weeks), wired through `query.params` and `triggered_by` as the guide
+  shows.
+
+The digest mentions a PERMITTED EXECUTION list: deployments that generate dashboards for their users
+append one (the modules, workgroups and S3 locations allowed). This CLI prints none. Here a tile may
+read any S3 location the credentials (or the mock in section 6) can read, and Athena databases and
+modules are the ones in the developer's account. Never invent them; ask the developer.
+
+**Bigger jobs: work in parallel.** For a dashboard of more than a handful of tiles, a module with
+pages, or a performance test, split the work across subagents (data, tiles, checks) as
+`docs/claude/workflow.md` describes, then merge and check.
+
+The full schema is `stratabi/data/schemas/dashboard.schema.json`. Public docs, one page each:
+`https://shaleio.com/docs/<page>` for `dashboard-json`, `tiles`, `blocks`, `exec-types`, `inputs`,
+`developer-edition`, `build-a-module` (search the site for anything else).
 
 **How to tell a dashboard works.** Dash draws tiles in the browser, so the page's HTML holds no
 tile data, and `/dashboard/<anything>` answers 200 even for a name that does not exist. Trust, in
@@ -320,8 +358,18 @@ The same file as a table: `"block": {"type": "table", "config": {"column_defs": 
 "desc"}]}}`. A file with one row (say `totals.csv` with a `total` column) fills a KPI card:
 `"block": {"type": "markdown", "config": {"template": "### {total:,}\nVisits this week"}}`.
 
-The mock covers S3 only. Athena SQL, Lambda modules, inputs that filter, and async runs need the AWS
-data plane. The mock bucket lives in memory and is gone when the script stops.
+The mock covers S3. The bucket lives in memory and is gone when the script stops. Going further
+without AWS, each in its own guide:
+
+- **Docker, Athena-style SQL:** run the mock in a container (`--endpoint-url`), and run a tile's SQL
+  locally with DuckDB into the parquet its stand-in tile reads: `docs/claude/local-mocks.md`.
+- **Performance:** `--check --timings` prints each tile's run-and-render time and the size it
+  sends the browser; how to build a heavy test and read it: `docs/claude/performance.md`.
+- **Modules:** run a module's handler against the mock and render its result in a stand-in tile;
+  validate `module.json`: `docs/claude/modules.md`.
+
+Athena itself, deployed Lambda modules, inputs that filter through SQL, and async runs need the AWS
+data plane (section 7).
 
 ## 7. Optional: test against AWS (creates billable resources)
 
@@ -369,7 +417,7 @@ stratabi dashboards ls
 `samples/dashboards/forgeworks-athena.json` and the `stratabi design examples` dashboards use
 Athena: push them (after pointing `database` at a real one) and open them in `stratabi`. Athena and
 Lambda tiles run in this AWS mode, where runs have a status store. Modules (Lambda functions a tile
-calls): `stratabi design module`, and https://shaleio.com/docs.
+calls): `docs/claude/modules.md`.
 
 Teardown, in reverse: `stratabi demo aws remove` (only the demo namespace), then `stratactl
 --profile <profile> dev uninstall` (and `bootstrap destroy` if bootstrapped). For a hand install,
@@ -396,7 +444,7 @@ Teardown, in reverse: `stratabi demo aws remove` (only the demo namespace), then
 | `stratabi/app.py`, `stratabi/pages/` | Dash app: Dashboard, Builder and landing pages |
 | `stratabi/blocks/` | One renderer per block type |
 | `stratabi/core/runner.py`, `binder.py` | Tile execution (cache / athena / lambda) and `@column` binding |
-| `stratabi/core/design_lint.py` | The design lint (shared with StrataBI's AI surfaces; change it upstream) |
+| `stratabi/core/design_lint.py` | The design lint (identical to StrataBI core's copy; change it upstream) |
 | `stratabi/data/schemas/` | `dashboard.schema.json`, `module.schema.json` |
 | `stratabi/data/docs/` | Design guide, contract, module guide, reference dashboards |
 | `stratabi/demo/` | ForgeWorks synthetic demo (Quick Demo and AWS demo) |

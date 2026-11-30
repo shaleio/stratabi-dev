@@ -95,3 +95,5 @@ __pycache__/
 .env
 
 infra/build/*.zip
+# docs/claude/benchmark runs write here
+bench/
