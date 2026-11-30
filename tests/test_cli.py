@@ -97,6 +97,28 @@ def test_validate_skips_non_dashboard_json_in_a_folder_but_not_a_named_file(tmp_
     assert _run("validate", str(other)).returncode == 1
 
 
+_MODULE = {"schema_version": "1.0", "module_id": "sales_demo", "module_type": "single_lambda",
+           "label": "Sales Demo", "version": "0.1.0",
+           "service_dependencies": [{"service_type": "lambda", "name": "sales_demo.summary", "required": True}],
+           "lambdas": [{"function_id": "summary", "handler": "handler.handler", "runtime": "python3.12",
+                        "memory_mb": 256, "timeout_seconds": 30, "trigger": "dashboard_event"}]}
+
+
+def test_validate_checks_a_module_manifest_against_the_module_schema(tmp_path):
+    mod = tmp_path / "sales_demo"
+    mod.mkdir()
+    _write(mod / "module.json", _MODULE)
+    _write(mod / "notes.json", {"anything": 1})
+    r = _run("validate", str(mod))
+    assert r.returncode == 0, r.stdout
+    assert "(module manifest)" in r.stdout and "module schema" in r.stdout
+    bad = dict(_MODULE)
+    del bad["service_dependencies"]
+    r = _run("validate", str(_write(mod / "module.json", bad)))
+    assert r.returncode == 1
+    assert "'service_dependencies' is a required property" in r.stdout
+
+
 def test_validate_flags_unparseable_json(tmp_path):
     r = _run("validate", str(_write(tmp_path / "broken.json", "{not json")))
     assert r.returncode == 1

@@ -11,7 +11,7 @@
       "block": {
         "type": "markdown",
         "config": {
-          "content": "# Getting started\n\nThis is a **static** dashboard: every tile's data is baked into the JSON, so it renders without touching AWS. Use it as a template for layout — `position` is `{row, order, width}` (width is 1–12 Bootstrap columns; tiles in the same `row` sit side by side by `order`).\n\nTo make tiles pull live data, add an `exec` (`athena` / `lambda` / `cache`) and a `query`, and reference result columns in Plotly figures with `\"@column\"`. See the Athena sample for that."
+          "content": "## Getting started\n\nThis is a **static** dashboard: every tile's data is baked into the JSON, so it renders without touching AWS. Use it as a template for layout — `position` is `{row, order, width}` (width is 1–12 Bootstrap columns; tiles in the same `row` sit side by side by `order`).\n\nTo make tiles pull live data, add an `exec` (`athena` / `lambda` / `cache`) and a `query`, and reference result columns in Plotly figures with `\"@column\"`. See the Athena sample for that."
         }
       }
     },
@@ -42,7 +42,7 @@
           "height": "340px",
           "figure": {
             "data": [{ "type": "bar", "x": ["A", "B", "C"], "y": [9, 14, 6] }],
-            "layout": { "margin": { "t": 10, "l": 40, "r": 10, "b": 40 } }
+            "layout": { "margin": { "t": 10, "l": 40, "r": 10, "b": 40 }, "yaxis": { "title": "Value" } }
           }
         }
       }

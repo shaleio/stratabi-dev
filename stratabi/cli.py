@@ -371,16 +371,31 @@ def _lint(args) -> int:
     return 1 if errors or (args.strict and warnings) else 0
 
 
-def _schema_errors(doc) -> list[str]:
-    """Every JSON Schema error in a dashboard document, as "path: message" lines (path order)."""
+def _load_schema(kind: str = "dashboard") -> dict:
     import json
     from importlib.resources import files
 
+    return json.loads(files("stratabi.data.schemas").joinpath(f"{kind}.schema.json")
+                      .read_text(encoding="utf-8"))
+
+
+def _doc_kind(doc, path=None) -> str | None:
+    """"dashboard" (has a layout), "module" (a module manifest: module.json, or a module_id and no
+    layout), or None for other JSON."""
+    if not isinstance(doc, dict):
+        return None
+    if "layout" in doc:
+        return "dashboard"
+    if "module_id" in doc or (path is not None and path.name == "module.json"):
+        return "module"
+    return None
+
+
+def _schema_errors(doc, kind: str = "dashboard") -> list[str]:
+    """Every JSON Schema error in a dashboard (or module manifest), as "path: message" lines."""
     import jsonschema
 
-    schema = json.loads(files("stratabi.data.schemas").joinpath("dashboard.schema.json")
-                        .read_text(encoding="utf-8"))
-    validator = jsonschema.Draft202012Validator(schema)
+    validator = jsonschema.Draft202012Validator(_load_schema(kind))
     found = [pm for e in validator.iter_errors(doc) for pm in _explain_error(e)]
     found.sort(key=lambda pm: [str(p) for p in pm[0]])
     return [f"{'/'.join(str(p) for p in path) or '(root)'}: {msg}" for path, msg in found]
@@ -419,22 +434,19 @@ def _explain_error(e) -> list[tuple[list, str]]:
     return [(path, e.message)]
 
 
-def _schema_version() -> str:
-    import json
-    from importlib.resources import files
-
-    schema = json.loads(files("stratabi.data.schemas").joinpath("dashboard.schema.json")
-                        .read_text(encoding="utf-8"))
-    return str(schema.get("x-schema-version", "?"))
+def _schema_version(kind: str = "dashboard") -> str:
+    return str(_load_schema(kind).get("x-schema-version", "?"))
 
 
 def _validate(args) -> int:
-    """Validate dashboard JSON against the packaged schema, offline. Files named on the command line
-    are always checked; in a directory, JSON that is not a dashboard (no "layout") is skipped."""
+    """Validate dashboard JSON (and module manifests) against the packaged schemas, offline. Files
+    named on the command line are always checked (as a dashboard unless they are a module manifest);
+    in a directory, JSON that is neither is skipped."""
     import json
     from pathlib import Path
 
     valid = invalid = 0
+    kinds: set = set()
     for target in args.paths:
         path = Path(target)
         if path.is_dir():
@@ -452,21 +464,29 @@ def _validate(args) -> int:
                 print(f"error    {f}: not valid JSON ({exc})")
                 invalid += 1
                 continue
-            if not explicit and not (isinstance(doc, dict) and "layout" in doc):
-                print(f"skip     {f}: not a dashboard (no \"layout\")")
-                continue
-            errors = _schema_errors(doc)
+            kind = _doc_kind(doc, f)
+            if kind is None:
+                if not explicit:
+                    print(f"skip     {f}: not a dashboard (no \"layout\") or module manifest")
+                    continue
+                kind = "dashboard"
+            kinds.add(kind)
+            note = "  (module manifest)" if kind == "module" else ""
+            errors = _schema_errors(doc, kind)
             if not errors:
-                print(f"ok       {f}")
+                print(f"ok       {f}{note}")
                 valid += 1
                 continue
             invalid += 1
-            print(f"invalid  {f}")
+            print(f"invalid  {f}{note}")
             for line in errors[:50]:
                 print(f"         {line}")
             if len(errors) > 50:
                 print(f"         ... and {len(errors) - 50} more")
-    print(f"dashboard schema {_schema_version()}: {valid} valid, {invalid} invalid")
+    schemas = f"dashboard schema {_schema_version()}"
+    if "module" in kinds:
+        schemas += f", module schema {_schema_version('module')}"
+    print(f"{schemas}: {valid} valid, {invalid} invalid")
     return 1 if invalid else 0
 
 

@@ -177,14 +177,36 @@ def _port_free(port: int) -> bool:
     return True
 
 
-def check_tiles(folder: Path) -> int:
+def _describe(result) -> str:
+    if result is None:
+        return "static"
+    if hasattr(result, "shape"):
+        return f"{result.shape[0]:,} row(s) x {result.shape[1]} column(s)"
+    if isinstance(result, str):
+        return f"{len(result):,} characters"
+    if isinstance(result, dict) and result.get("data_uri"):
+        return "image"
+    return type(result).__name__
+
+
+def check_tiles(folder: Path, timings: bool = False) -> int:
     """Without a browser: run every tile of every dashboard in `folder` the way the Dashboard page
     does (execute_tile, then render_block) against the seeded mock, and print one line per tile.
-    Returns the number of tiles that failed."""
+    With `timings`, also the milliseconds each tile took (run + render) and the size of what the
+    page would send the browser for it. Returns the number of tiles that failed."""
     import json
+    import time
 
     from stratabi.core.renderer import render_block
     from stratabi.core.runner import execute_tile
+
+    payload_size = None
+    if timings:
+        from plotly.io.json import to_json_plotly
+
+        def payload_size(component) -> str:
+            kb = len(to_json_plotly(component)) / 1024
+            return f"{kb:,.1f} KB" if kb < 10 else f"{kb:,.0f} KB"
 
     failed = total = 0
     for path in sorted(folder.glob("*.json")):
@@ -197,28 +219,36 @@ def check_tiles(folder: Path) -> int:
         for tile in layout:
             total += 1
             label = f"{path.stem}/{tile.get('id')}"
+            started = time.perf_counter()
             try:
                 result = execute_tile(tile, dashboard_key=path.stem) if tile.get("exec") else None
                 if isinstance(result, dict) and str(result.get("status", "")).upper() == "FAILED":
                     raise RuntimeError(result.get("message") or "the run failed")
-                render_block(tile["block"], result, tile_id=tile.get("id"))
+                component = render_block(tile["block"], result, tile_id=tile.get("id"))
             except Exception as exc:  # noqa: BLE001 - report every tile, then the count
                 print(f"  FAIL {label}: {type(exc).__name__}: {exc}")
                 failed += 1
                 continue
-            if result is None:
-                what = "static"
-            elif hasattr(result, "shape"):
-                what = f"{result.shape[0]:,} row(s) x {result.shape[1]} column(s)"
-            elif isinstance(result, str):
-                what = f"{len(result):,} characters"
-            elif isinstance(result, dict) and result.get("data_uri"):
-                what = "image"
-            else:
-                what = type(result).__name__
-            print(f"  ok   {label}: {what}")
+            line = f"  ok   {label}: {_describe(result)}"
+            if timings:
+                ms = (time.perf_counter() - started) * 1000
+                line += f"  {ms:,.0f} ms  {payload_size(component)} to the browser"
+            print(line)
     print(f"{total - failed} tile(s) ok, {failed} failed")
     return failed
+
+
+def _reachable(endpoint: str) -> bool:
+    import urllib.error
+    import urllib.request
+
+    try:
+        urllib.request.urlopen(endpoint, timeout=3)
+    except urllib.error.HTTPError:
+        return True          # it answered (S3 endpoints answer / with 403 or XML)
+    except OSError:
+        return False
+    return True
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -226,10 +256,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--host", default="127.0.0.1", help="App interface (default 127.0.0.1).")
     p.add_argument("--port", type=int, default=8050, help="App port (default 8050).")
     p.add_argument("--s3-port", type=int, default=5055, help="Mock S3 port (default 5055).")
+    p.add_argument("--endpoint-url", default=None,
+                   help="Use an S3 mock that is already running (moto or LocalStack in Docker, e.g. "
+                        "http://127.0.0.1:5000) instead of starting one in this process.")
     p.add_argument("--seed-only", action="store_true", help="Seed the mock, list the objects, and exit.")
     p.add_argument("--check", action="store_true",
                    help="Seed the mock, run and render every tile of the dashboards (no browser), "
                         "print ok/FAIL per tile, and exit (1 if any failed).")
+    p.add_argument("--timings", action="store_true",
+                   help="With --check: also print each tile's time (run + render) and the size of "
+                        "what it sends the browser.")
     p.add_argument("--dashboards", default=str(HERE / "dashboards"),
                    help="Folder of dashboard JSON to serve (default: ./dashboards next to this script).")
     p.add_argument("--data", default=None,
@@ -241,44 +277,59 @@ def main(argv: list[str] | None = None) -> int:
     except (AttributeError, ValueError):
         pass
 
-    try:
-        from moto.server import ThreadedMotoServer
-    except ImportError:
-        print('error: moto is not installed. Run: pip install "moto[server]>=5"', file=sys.stderr)
-        return 1
+    external = args.endpoint_url.rstrip("/") if args.endpoint_url else None
+    ThreadedMotoServer = None
+    if not external:
+        try:
+            from moto.server import ThreadedMotoServer
+        except ImportError:
+            print('error: moto is not installed. Run: pip install "moto[server]>=5" '
+                  "(or start a mock in Docker and pass --endpoint-url)", file=sys.stderr)
+            return 1
     data = Path(args.data).expanduser().resolve() if args.data else None
     if data and not data.is_dir():
         print(f"error: --data {args.data}: not a folder", file=sys.stderr)
         return 1
     serve_app = not (args.seed_only or args.check)
-    busy = [p for p in ([args.s3_port] + ([args.port] if serve_app else [])) if not _port_free(p)]
+    ports = ([] if external else [args.s3_port]) + ([args.port] if serve_app else [])
+    busy = [p for p in ports if not _port_free(p)]
     if busy:
         print(f"error: port {', '.join(map(str, busy))} is in use (another StrataBI or mock running?). "
               "Stop it, or pick others with --port / --s3-port.", file=sys.stderr)
         return 1
+    if external and not _reachable(external):
+        print(f"error: nothing answers at {external}. Start the mock first, e.g.\n"
+              f"  docker run --rm -d -p 5000:5000 --name stratabi-mock-s3 motoserver/moto",
+              file=sys.stderr)
+        return 1
 
-    endpoint = f"http://127.0.0.1:{args.s3_port}"
+    endpoint = external or f"http://127.0.0.1:{args.s3_port}"
     _isolate_from_real_aws(endpoint)
 
     import logging
     logging.getLogger("werkzeug").setLevel(logging.WARNING)  # no line per mock S3 request
     logging.getLogger("botocore").setLevel(logging.WARNING)  # no "Found endpoint ... via environment"
-    server = ThreadedMotoServer(ip_address="127.0.0.1", port=args.s3_port, verbose=False)
-    server.start()
+    server = None
+    if not external:
+        server = ThreadedMotoServer(ip_address="127.0.0.1", port=args.s3_port, verbose=False)
+        server.start()
     try:
         sizes = seed(endpoint, data)
-        print(f"mock S3: {endpoint}  bucket {BUCKET}  ({len(sizes)} objects, in memory)")
+        where = "running elsewhere" if external else "in memory"
+        print(f"mock S3: {endpoint}  bucket {BUCKET}  ({len(sizes)} objects, {where})")
         for key, size in sizes.items():
             print(f"  s3://{BUCKET}/{key}  {size:,} bytes")
         if args.seed_only:
             return 0
         if args.check:
             os.environ["STRATABI_MODE"] = "local"  # as `stratabi preview` serves them
-            return 1 if check_tiles(Path(args.dashboards).expanduser().resolve()) else 0
+            folder = Path(args.dashboards).expanduser().resolve()
+            return 1 if check_tiles(folder, timings=args.timings) else 0
         from stratabi.cli import main as stratabi_main
         return stratabi_main(["preview", args.dashboards, "--host", args.host, "--port", str(args.port)])
     finally:
-        server.stop()
+        if server is not None:
+            server.stop()
 
 
 if __name__ == "__main__":
