@@ -5,9 +5,13 @@ import subprocess
 import sys
 
 
-def _run(*args):
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _run(*args, **kwargs):
+    # The CLI prints UTF-8 when piped (see test_sign_off_prints_through_a_pipe).
     return subprocess.run([sys.executable, "-m", "stratabi.cli", *args],
-                          capture_output=True, text=True)
+                          capture_output=True, encoding="utf-8", errors="replace", **kwargs)
 
 
 def test_version():
@@ -35,10 +39,15 @@ def test_sign_off_prints_through_a_pipe():
 
 def test_check_reports_and_exits_nonzero_without_env():
     # With no AWS/STRATABI_* config, --check should FAIL gracefully (exit 1),
-    # not crash, and must print actionable guidance.
-    r = _run("--check")
-    assert r.returncode == 1
-    assert "STRATABI_" in r.stdout or "AWS" in r.stdout
+    # not crash, and must print actionable guidance. "No config" has to be arranged: the CLI loads
+    # a .env from the working folder or any parent (a developer's home folder may hold a real one),
+    # so run from the filesystem root without STRATABI_* in the environment.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("STRATABI_")}
+    env["PYTHONPATH"] = os.pathsep.join(p for p in (REPO, env.get("PYTHONPATH")) if p)
+    r = _run("--check", cwd=os.path.abspath(os.sep), env=env)
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "Traceback" not in r.stderr
+    assert "missing STRATABI_* settings" in r.stdout
 
 
 # ---- validate / preview: the no-AWS authoring loop ---------------------------------------------
