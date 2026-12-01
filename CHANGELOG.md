@@ -4,6 +4,25 @@ All notable changes. Versions follow `stratabi/__init__.py`.
 
 ## [Unreleased]
 
+**Markdown with basic HTML** — dashboard schema **1.14.0**, as in StrataBI core.
+
+### Added
+- A markdown block can opt in to a safe, non-executable subset of HTML with `"html": "basic"` in its config: line
+  breaks, two- and three-column notes, callouts, badges, `<details>`, tables with `colspan` / `rowspan`, links and
+  inline images. Without it (or with `"html": "none"`) Markdown renders exactly as before, every tag shown as text.
+- It runs on the server in three independent layers: markdown-it-py turns the Markdown into HTML, nh3 sanitizes it
+  against a fixed allowlist, and the result is built into Dash components (no innerHTML). Anything unknown is dropped.
+- Layout and colour only through a class vocabulary drawn from the theme's tokens, light and dark: `md-cols-2`,
+  `md-cols-3`, `md-callout-info|warn|ok|bad`, `md-badge`, `md-muted`, `md-center`, `md-right`, `md-accent`. No
+  `style`, `id`, `name`, `data-*`, event handlers or other classes.
+- Links only to `http`, `https`, `mailto` and paths on the same site, opened in a new tab with
+  `rel="noopener noreferrer nofollow"`; images only as `data:` PNG, JPEG, GIF or WebP.
+- Template values from data rows are HTML-escaped before they fill the template, so data cannot add markup; results
+  from Lambda modules and S3 go through the same sanitizer. Limits: 200,000 characters and 10,000 tags per block.
+- `markdown.config.dangerously_allow_html` is marked deprecated in the schema: it was never honoured.
+- New dependencies: `nh3`, `markdown-it-py`. Tests: `tests/test_markdown_html.py` and a browser test,
+  `tests/test_markdown_html_browser.py` (Playwright; skipped without it).
+
 **Dashboard schema 1.12.0** — the renderer matches StrataBI 1.12: `@col[i]`, `split_by`,
 `transforms`, indicator scalars, bubble scaling, markdown `template`, table `column_defs[].format`,
 and the slider trigger fix.

@@ -1,6 +1,7 @@
 """Markdown block — renders static Markdown content, a runtime markdown artifact, or a template filled from the tile's data."""
 import re
 import string
+from html import escape as _escape_html
 
 from dash import dcc
 from stratabi.core.base import Block
@@ -13,7 +14,12 @@ _FLOAT_SPEC = re.compile(r"[.eEfFgG%]")
 
 class _RowFormatter(string.Formatter):
     """str.format over one row of values: "{revenue_ytd:,.0f}", "{yoy_pct:+.1f}%". Missing values
-    show as an em dash; a format spec that does not fit the value falls back to the plain value."""
+    show as an em dash; a format spec that does not fit the value falls back to the plain value.
+    escape_html: each value is HTML-escaped once formatted (basic HTML), so data cannot add markup."""
+
+    def __init__(self, escape_html: bool = False):
+        super().__init__()
+        self.escape_html = escape_html
 
     def get_field(self, field_name, args, kwargs):
         if not _FIELD.match(field_name):
@@ -24,6 +30,11 @@ class _RowFormatter(string.Formatter):
         return kwargs[field_name], field_name
 
     def format_field(self, value, format_spec):
+        text = self._format_value(value, format_spec)
+        return _escape_html(text, quote=True) if self.escape_html else text
+
+    @staticmethod
+    def _format_value(value, format_spec):
         if value is None:
             return "—"
         # A whole number that arrived as a float (an integer column with gaps is float64 in pandas)
@@ -70,13 +81,17 @@ class MarkdownBlock(Block):
     def render(self):
         content = coerce_lines(self.config.get("content", ""))
         template = self.config.get("template")
+        # Basic HTML (dashboard schema 1.14.0) is opt-in per block. Any other value, including a
+        # missing one, renders exactly as before: dcc.Markdown, every HTML tag escaped.
+        # dangerously_allow_html was never honoured and still is not.
+        basic_html = self.config.get("html") == "basic"
 
         if template:
             # A KPI or status line filled from the tile's own data: the first row of its query
             # result (dashboard schema 1.12.0). Without data yet, `content` is the placeholder.
             values = _row_values(self.result)
             if values is not None:
-                content = _RowFormatter().format(coerce_lines(template), **values)
+                content = _RowFormatter(escape_html=basic_html).format(coerce_lines(template), **values)
             elif not content:
                 raise ValueError("Markdown template needs the tile's data (an exec returning rows).")
         elif isinstance(self.result, str):
@@ -91,5 +106,11 @@ class MarkdownBlock(Block):
 
         if not content:
             raise ValueError("Markdown block has no content.")
+
+        if basic_html:
+            # Lambda and S3 results go through the same sanitizer as the dashboard's own content.
+            from stratabi.blocks.markdown_html import render_basic_html
+
+            return render_basic_html(coerce_lines(content))
 
         return dcc.Markdown(content, className="stratabi-md")
