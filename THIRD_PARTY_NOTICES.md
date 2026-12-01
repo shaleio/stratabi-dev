@@ -14,7 +14,7 @@ those themes are compiled from are listed in section 4.
 
 ## 1. Monaco Editor
 
-- **Version:** 1.104.0
+- **Version:** 0.55.1 (the AMD loader `vs/loader.js` is from 0.42.0)
 - **Location in this package:** `stratabi/assets/monaco/`
 - **Project:** https://github.com/microsoft/monaco-editor
 - **License:** MIT
@@ -26,7 +26,7 @@ those themes are compiled from are listed in section 4.
 - **Location in this package:** `stratabi/assets/plotly.min.js`
 - **Project:** https://github.com/plotly/plotly.js
 - **License:** MIT
-- **Copyright:** © 2016–2024 Plotly, Inc.
+- **Copyright:** © 2012–2024 Plotly, Inc.
 
 ## 3. AG Grid Community (stylesheets)
 
@@ -52,7 +52,7 @@ those themes are compiled from are listed in section 4.
 ## MIT License
 
 The following MIT License applies to **Monaco Editor** (© Microsoft Corporation), to
-**Plotly.js** (© 2016–2024 Plotly, Inc.), to the **AG Grid Community** stylesheets (© 2015–2026
+**Plotly.js** (© 2012–2024 Plotly, Inc.), to the **AG Grid Community** stylesheets (© 2015–2026
 AG GRID LTD), to **Bootstrap** (© 2011–2025 The Bootstrap Authors) and to **Bootswatch** (© 2012–2025
 Thomas Park), with the respective copyright notice above.
 
