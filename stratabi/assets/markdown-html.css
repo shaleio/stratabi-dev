@@ -1,0 +1,57 @@
+/* Markdown with basic HTML (markdown block config.html = "basic", dashboard schema 1.14.0).
+   The class vocabulary: the only classes such a block keeps. Colours come from the theme's
+   Bootstrap tokens (body, secondary, primary and the four status colours, which Bootswatch's dark
+   themes set as well as the light ones), so every theme draws them in its own palette. */
+
+.stratabi-md-html img { max-width: 100%; height: auto; }
+.stratabi-md-html details > summary { cursor: pointer; }
+
+/* Columns: md-cols-2 / md-cols-3, one column on a phone. */
+.stratabi-md-html .md-cols-2,
+.stratabi-md-html .md-cols-3 { display: grid; gap: 0.75rem 1.25rem; margin: 0.25rem 0 0.75rem; }
+.stratabi-md-html .md-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.stratabi-md-html .md-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 576px) {
+  .stratabi-md-html .md-cols-2,
+  .stratabi-md-html .md-cols-3 { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Callouts: md-callout-info | warn | ok | bad. */
+.stratabi-md-html .md-callout-info,
+.stratabi-md-html .md-callout-warn,
+.stratabi-md-html .md-callout-ok,
+.stratabi-md-html .md-callout-bad {
+  margin: 0.5rem 0;
+  padding: 0.6rem 0.9rem;
+  border-left: 4px solid;
+  border-radius: var(--bs-border-radius, 0.375rem);
+  color: var(--bs-body-color);
+}
+.stratabi-md-html .md-callout-info { border-left-color: var(--bs-info); background: rgba(var(--bs-info-rgb), 0.12); }
+.stratabi-md-html .md-callout-warn { border-left-color: var(--bs-warning); background: rgba(var(--bs-warning-rgb), 0.14); }
+.stratabi-md-html .md-callout-ok { border-left-color: var(--bs-success); background: rgba(var(--bs-success-rgb), 0.12); }
+.stratabi-md-html .md-callout-bad { border-left-color: var(--bs-danger); background: rgba(var(--bs-danger-rgb), 0.12); }
+.stratabi-md-html .md-callout-info > :last-child,
+.stratabi-md-html .md-callout-warn > :last-child,
+.stratabi-md-html .md-callout-ok > :last-child,
+.stratabi-md-html .md-callout-bad > :last-child { margin-bottom: 0; }
+
+/* A small pill: md-badge. */
+.stratabi-md-html .md-badge {
+  display: inline-block;
+  padding: 0.15em 0.6em;
+  font-size: 0.8em;
+  font-weight: 600;
+  line-height: 1.3;
+  vertical-align: middle;
+  border-radius: 999px;
+  color: var(--bs-body-color);
+  background: rgba(var(--bs-primary-rgb), 0.2);
+}
+
+/* Text: md-muted, md-accent, md-center, md-right. Three classes deep so they win over the
+   Markdown table rules in main.css (non-first columns right-aligned). */
+.stratabi-md.stratabi-md-html .md-muted { color: var(--bs-secondary-color); }
+.stratabi-md.stratabi-md-html .md-accent { color: var(--bs-primary); }
+.stratabi-md.stratabi-md-html .md-center { text-align: center; }
+.stratabi-md.stratabi-md-html .md-right { text-align: right; }

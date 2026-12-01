@@ -1,4 +1,4 @@
-DASHBOARD CONTRACT (schema 1.13.0 — emit JSON conforming to this)
+DASHBOARD CONTRACT (schema 1.14.0 — emit JSON conforming to this)
 
 Dashboard: {"name": str, "description"?: str, "settings"?: {...}, "layout": [tile, ...]}.
 settings: {"interval_enabled": bool, "interval_ms": 1000..3600000}.
@@ -35,7 +35,10 @@ block: {"type": plotly|plotly_resampler|table|markdown|image|raw_html|input_sele
                 page_size, height, max_rows
   markdown      config.content (string or array of lines), config.template — filled from the first
                 row of the tile's result: "### {revenue_ytd:,.0f}\n{yoy_pct:+.1f}% vs last year"
-                (Python format specs; the way to make a live KPI card or a note quoting live numbers)
+                (Python format specs; the way to make a live KPI card or a note quoting live numbers);
+                config.html: "none" (default: HTML shown as text) | "basic" (a sanitized, non-executable
+                subset: div span details tables br …, links, data: images; classes only md-cols-2|3,
+                md-callout-info|warn|ok|bad, md-badge, md-muted, md-center, md-right, md-accent)
   image         config.src (authorized s3:// or https url), width
   raw_html      config.html, height, sandbox — or config.extension {module_id, block, version?} +
                 options: an installed external block (governed). Prefer native blocks.

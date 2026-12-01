@@ -872,7 +872,17 @@
             "dangerously_allow_html": {
               "type": "boolean",
               "default": false,
-              "description": "If true, Markdown renderer may allow raw HTML. Use only for trusted content."
+              "deprecated": true,
+              "description": "Deprecated and ignored: it was never honoured, and HTML in Markdown is escaped whatever it says. Use \"html\": \"basic\" for formatting and layout HTML."
+            },
+            "html": {
+              "type": "string",
+              "enum": [
+                "none",
+                "basic"
+              ],
+              "default": "none",
+              "description": "HTML inside the Markdown. \"none\" (default): every tag is shown as text, exactly as before 1.14.0. \"basic\": a fixed, non-executable subset is kept, sanitized on the server and drawn as components: p br hr h1-h6 strong em b i u s sub sup small mark abbr code pre kbd blockquote ul ol li dl dt dd details summary div span section figure figcaption, tables (colspan, rowspan), links to http(s), mailto and paths on this site (opened in a new tab), and images only as data: PNG/JPEG/GIF/WebP. Layout and colour only through the classes md-cols-2, md-cols-3, md-callout-info, md-callout-warn, md-callout-ok, md-callout-bad, md-badge, md-muted, md-center, md-right, md-accent; no style attribute, no other class, no id. Everything else (script, style, iframe, svg, form, event handlers) is removed. Template values from data rows are HTML-escaped. Nothing in it executes."
             },
             "template": {
               "$ref": "#/$defs/text_or_lines_or_source",
@@ -1497,7 +1507,7 @@
       }
     }
   },
-  "x-schema-version": "1.13.0",
+  "x-schema-version": "1.14.0",
   "x-schema-changelog": [
     "1.1.0: add input_text block (free-text / textarea); fix input_range & input_select default/value oneOf->anyOf numeric ambiguity.",
     "1.2.0: add optional layout_position.portrait overrides + layout_position.hide_on (orientation visibility), mobile-responsive & additive; graph_config.displayModeBar already supported.",
@@ -1511,6 +1521,7 @@
     "1.10.0: add optional tile.card.timestamp (show when the content was last updated), additive.",
     "1.11.0: table config.max_rows (default 100000); plotly config.resample and config.max_points (long line traces drawn from representative points, zoom for detail); plotly_resampler config.max_points. Additive.",
     "1.12.0: markdown config.template (a KPI / status line filled from the first row of the tile's result); table column_defs[].format (named number / date formats); plotly figure: \"@column[i]\" single values, trace split_by and filter / groupby / aggregate / sort transforms applied by StrataBI, indicator values bound to a column show its last value. Additive.",
-    "1.13.0: add optional tile.card.badge (a short status pill in the tile's header: text, level, detail on hover), additive."
+    "1.13.0: add optional tile.card.badge (a short status pill in the tile's header: text, level, detail on hover), additive.",
+    "1.14.0: add optional markdown config.html (none | basic): basic keeps a sanitized, non-executable subset of HTML and the md-* class vocabulary; dangerously_allow_html is marked deprecated (it was never honoured). Additive."
   ]
 }
