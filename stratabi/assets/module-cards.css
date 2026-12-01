@@ -51,7 +51,9 @@
 .stratabi-md blockquote { border-left: 3px solid var(--bs-primary); padding: .15rem 0 .15rem .75rem;
                           margin: 0 0 .5rem; color: var(--bs-secondary-color); }
 .stratabi-md blockquote p:last-child { margin-bottom: 0; }
-.stratabi-md table { display: block; max-width: 100%; overflow-x: auto; }
+/* A wide table scrolls inside its tile. The container scrolls rather than the table, so the table
+   keeps its own table layout and fills the tile's width. */
+.stratabi-md { max-width: 100%; overflow-x: auto; }
 .stratabi-md code { color: var(--bs-info); }
 
 /* AG Grid icons (sort arrows, menu, filter): some themes force a text font on every span with

@@ -107,10 +107,18 @@ class MarkdownBlock(Block):
         if not content:
             raise ValueError("Markdown block has no content.")
 
+        # config.style: a Dash style dictionary on the block's container, as on the plotly, table,
+        # image and raw_html blocks. It is the dashboard author's, like the rest of the config;
+        # style inside the content (basic HTML) is filtered separately.
+        style = self.config.get("style")
+        style = style if isinstance(style, dict) and style else None
+
         if basic_html:
             # Lambda and S3 results go through the same sanitizer as the dashboard's own content.
             from stratabi.blocks.markdown_html import render_basic_html
 
-            return render_basic_html(coerce_lines(content))
+            return render_basic_html(coerce_lines(content), style=style)
 
+        if style:
+            return dcc.Markdown(content, className="stratabi-md", style=style)
         return dcc.Markdown(content, className="stratabi-md")
