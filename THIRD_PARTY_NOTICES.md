@@ -27,12 +27,22 @@ covered by `LICENSE.md`.
 - **License:** MIT
 - **Copyright:** © 2016–2024 Plotly, Inc.
 
+## 3. AG Grid Community (stylesheets)
+
+- **Version:** 35.3.1 (the version dash-ag-grid 35.3.0 bundles)
+- **Location in this package:** `stratabi/themes/ag-grid/` (`ag-grid.min.css`, `ag-theme-alpine.min.css`, and
+  AG Grid's own `LICENSE.txt`), unmodified from the ag-grid-community 35.3.1 npm package
+- **Project:** https://github.com/ag-grid/ag-grid
+- **License:** MIT
+- **Copyright:** © 2015–2026 AG GRID LTD
+
 ---
 
 ## MIT License
 
-The following MIT License applies to **Monaco Editor** (© Microsoft Corporation) and to
-**Plotly.js** (© 2016–2024 Plotly, Inc.), with the respective copyright notice above.
+The following MIT License applies to **Monaco Editor** (© Microsoft Corporation), to
+**Plotly.js** (© 2016–2024 Plotly, Inc.) and to the **AG Grid Community** stylesheets (© 2015–2026
+AG GRID LTD), with the respective copyright notice above.
 
 ```
 Permission is hereby granted, free of charge, to any person obtaining a copy

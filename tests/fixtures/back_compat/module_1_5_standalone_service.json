@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "module_id": "forge",
+  "module_type": "standalone_service",
+  "label": "Forge",
+  "entry_url": "/forge/",
+  "service_dependencies": [
+    {
+      "service_type": "ecs",
+      "name": "forge"
+    }
+  ],
+  "lambdas": []
+}

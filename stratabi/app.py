@@ -12,7 +12,7 @@ import flask
 import boto3
 from dash import html, dcc, Input, Output, State, callback, ctx, no_update, clientside_callback
 import dash_bootstrap_components as dbc
-import dash_ag_grid as dag
+import dash_ag_grid as dag  # noqa: F401 - the grid's component bundle (blocks/table.py uses it)
 from dash.exceptions import PreventUpdate
 from stratabi.components.navbar import navbar
 from stratabi.core.registry import *
@@ -94,6 +94,13 @@ def _frame_policy(resp):
     return resp
 
 
+# Embedded applications (module type html_app): the host bridge's one route, POST /_strata/app/op
+# (core/html_app.py). The page side is assets/strata_app_bridge.js.
+from stratabi.core import html_app as _html_app  # noqa: E402
+
+_html_app.install(server)
+
+
 @server.route("/healthz")
 def healthz():
     return {"status": "ok"}, 200
@@ -128,7 +135,8 @@ def scan_app_modules() -> list[dict]:
         for item in response.get("Items", []):
             module_type = item.get("module_type")
 
-            if module_type in {"app", "multi_page_app"}:
+            # html_app (module schema 1.6.0): an embedded application, one tile filling its page.
+            if module_type in {"app", "multi_page_app", "html_app"}:
                 items.append(item)
 
         last_key = response.get("LastEvaluatedKey")
@@ -198,6 +206,21 @@ def stratabi_theme_css():
 
 THEME_STYLESHEET = STRATABI_THEME_URL or "/stratabi-theme.css"
 
+# AG Grid's legacy CSS themes, bundled like the app themes: the exact files of ag-grid-community
+# 35.3.1 (what the pinned dash-ag-grid 35.3.0 bundles; MIT, themes/ag-grid/LICENSE.txt), served from
+# this app's own origin instead of cdn.jsdelivr.net, so a table never depends on a third party.
+_AG_GRID_DIR = os.path.join(_THEMES_DIR, "ag-grid")
+AG_GRID_STYLESHEETS = ("ag-grid.min.css", "ag-theme-alpine.min.css")
+
+
+@server.route("/stratabi-ag-grid/<name>")
+def stratabi_ag_grid_css(name):
+    if name not in AG_GRID_STYLESHEETS:
+        flask.abort(404)
+    resp = flask.send_from_directory(_AG_GRID_DIR, name, mimetype="text/css", max_age=86400)
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    return resp
+
 # Monaco editor uses its built-in light ("vs") / dark ("vs-dark") themes.
 # Derive from the app theme so a dark Bootswatch theme gets a dark editor;
 # STRATABI_EDITOR_THEME ("vs" | "vs-dark") forces it explicitly.
@@ -211,10 +234,10 @@ app = dash.Dash(
     __name__,
     prevent_initial_callbacks = "initial_duplicate",
     use_pages = True,
-    # THEME_STYLESHEET first (Bootstrap). dag.themes load the legacy AG Grid CSS
-    # (BASE + ALPINE => ag-theme-alpine + ag-theme-alpine-dark) needed by v33
-    # legacy themes (see blocks/table.py theme:"legacy").
-    external_stylesheets=[THEME_STYLESHEET, dag.themes.BASE, dag.themes.ALPINE],
+    # THEME_STYLESHEET first (Bootstrap), then AG Grid's legacy CSS (base + alpine => ag-theme-alpine /
+    # ag-theme-alpine-dark, used with dashGridOptions theme "legacy" in blocks/table.py), served from
+    # this app's own origin (above), not from a CDN. assets/ CSS follows, so it can override the grid.
+    external_stylesheets=[THEME_STYLESHEET, *(f"/stratabi-ag-grid/{n}" for n in AG_GRID_STYLESHEETS)],
     # Dash auto-serves every .js under assets/ on EVERY page. The Monaco editor ships
     # as AMD modules (Vite-hashed chunks, workers, editor.main.js, nls.messages) that
     # must be loaded by their own loader (00_monaco_loader.js), only on the Builder —
@@ -262,6 +285,9 @@ app.layout = html.Div([
     dcc.Store(id="dashboard-refresh-store"),
     dcc.Store(id="dashboard-runtime-session-store", storage_type="session"),
     dcc.Store(id="tile-runtime-store", storage_type="session"),
+    # Never written: the output of the clientside callback that tells the host bridge
+    # (assets/strata_app_bridge.js) about input changes (pages/dashboard.py).
+    dcc.Store(id="strata-app-bridge-sink"),
     dcc.Interval(
         id="dashboard-interval",
         interval=60_000,

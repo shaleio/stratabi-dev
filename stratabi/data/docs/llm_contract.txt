@@ -76,6 +76,7 @@ Blocks:
 * input_range: block.config maps to a range/slider-style component.
 * input_text: free-text input (multi-line textarea, or single-line with multiline: false) stored under input_id.
 * markdown, image, raw_html: render static or artifact-backed content.
+* html_app: an embedded application - one tile showing an installed html_app module's own front end (config.module_id; height; params it publishes as page inputs). It has no exec or query: the app runs its module's declared operations itself, through the host bridge, as tile runs for the viewer. Use it only for an application (several screens, forms that change state, a backend of its own), never to restyle what native blocks show.
 * Input blocks write values to the dashboard input store; queries read from the store via query.params.
 * A tile whose query uses an input (via query.params) MUST list the input tile's id in its `triggered_by` so it re-runs when the input changes. Give each input block a sensible `config.value` default so the tile also runs correctly on first load.
 

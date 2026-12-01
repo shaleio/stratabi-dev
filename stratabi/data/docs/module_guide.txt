@@ -21,8 +21,10 @@ MODULE GUIDE — building a StrataBI module: Python Lambdas, OpenTofu, pages, HT
     blocks/<block>/         optional external HTML blocks (section 5)
   module_id: lowercase, [a-z0-9_]. Tiles call a function with
     "exec": {"type": "lambda", "module_id": "<id>", "lambda_index": <index in lambdas[]>}
-  module_type says what StrataBI does with it (module schema 1.5.0):
-    app | multi_page_app     an application StrataBI renders from pages[] (Apps catalog)
+  module_type says what StrataBI does with it (module schema 1.6.0):
+    app                      a one-page application StrataBI renders from its top-level layout[]
+    multi_page_app           an application StrataBI renders from pages[] (Apps catalog)
+    html_app                 an embedded application with its own HTML front end (section 5b)
     single_lambda | microservices   Lambdas that tiles call (exec.type lambda)
     standalone_service       runs beside StrataBI with its own UI or API (a Fargate / ECS service, an
                              API Gateway endpoint); StrataBI never renders it or offers it to tiles;
@@ -106,6 +108,45 @@ MODULE GUIDE — building a StrataBI module: Python Lambdas, OpenTofu, pages, HT
     "block": {"type": "raw_html", "config": {"extension": {"module_id": "<id>", "block": "<name>",
               "version": "1.0.0"}, "options": {…}}}
   Preview a block before installing it: strataforge preview blocks/<block>/ [--in <dashboard.json>].
+  A block that filters the page (a chart people click) may opt in to the page's inputs with
+  "bridge": ["params"] in block.json: StrataBlock.setParam(name, value) and onParam(name, fn) then
+  set and read the page's inputs, and native tiles re-run through triggered_by. Nothing else: a block
+  never calls a Lambda.
+
+5b. EMBEDDED APPS (module_type html_app) — when it is an application, not a view
+    module.json  "module_type": "html_app", no pages, and
+                 "app": {"entry": "app/index.html",
+                         "operations": [{"op": "state", "function_id": "ui_handler", "mode": "sync"},
+                                        {"op": "run", "function_id": "api", "mode": "async",
+                                         "input_schema": {"type": "object", "required": ["sql"]}}],
+                         "open_external_hosts": ["*.studio.sagemaker.aws"]}
+    blocks/app/  the front end, packaged like a block (section 5) with "kind": "app" in block.json and
+                 the entry app.entry names ("index.html"); scripts and styles bundled, nothing fetched.
+  StrataBI shows it as one tile filling /dashboard/apps/<id>, or on any dashboard as
+  {"type": "html_app", "config": {"module_id": "<id>", "params": ["run"]}}. To put native tiles beside
+  the app on its own page (a results table that re-runs on the app's "run" param), give "app" a "layout":
+  a dashboard layout with the app tile in it ({"type": "html_app", "config": {"params": ["run"]}}; the
+  module_id defaults to this module) and the tiles that list "run" in triggered_by. The frame has a null
+  origin and no network; window.StrataApp is its only way out:
+    call(op, args)            sync: the op's JSON result; async: a handle {op, run, status}
+    watch(handle, onUpdate?)  the async run's result once it SUCCEEDED (rejects when it FAILED);
+                              onUpdate sees each state, with the module's progress message while it
+                              runs. A JSON result resolves to the value; a file written with its own
+                              Content-Type (text/csv, text/markdown, ...) to {format, name, bytes, text?}
+    setParam(name, value) / onParam(name, fn)   the page's inputs (and the tile's own config.params)
+    download(handle, filename?)  the run's artifact (needs the download permission)
+    navigate("/dashboard/...") StrataBI paths only · openExternal(url) https, open_external_hosts only
+    theme(fn?) · copy(text) · resize(px?)
+  Each call is an ordinary tile run of the op's function, as the person viewing it: the usual tile event
+  (status_context with actor and actor_verified; the identity assertion when the handoff is on) plus
+  "app": {"op": "<op>", "args": {...}}; event.tile.id is the app tile's id. Dispatch on app.op, write the
+  JSON result to status_context.result_s3_key (result_format json), return {"status": "SUCCEEDED"}; an
+  async op reports through the status writer as an async tile does (its message is what watch shows
+  while the run goes on). A sync result is JSON, at most 1 MB; keys keep the order you wrote them in.
+  args are a JSON object checked against input_schema before your Lambda runs; still check what you
+  act on. StrataBI refuses a call without sign-in, from another site, with a tile it did not issue, for a
+  viewer without access to the module, for an op app.operations does not list, with invalid args, or
+  over the size and rate limits. There is no route per module and no call to another module's ops.
 
 6. AWS PRACTICE (the account is the customer's; leave it as you would want to find it)
   - Athena: Parquet, partitioned by date (partition projection), queries that filter on partition

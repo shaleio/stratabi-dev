@@ -9,6 +9,7 @@ from stratabi.blocks.input_range import InputRangeBlock
 from stratabi.blocks.input_select import InputSelectBlock
 from stratabi.blocks.input_text import InputTextBlock
 from stratabi.blocks.table import TableBlock
+from stratabi.blocks.html_app import HtmlAppBlock
 
 BLOCK_REGISTRY = {
     "plotly": PlotlyBlock,
@@ -19,5 +20,6 @@ BLOCK_REGISTRY = {
     "input_range": InputRangeBlock,
     "input_select": InputSelectBlock,
     "input_text": InputTextBlock,
-    "table": TableBlock
+    "table": TableBlock,
+    "html_app": HtmlAppBlock,
 }

@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-LINT_VERSION = "1.12.0"
+LINT_VERSION = "1.14.0"
 _WEIGHTS = {"error": 15, "warning": 5, "info": 1}
 _INPUTS = {"input_select", "input_range", "input_text"}
 _NUMERIC_NAME = re.compile(r"(amount|revenue|cost|price|value|total|sum|count|qty|units|orders|margin|pct|percent|"
@@ -79,6 +79,80 @@ def _returns_rows(ex) -> bool:
 
 
 _GAP_PX = 16
+
+# AG Grid 35.3 Community (dash-ag-grid 35.3.0 registers AllCommunityModule only): options that need an
+# Enterprise module, from AG Grid 35.3.1's own validation tables. In a StrataBI table they do nothing on the
+# page (at most a console message). data/docs/table_guide.txt names the native alternative for each.
+_ENTERPRISE_GRID_OPTIONS = {
+    "cellSelection": "cell / range selection", "enableRangeSelection": "cell / range selection",
+    "enableRangeHandle": "cell / range selection", "enableFillHandle": "cell / range selection",
+    "enableCharts": "integrated charts", "enableAdvancedFilter": "the advanced filter",
+    "findSearchValue": "find", "getContextMenuItems": "the context menu",
+    "allowContextMenuWithControlKey": "the context menu", "getMainMenuItems": "the column menu",
+    "sideBar": "the side bar / tool panels", "statusBar": "the status bar", "pivotMode": "pivoting",
+    "pivotPanelShow": "pivoting", "rowGroupPanelShow": "row grouping", "groupTotalRow": "row grouping",
+    "grandTotalRow": "row grouping", "groupDisplayType": "row grouping", "autoGroupColumnDef": "row grouping",
+    "groupDefaultExpanded": "row grouping", "masterDetail": "master / detail",
+    "detailCellRendererParams": "master / detail", "detailCellRenderer": "master / detail",
+    "treeData": "tree data", "rowNumbers": "row numbers", "excelStyles": "Excel export",
+    "defaultExcelExportParams": "Excel export", "serverSideDatasource": "the server-side row model",
+    "viewportDatasource": "the viewport row model", "toolbar": "the toolbar",
+}
+_ENTERPRISE_COLUMN_OPTIONS = {
+    "rowGroup": "row grouping", "rowGroupIndex": "row grouping", "enableRowGroup": "row grouping",
+    "aggFunc": "aggregation", "enableValue": "aggregation", "allowedAggFuncs": "aggregation",
+    "pivot": "pivoting", "pivotIndex": "pivoting", "enablePivot": "pivoting",
+    "chartDataType": "integrated charts", "contextMenuItems": "the context menu",
+    "mainMenuItems": "the column menu", "columnChooserParams": "the column menu",
+}
+_ENTERPRISE_COMPONENTS = {
+    "agSetColumnFilter": "the set filter", "agSetColumnFloatingFilter": "the set filter",
+    "agMultiColumnFilter": "the multi filter", "agMultiColumnFloatingFilter": "the multi filter",
+    "agGroupColumnFilter": "row grouping", "agGroupCellRenderer": "row grouping / master-detail",
+    "agRichSelectCellEditor": "the rich select editor", "agRichSelect": "the rich select editor",
+    "agSparklineCellRenderer": "sparklines", "agDetailCellRenderer": "master / detail",
+}
+_ENTERPRISE_ROW_MODELS = {"serverSide": "the server-side row model", "viewport": "the viewport row model"}
+
+
+def _enterprise_grid_options(cfg: dict) -> list[tuple[str, str]]:
+    """(where, what) for every Enterprise-only AG Grid option a table config sets."""
+    found: list[tuple[str, str]] = []
+    opts = cfg.get("dash_grid_options") if isinstance(cfg.get("dash_grid_options"), dict) else {}
+    for key, what in _ENTERPRISE_GRID_OPTIONS.items():
+        if key in opts and opts[key] not in (None, False):
+            found.append((f"dash_grid_options.{key}", what))
+    if opts.get("rowModelType") in _ENTERPRISE_ROW_MODELS:
+        found.append(("dash_grid_options.rowModelType", _ENTERPRISE_ROW_MODELS[opts["rowModelType"]]))
+    columns = [("default_col_def", cfg.get("default_col_def"))]
+    columns += [(f"column_defs[{i}]", c) for i, c in enumerate(cfg.get("column_defs") or [])]
+    while columns:
+        where, col = columns.pop(0)
+        if not isinstance(col, dict):
+            continue
+        for key, what in _ENTERPRISE_COLUMN_OPTIONS.items():
+            if key in col and col[key] not in (None, False):
+                found.append((f"{where}.{key}", what))
+        for key in ("filter", "floatingFilterComponent", "cellRenderer", "cellEditor"):
+            if isinstance(col.get(key), str) and col[key] in _ENTERPRISE_COMPONENTS:
+                found.append((f"{where}.{key}", _ENTERPRISE_COMPONENTS[col[key]]))
+        if isinstance(col.get("menuTabs"), list) and {"columnsMenuTab", "generalMenuTab"} & set(map(str, col["menuTabs"])):
+            found.append((f"{where}.menuTabs", "the column menu"))
+        for j, child in enumerate(col.get("children") or [] if isinstance(col.get("children"), list) else []):
+            columns.append((f"{where}.children[{j}]", child))
+    return found
+
+
+_HTML_TABLE = re.compile(r"<table\b", re.I)
+_HTML_ROW = re.compile(r"<tr\b", re.I)
+_HTML_CELL = re.compile(r"<t[dh]\b", re.I)
+
+
+def _html_table_size(html: str) -> tuple[int, int]:
+    """(rows, cells) of the HTML tables in an inline raw_html block."""
+    if not _HTML_TABLE.search(html):
+        return 0, 0
+    return len(_HTML_ROW.findall(html)), len(_HTML_CELL.findall(html))
 
 
 def _height_px(tile: dict) -> int:
@@ -143,6 +217,9 @@ def lint(dashboard: Any) -> dict:
         btype, cfg = _block(t)
         if btype in _INPUTS and cfg.get("input_id"):
             input_ids[str(cfg["input_id"])] = str(t.get("id"))
+    # An embedded app's params (html_app config.params) are inputs of the page too (dashboard schema 1.14.0).
+    app_params = {str(n) for t in tiles if _block(t)[0] == "html_app"
+                  for n in (_block(t)[1].get("params") or []) if isinstance(_block(t)[1].get("params"), list)}
 
     # ---- layout: rows, widths, stacks ------------------------------------------------------------
     rows: dict[Any, list[dict]] = {}
@@ -315,12 +392,32 @@ def lint(dashboard: Any) -> dict:
             add("warning", "raw_html.page", tid, "A whole page in one raw_html tile.",
                 "Build it from native tiles (markdown, plotly, table); raw_html only for a genuinely novel view.")
 
+        if btype == "raw_html" and not isinstance(cfg.get("extension"), dict):
+            html = cfg.get("html")
+            html = "\n".join(map(str, html)) if isinstance(html, list) else (html if isinstance(html, str) else "")
+            rows_n, cells = _html_table_size(html)
+            if rows_n >= 8 or cells >= 40:
+                add("warning", "raw_html.table", tid,
+                    f"Inline raw_html rebuilds a table ({rows_n} rows, {cells} cells) that the table block covers.",
+                    "Use a table block (AG Grid: sorting, filters, formats, cellClassRules for status colours, "
+                    "pagination, download) fed by the tile's query; HTML only for a view a table cannot give. "
+                    "See the table guide.")
+
+        if btype == "table":
+            for where, what in _enterprise_grid_options(cfg)[:6]:
+                add("warning", "table.enterprise_option", tid,
+                    f"{where} turns on {what}, an AG Grid Enterprise feature: StrataBI's grid is AG Grid "
+                    "Community, so it does nothing.",
+                    "Remove it. Aggregate or group in the SQL, chart with plotly, filter with the column "
+                    "filters (agTextColumnFilter / agNumberColumnFilter / agDateColumnFilter) or page inputs "
+                    "- the table guide lists the native alternative for each.")
+
         if btype in _INPUTS and not t.get("title") and not cfg.get("label"):
             add("warning", "input.no_label", tid, "An input with no title or label.",
                 'Give it a "title" (card header) or config.label with "label_position": "left".')
 
         for name in t.get("triggered_by") or []:
-            if str(name) not in by_id and str(name) not in input_ids:
+            if str(name) not in by_id and str(name) not in input_ids and str(name) not in app_params:
                 add("error", "trigger.unknown", tid, f"triggered_by names '{name}', which is neither a tile nor an input.",
                     "Name the input tile's id (or its input_id).")
 
@@ -368,7 +465,7 @@ def lint(dashboard: Any) -> dict:
                 f'Add "params": {{"{name}": "<input_id>"}} naming the control that sets it.')
         for name, path in params.items():
             root = str(path).split(".", 1)[0]
-            if root not in input_ids:
+            if root not in input_ids and root not in app_params:
                 add("error", "sql.param_unbound", tid, f"query.params '{name}' reads '{path}', which no input sets.",
                     "Use a control's config.input_id (inputs: " + (", ".join(sorted(input_ids)) or "none") + ").")
         if params and not t.get("triggered_by"):

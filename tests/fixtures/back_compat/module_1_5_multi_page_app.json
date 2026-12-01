@@ -1,0 +1,91 @@
+{
+  "schema_version": "1.0",
+  "module_id": "sketchpad",
+  "module_type": "multi_page_app",
+  "navigation_type": "tabs",
+  "label": "Sketchpad",
+  "version": "0.1.0",
+  "min_tier": "premier",
+  "service_dependencies": [
+    {
+      "service_type": "lambda",
+      "name": "x",
+      "required": true
+    }
+  ],
+  "lambdas": [
+    {
+      "function_id": "draw",
+      "handler": "handler.handler",
+      "runtime": "python3.12",
+      "memory_mb": 256,
+      "timeout_seconds": 15,
+      "trigger": "dashboard_event"
+    }
+  ],
+  "ui": {
+    "card_style": "match"
+  },
+  "settings": {
+    "interval_enabled": true,
+    "interval_ms": 5000
+  },
+  "pages": [
+    {
+      "page_id": "draw",
+      "label": "Draw",
+      "layout": [
+        {
+          "id": "pad",
+          "title": "Draw it",
+          "position": {
+            "row": 0,
+            "order": 0,
+            "width": 12
+          },
+          "exec": {
+            "type": "lambda",
+            "module_id": "sketchpad",
+            "lambda_index": 0,
+            "sync": true,
+            "timeout_seconds": 15
+          },
+          "load": {
+            "mode": "load_once"
+          },
+          "block": {
+            "type": "raw_html",
+            "config": {
+              "html": "<p>Opening</p>",
+              "height": "70vh",
+              "sandbox": "allow-scripts allow-popups"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "page_id": "notes",
+      "label": "Notes",
+      "layout": [
+        {
+          "id": "intro",
+          "position": {
+            "row": 0,
+            "order": 0,
+            "width": 12
+          },
+          "block": {
+            "type": "markdown",
+            "config": {
+              "content": "## Notes"
+            }
+          }
+        }
+      ],
+      "dashboard_source": {
+        "s3_key": "sketchpad/sessions/{runtime_session_id}/{session_id}/current.json"
+      }
+    }
+  ]
+}

@@ -172,8 +172,9 @@ class TableBlock(Block):
             columnDefs=column_defs,
             defaultColDef=default_col_def,
             dashGridOptions={
-                # AG Grid v33 defaults to the Theming API and ignores the
-                # ag-theme-* className unless we opt back into legacy CSS themes.
+                # AG Grid 33+ (35.3 here, pinned: dash-ag-grid 35.3.0) defaults to the Theming
+                # API and ignores the ag-theme-* className unless the grid opts back into the
+                # legacy CSS themes, which StrataBI serves itself (app.py, themes/ag-grid/).
                 "theme": "legacy",
                 "pagination": self.config.get("pagination", True),
                 "paginationPageSize": self.config.get("page_size", 25),

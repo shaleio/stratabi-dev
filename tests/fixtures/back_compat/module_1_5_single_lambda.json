@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0",
+  "module_id": "egt_split",
+  "module_type": "single_lambda",
+  "label": "EGT split",
+  "service_dependencies": [
+    {
+      "service_type": "lambda",
+      "name": "x",
+      "required": true
+    }
+  ],
+  "lambdas": [
+    {
+      "function_id": "split",
+      "handler": "handler.handler",
+      "runtime": "python3.12",
+      "memory_mb": 256,
+      "timeout_seconds": 15,
+      "trigger": "dashboard_event"
+    }
+  ]
+}

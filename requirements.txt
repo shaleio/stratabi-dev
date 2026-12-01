@@ -18,4 +18,4 @@ nh3==0.3.8
 markdown-it-py==4.3.0
 tsdownsample==0.1.5.1
 orjson==3.13.0
-dash_ag_grid
+dash-ag-grid==35.3.0

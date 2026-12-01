@@ -19,6 +19,7 @@ from stratabi.core.s3_loader import (
     s3_uri,
 )
 from stratabi.core.runner import execute_tile
+from stratabi.core import html_app
 from stratabi.core.renderer import render_block
 from stratabi.core.status_store import get_dashboard_statuses
 import time
@@ -567,13 +568,20 @@ def _responsive_col_kwargs(tile: dict) -> dict:
     return out
 
 
-def _render_static_tile(tile: dict, dashboard_key: str | None, url_search: str | None):
+def _render_static_tile(tile: dict, dashboard_key: str | None, url_search: str | None, config: dict | None = None):
     """Render a tile that runs nothing (no exec) straight into the grid. Its content is fully
     determined by the config, so it must not depend on a callback that races the grid rebuild
     (that race is why markdown/input tiles sometimes came up blank after switching tabs)."""
     block = tile.get("block")
     if not block:
         return html.Div("Tile missing block config.", className=status_text_class(tile, "danger"))
+
+    # An embedded app (module type html_app): its frame carries the tile as the server issued it (the
+    # seal) and the dashboard it belongs to, which its host bridge sends back with every operation.
+    if block.get("type") == html_app.BLOCK_TYPE:
+        return html_app.render_tile(tile, dashboard_key,
+                                    hidden_params=_app_hidden_params(config).get(tile.get("id"), []),
+                                    page=bool(tile.get("_app_page")))
 
     if block.get("type") in _HYDRATABLE_INPUT_TYPES:
         input_id = (block.get("config") or {}).get("input_id")
@@ -633,9 +641,9 @@ def building_indicator(tile: dict | None, now: float | None = None):
     )
 
 
-def _initial_tile_content(tile: dict, dashboard_key: str | None, url_search: str | None):
+def _initial_tile_content(tile: dict, dashboard_key: str | None, url_search: str | None, config: dict | None = None):
     if not tile.get("exec"):
-        return _render_static_tile(tile, dashboard_key, url_search)
+        return _render_static_tile(tile, dashboard_key, url_search, config)
     # Executing tiles: an explicit tile.placeholder, else a sensible default — never a blank card.
     placeholder = tile.get("placeholder")
     if not (isinstance(placeholder, str) and placeholder.strip()):
@@ -672,7 +680,7 @@ def _reserved_height(tile: dict) -> str | None:
     return _DEFAULT_BLOCK_HEIGHT.get(btype)
 
 
-def render_tile_card(tile, polling_enabled=False, dashboard_key=None, url_search=None, stacked=False):
+def render_tile_card(tile, polling_enabled=False, dashboard_key=None, url_search=None, stacked=False, config=None):
     tile_id = tile.get("id")
 
     if not tile_id:
@@ -689,7 +697,7 @@ def render_tile_card(tile, polling_enabled=False, dashboard_key=None, url_search
     # Static tiles render their content here; executing tiles start with their placeholder
     # (tile.placeholder, schema 1.3.0, or a default) until their first result arrives.
     tile_content = html.Div(
-        _initial_tile_content(tile, dashboard_key, url_search),
+        _initial_tile_content(tile, dashboard_key, url_search, config),
         id={"type": "tile-content", "tile_id": tile_id},
         # Reserve the block's final height while it loads, so cards don't jump when results land.
         style=({"minHeight": _reserved_height(tile)} if _reserved_height(tile) else None),
@@ -886,7 +894,7 @@ def build_dashboard_grid(dashboard_config, url_search=None):
         def card(tile, stacked=False):
             return render_tile_card(_with_resolved_triggers(tile, dashboard_config), polling_enabled=polling_enabled,
                                     dashboard_key=dashboard_config.get("_dashboard_key"),
-                                    url_search=url_search, stacked=stacked)
+                                    url_search=url_search, stacked=stacked, config=dashboard_config)
 
         cols = []
         for kind, item in groups:
@@ -1233,6 +1241,21 @@ def _load_dashboard_config(pathname, dashboard_key, active_page_id, search, _ref
         module_type = module.get("module_type")
         pages = module.get("pages", [])
 
+        if module_type == html_app.MODULE_TYPE:
+            # An embedded app (module schema 1.6.0): one tile that fills the page - no toolbar, no title
+            # row, the module's surface behind it (card_style match), the viewport's height.
+            cfg = html_app.page_config(module, module.get("module_id") or module_id)
+            if cfg.get("_html_app_page"):
+                cfg["_module_ui"] = {**_module_ui(module), "show_refresh": False, "show_status": False,
+                                     "card_style": "match"}
+                cfg["layout"] = _apply_card_style(cfg["layout"], "match")
+                return cfg, hidden_module_controls()
+            # app.layout: the app tile beside native tiles, rendered like an app module's page (the
+            # module's own ui settings: card style, Refresh / Status).
+            cfg["_module_ui"] = _module_ui(module)
+            cfg["layout"] = _apply_card_style(cfg["layout"], cfg["_module_ui"]["card_style"])
+            return resolve_sources_in_config(cfg), hidden_module_controls()
+
         if module_type != "multi_page_app":
             module_config_id = module.get("module_id") or module_id
             cfg = {
@@ -1300,7 +1323,11 @@ def render_dashboard_grid(config, url_search=None):
         # refresh of the same one keeps the id and nothing flickers. Without it React reuses the
         # previous page's cards wherever the structure matches, and no fade could run.
         return html.Div(build_dashboard_grid(config, url_search=url_search),
-                        id=_grid_key(config), className="sbi-grid")
+                        id=_grid_key(config),
+                        className="sbi-grid" + (" sbi-html-app-grid" if config.get("_html_app_page") else ""),
+                        # The inputs an embedded app (or a block that opted in) may set and listen to
+                        # over the host bridge, with the values they start with.
+                        **{"data-strata-params": json.dumps(_page_params(config, url_search), default=str)})
     except Exception as e:
         return html.Div(
             [
@@ -1360,7 +1387,8 @@ def _input_defaults_from_config(config: dict) -> dict:
 
 
 def _url_input_values(config: dict, url_search: str | None) -> dict:
-    """?input_id=value URL params for inputs this page declares (initial values only)."""
+    """?input_id=value URL params for inputs this page declares (initial values only). An embedded
+    app's params (html_app config.params) count as inputs."""
     params = parse_query_params(url_search)
     if not params:
         return {}
@@ -1371,7 +1399,44 @@ def _url_input_values(config: dict, url_search: str | None) -> dict:
             input_id = (block.get("config") or {}).get("input_id")
             if input_id in params:
                 out[input_id] = params[input_id]
+        for name in html_app.app_params(tile):
+            if name in params:
+                out.setdefault(name, params[name])
     return out
+
+
+def _owned_inputs(config: dict | None) -> set:
+    """Input ids the page's input controls own."""
+    owned = set()
+    for tile in (config or {}).get("layout", []) or []:
+        block = (tile.get("block") or {}) if isinstance(tile, dict) else {}
+        if block.get("type") in _INPUT_BLOCK_TYPES:
+            owned.add(str((block.get("config") or {}).get("input_id") or tile.get("id")))
+    return owned
+
+
+def _app_hidden_params(config: dict | None) -> dict:
+    """{html_app tile id: the params it publishes that no input control (or earlier app tile) owns}.
+    Each gets a hidden input in the app's tile, so StrataApp.setParam has a component to set."""
+    owned, out = _owned_inputs(config), {}
+    for tile in (config or {}).get("layout", []) or []:
+        names = [n for n in html_app.app_params(tile) if n not in owned]
+        if names:
+            owned.update(names)
+            out[tile.get("id")] = names
+    return out
+
+
+def _page_params(config: dict | None, url_search: str | None = None) -> dict:
+    """{input id: the value it starts with} for every input of the page: its input controls and its
+    apps' params. What the host bridge lets an app (or a block that opted in) set and listen to."""
+    names = _owned_inputs(config)
+    for tile in (config or {}).get("layout", []) or []:
+        names.update(html_app.app_params(tile))
+    values = {name: None for name in sorted(names)}
+    values.update({k: v for k, v in _input_defaults_from_config(config or {}).items() if k in values})
+    values.update({k: v for k, v in _url_input_values(config or {}, url_search).items() if k in values})
+    return values
 
 
 _INPUT_BLOCK_TYPES = ("input_select", "input_range", "input_text", "dropdown")
@@ -1391,6 +1456,9 @@ def _current_page_inputs(config: dict, stored: dict) -> dict:
             if isinstance(opts, list) and opts:
                 static_values = {o.get("value") if isinstance(o, dict) else o for o in opts}
         allowed[input_id] = static_values
+    for tile in (config or {}).get("layout", []):
+        for name in html_app.app_params(tile):   # an embedded app's params are inputs of the page too
+            allowed.setdefault(name, None)
     if not allowed:
         return {}  # no input tiles on this page: nothing from other pages applies
 
@@ -1567,6 +1635,21 @@ function (data, meta) {
 }
 """
 
+# The host bridge (assets/strata_app_bridge.js) hears every change of the page's inputs, for the
+# embedded apps (and opted-in blocks) that listen with onParam. Nothing is sent to the server.
+dash.clientside_callback(
+    """
+    function (data) {
+        if (window.StrataAppHost) { window.StrataAppHost.inputs(data); }
+        return window.dash_clientside.no_update;
+    }
+    """,
+    Output("strata-app-bridge-sink", "data"),
+    Input("dashboard-input-store", "data"),
+    prevent_initial_call=True,
+)
+
+
 dash.clientside_callback(
     _TRIGGER_GATE,
     Output({"type": "tile-trigger", "tile_id": MATCH}, "data"),
@@ -1719,8 +1802,10 @@ def _with_resolved_triggers(tile: dict, config: dict) -> dict:
     for t in (config or {}).get("layout") or []:
         iid = ((t.get("block") or {}).get("config") or {}).get("input_id")
         if t.get("id") and iid:
-            by_tile[t["id"]] = iid
-    resolved = list(dict.fromkeys([*names, *(by_tile[n] for n in names if n in by_tile)]))
+            by_tile[t["id"]] = [iid]
+        elif t.get("id") and html_app.app_params(t):
+            by_tile[t["id"]] = html_app.app_params(t)   # an embedded app: the params it publishes
+    resolved = list(dict.fromkeys([*names, *(i for n in names if n in by_tile for i in by_tile[n])]))
     return tile if resolved == list(names) else {**tile, "triggered_by": resolved}
 
 

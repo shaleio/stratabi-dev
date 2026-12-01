@@ -174,7 +174,7 @@ def test_schema_1_12_accepts_the_new_fields():
     jsonschema = pytest.importorskip("jsonschema")
     path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "stratabi", "data", "schemas", "dashboard.schema.json")
     schema = json.load(open(path, encoding="utf-8"))
-    assert schema["x-schema-version"] == "1.12.0"
+    assert tuple(map(int, schema["x-schema-version"].split("."))) >= (1, 12, 0)   # 1.12.0 added these
     v = jsonschema.Draft202012Validator(schema)
     doc = {"name": "D", "layout": [
         {"id": "k", "position": {"row": 0, "order": 0, "width": 3}, "exec": {"type": "cache", "cache_s3_uri": "s3://b/k.parquet"},

@@ -427,8 +427,16 @@ def _resolve_existing(status: dict | None, rerun: str | None) -> tuple[dict | No
     return status, None
 
 
+def _with_extra(payload: dict, event_extra: dict | None) -> dict:
+    """Keys a caller adds to a module's event (an html_app operation's `app: {op, args}`). Never one
+    core sets itself."""
+    for key, value in (event_extra or {}).items():
+        payload.setdefault(key, value)
+    return payload
+
+
 def _run_lambda_sync(tile: dict, exec_cfg: dict, inputs: dict, dashboard_key: str,
-                     runtime_session_id: str | None, trigger_kind: str = "load"):
+                     runtime_session_id: str | None, trigger_kind: str = "load", event_extra: dict | None = None):
     """exec.sync: call the module Lambda and wait for it (RequestResponse) instead of invoking it
     in the background and polling. Same contract as async — the module writes its artifact to
     status_context.result_s3_key and returns {"status", "message"} — so artifacts stay in S3 and
@@ -470,7 +478,8 @@ def _run_lambda_sync(tile: dict, exec_cfg: dict, inputs: dict, dashboard_key: st
         },
     }
     try:
-        resp = invoke_lambda_sync(module["lambda_arn"], payload, exec_cfg.get("timeout_seconds"))
+        resp = invoke_lambda_sync(module["lambda_arn"], _with_extra(payload, event_extra),
+                                  exec_cfg.get("timeout_seconds"))
     except Exception as e:  # noqa: BLE001 — timeout / throttle / permission
         return {"status": "FAILED", "message": f"Module Lambda call failed: {e}"}
 
@@ -498,6 +507,18 @@ def _run_lambda_sync(tile: dict, exec_cfg: dict, inputs: dict, dashboard_key: st
 
 
 _RUN_ID = re.compile(r"^[0-9a-f]{64}$")
+
+
+def tile_run(tile: dict, dashboard_key: str | None, runtime_session_id: str | None, run_id) -> dict | None:
+    """The status row of one named run of a tile, or None; never starts anything. What an html_app's
+    StrataApp.watch / download follow (core/html_app.py). The run id comes from the browser, so it is
+    only the sort key under the partition the server derives itself (deployment + dashboard + runtime
+    session + tile), as in _polled_run."""
+    if not isinstance(tile, dict) or not tile.get("id"):
+        return None
+    key = _runtime_tile_key(dashboard_key=dashboard_key or "default", runtime_session_id=runtime_session_id,
+                            tile_id=tile["id"])
+    return _polled_run(key, run_id)
 
 
 def _polled_run(runtime_tile_key: str, run_id: str | None) -> dict | None:
@@ -590,9 +611,13 @@ def execute_tile(
     rerun: str | None = None,
     trigger_kind: str = "load",
     poll_run_id: str | None = None,
+    event_extra: dict | None = None,
 ):
     """
     Execute a StrataBI tile.
+
+    event_extra (Lambda tiles): keys added to the module's event that core does not set itself; an
+    html_app operation adds `app: {op, args}` (core/html_app.py).
 
     poll_run_id (async tiles): report THIS run of the tile if it exists, and start nothing. For a
     load.mode "always" tile, whose every call would otherwise be a new run — so the run a previous
@@ -735,7 +760,8 @@ def execute_tile(
     if exec_type == "lambda":
 
         if exec_cfg.get("sync"):
-            return _run_lambda_sync(tile, exec_cfg, inputs, dashboard_key, runtime_session_id, trigger_kind)
+            return _run_lambda_sync(tile, exec_cfg, inputs, dashboard_key, runtime_session_id, trigger_kind,
+                                    event_extra)
 
         run_id = _make_run_id(
             tile=tile,
@@ -790,7 +816,7 @@ def execute_tile(
             try:
                 invoke_lambda_async(
                     module["lambda_arn"],
-                    payload={
+                    payload=_with_extra({
                         "deployment_id": DEPLOYMENT_ID,
                         "dashboard_key": dashboard_key,
                         "runtime_session_id": _normalize_runtime_session_id(runtime_session_id),
@@ -811,7 +837,7 @@ def execute_tile(
                             "lambda_index": module["lambda_index"],
                             "lambda_name": module.get("lambda_name"),
                         },
-                    },
+                    }, event_extra),
                 )
             except Exception as e:
                 failed = dict(status_context)
