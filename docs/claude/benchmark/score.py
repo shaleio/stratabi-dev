@@ -104,20 +104,21 @@ def check_plotly(tiles: list) -> str:
     return "pass" if not problems else "FAIL (" + "; ".join(problems[:4]) + ")"
 
 
-_MD_CLASS = re.compile(r"^md-(cols-2|cols-3|callout-(info|warn|ok|bad)|badge|muted|center|right|accent)$")
-_REFUSED_TAG = re.compile(r"<\s*(script|style|iframe|frame|object|embed|form|input|select|textarea|button|svg|"
-                          r"math|link|meta|base|template|noscript)\b", re.I)
-
-
 def _basic_html_problems(tid, text) -> list:
-    """Markdown with "html": "basic": only the md-* classes, no style or handlers, data: images only."""
+    """Markdown with "html": "basic": only the tags and classes the renderer's sanitizer keeps
+    (stratabi/blocks/markdown_html.py), no style or event handlers, data: images only."""
+    from stratabi.blocks.markdown_html import CLASSES, TAGS
+
     out = []
     if re.search(r"\sstyle\s*=", text, re.I):
         out.append(f"{tid}: style attribute (use the md-* classes)")
-    if re.search(r"\son[a-z]+\s*=", text, re.I) or _REFUSED_TAG.search(text):
-        out.append(f"{tid}: tag or attribute basic HTML refuses")
+    if re.search(r"\son[a-z]+\s*=", text, re.I):
+        out.append(f"{tid}: event handler attribute")
+    dropped = sorted({tag.lower() for tag in re.findall(r"<\s*([a-zA-Z][a-zA-Z0-9]*)", text)} - set(TAGS))
+    if dropped:
+        out.append(f"{tid}: <{dropped[0]}> is not basic HTML (the renderer drops it)")
     for classes in re.findall(r"class\s*=\s*[\"']([^\"']*)[\"']", text, re.I):
-        bad = [c for c in classes.split() if not _MD_CLASS.match(c)]
+        bad = [c for c in classes.split() if c not in CLASSES]
         if bad:
             out.append(f"{tid}: class {bad[0]!r} is not an md-* class")
     for src in re.findall(r"<img[^>]*\ssrc\s*=\s*[\"']([^\"']*)", text, re.I):
