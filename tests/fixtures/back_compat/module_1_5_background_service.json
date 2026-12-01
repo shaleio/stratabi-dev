@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "module_id": "nightly",
+  "module_type": "background_service",
+  "label": "Nightly",
+  "service_dependencies": [
+    {
+      "service_type": "eventbridge",
+      "name": "nightly"
+    }
+  ],
+  "lambdas": [
+    {
+      "function_id": "job",
+      "handler": "handler.handler",
+      "runtime": "python3.12",
+      "memory_mb": 256,
+      "timeout_seconds": 15,
+      "trigger": "dashboard_event"
+    }
+  ]
+}

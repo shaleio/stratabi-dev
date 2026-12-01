@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "module_id": "solo",
+  "module_type": "app",
+  "label": "Solo",
+  "service_dependencies": [],
+  "lambdas": [],
+  "pages": [
+    {
+      "page_id": "main",
+      "label": "Main",
+      "layout": [
+        {
+          "id": "hello",
+          "position": {
+            "row": 0,
+            "order": 0,
+            "width": 12
+          },
+          "block": {
+            "type": "markdown",
+            "config": {
+              "content": "Hello"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

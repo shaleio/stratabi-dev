@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "module_id": "mailer",
+  "module_type": "microservices",
+  "label": "Mailer",
+  "service_dependencies": [
+    {
+      "service_type": "lambda",
+      "name": "x",
+      "required": true
+    }
+  ],
+  "lambdas": [
+    {
+      "function_id": "ui_handler",
+      "handler": "handler.handler",
+      "runtime": "python3.12",
+      "memory_mb": 256,
+      "timeout_seconds": 15,
+      "trigger": "dashboard_event"
+    },
+    {
+      "function_id": "sender",
+      "handler": "handler.handler",
+      "runtime": "python3.12",
+      "memory_mb": 256,
+      "timeout_seconds": 15,
+      "trigger": "dashboard_event"
+    }
+  ],
+  "docs_url": "https://example.com/docs/mailer"
+}

@@ -25,10 +25,11 @@
     },
     "module_type": {
       "type": "string",
-      "description": "What the module is, and so what StrataBI does with it. app / multi_page_app: an application StrataBI renders from its pages (Apps catalog, /dashboard/apps/<module_id>). single_lambda / microservices: Lambda functions that dashboard tiles call (exec.type lambda). standalone_service: an application deployed beside StrataBI with its own UI or API (e.g. a Fargate or ECS service, an API Gateway endpoint) - StrataBI never renders it and never offers it to tiles; its Apps entry links to entry_url when set. background_service: Lambda functions or workers with no StrataBI surface (scheduled, stream- or event-driven) - never rendered, never offered to tiles. service: earlier name for standalone_service, still accepted.",
+      "description": "What the module is, and so what StrataBI does with it. app: a one-page application StrataBI renders from its top-level `layout` (Apps catalog, /dashboard/apps/<module_id>). multi_page_app: an application StrataBI renders from its `pages`. html_app: an embedded application - the module ships its own HTML front end (`app`) that StrataBI shows as one tile filling /dashboard/apps/<module_id> (or as a tile in any dashboard); the front end reaches the module only through the host bridge, which runs the operations `app` declares as ordinary tile runs of the module's Lambdas. single_lambda / microservices: Lambda functions that dashboard tiles call (exec.type lambda). standalone_service: an application deployed beside StrataBI with its own UI or API (e.g. a Fargate or ECS service, an API Gateway endpoint) - StrataBI never renders it and never offers it to tiles; its Apps entry links to entry_url when set. background_service: Lambda functions or workers with no StrataBI surface (scheduled, stream- or event-driven) - never rendered, never offered to tiles. service: earlier name for standalone_service, still accepted.",
       "enum": [
         "app",
         "multi_page_app",
+        "html_app",
         "microservices",
         "single_lambda",
         "standalone_service",
@@ -320,6 +321,78 @@
         }
       }
     },
+    "layout": {
+      "type": "array",
+      "description": "app modules: the page StrataBI renders at /dashboard/apps/<module_id> - a normal StrataBI dashboard layout (tiles). single_lambda and microservices modules that carry one are rendered the same way. Not used by multi_page_app (its pages have their own) or html_app (its page is the app).",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    },
+    "app": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entry",
+        "operations"
+      ],
+      "description": "html_app only: the module's own front end and the operations it may ask the module for. The front end runs in a sandboxed frame with a null origin and no network access; StrataBI hands it one message port (the host bridge, window.StrataApp) and runs each StrataApp.call(op, args) as an ordinary tile run of this module's Lambda for the person viewing it, after checking their sign-in, the tile's seal, module access, that the op is listed here, and the args against its input_schema.",
+      "properties": {
+        "entry": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,39}/[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*\\.html?$",
+          "description": "<block>/<file>: the app package and its entry document, e.g. \"app/index.html\". The package ships the way external blocks do - the bundle's blocks/<block>/ directory, whose block.json says \"kind\": \"app\" and names <file> as its entry - so it is installed, SHA-256 checked and size-limited the same way (2 MB a file, 5 MB a package). Scripts and styles are bundled and inlined; nothing is fetched."
+        },
+        "operations": {
+          "type": "array",
+          "maxItems": 64,
+          "description": "Everything the app may ask its module to do. StrataApp.call(op, args) runs only an op listed here, and only on this module's own Lambdas; the Lambda receives the usual tile event plus app: {op, args}.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "op",
+              "function_id",
+              "mode"
+            ],
+            "properties": {
+              "op": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                "description": "The operation's name, as the app calls it: StrataApp.call(\"<op>\", args)."
+              },
+              "function_id": {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_-]+$",
+                "description": "The lambdas[].function_id that answers this op."
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "sync",
+                  "async"
+                ],
+                "description": "sync: StrataBI waits for the Lambda (up to its timeout_seconds, at most 120) and hands the app the JSON it wrote to status_context.result_s3_key (at most 1 MB). async: the call returns a run id at once; the app follows it with StrataApp.watch(run), which reports the run's status and, when it succeeds, its JSON result."
+              },
+              "input_schema": {
+                "type": "object",
+                "description": "JSON Schema the call's args (a JSON object) must satisfy before the Lambda is invoked. Omit to accept any object."
+              }
+            }
+          }
+        },
+        "open_external_hosts": {
+          "type": "array",
+          "maxItems": 20,
+          "uniqueItems": true,
+          "description": "Hosts StrataApp.openExternal(url) may open in a new tab (https URLs only). A leading \"*.\" also matches any subdomain, e.g. \"*.studio.sagemaker.aws\". Omit to allow none.",
+          "items": {
+            "type": "string",
+            "pattern": "^(\\*\\.)?([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$"
+          }
+        }
+      }
+    },
     "metadata": {
       "type": "object",
       "additionalProperties": true,
@@ -375,13 +448,77 @@
         }
       },
       "then": {
-        "required": [
-          "pages"
+        "anyOf": [
+          {
+            "required": [
+              "layout"
+            ]
+          },
+          {
+            "required": [
+              "pages"
+            ]
+          }
         ],
         "properties": {
           "pages": {
             "minItems": 1,
             "maxItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "module_type": {
+            "const": "html_app"
+          }
+        },
+        "required": [
+          "module_type"
+        ]
+      },
+      "then": {
+        "required": [
+          "app"
+        ],
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "pages"
+              ]
+            },
+            {
+              "required": [
+                "navigation_type"
+              ]
+            },
+            {
+              "required": [
+                "layout"
+              ]
+            }
+          ]
+        },
+        "properties": {
+          "lambdas": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "app"
+        ]
+      },
+      "then": {
+        "properties": {
+          "module_type": {
+            "const": "html_app"
           }
         }
       }
@@ -445,6 +582,11 @@
               "required": [
                 "navigation_type"
               ]
+            },
+            {
+              "required": [
+                "layout"
+              ]
             }
           ]
         }
@@ -472,6 +614,11 @@
             {
               "required": [
                 "navigation_type"
+              ]
+            },
+            {
+              "required": [
+                "layout"
               ]
             }
           ]
@@ -501,10 +648,11 @@
       }
     }
   ],
-  "x-schema-version": "1.5.0",
+  "x-schema-version": "1.6.0",
   "x-schema-changelog": [
     "1.1.0: add page.dashboard_source (session dashboard loading seam).",
     "1.2.0: add optional min_tier (catalog tier badge) and docs_url, additive.",
-    "1.5.0: add module_type standalone_service (with entry_url) and background_service - modules StrataBI lists but never renders or offers to tiles; service accepted as the earlier name of standalone_service."
+    "1.5.0: add module_type standalone_service (with entry_url) and background_service - modules StrataBI lists but never renders or offers to tiles; service accepted as the earlier name of standalone_service.",
+    "1.6.0: add module_type html_app (an embedded application: `app` {entry, operations[op, function_id, mode sync|async, input_schema?], open_external_hosts?}; no pages, navigation_type or layout) and top-level `layout`, which is what an app module renders - an app module needs `layout` (one page in `pages` is still accepted, as in 1.5, but was never rendered). Service modules carry no layout. Additive."
   ]
 }

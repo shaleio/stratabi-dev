@@ -795,8 +795,7 @@
             },
             "className": {
               "type": "string",
-              "default": "ag-theme-alpine-dark",
-              "description": "AG Grid theme class."
+              "description": "AG Grid theme class (AG Grid 35.3 Community, legacy CSS themes served by StrataBI itself): ag-theme-alpine or ag-theme-alpine-dark. If omitted the table follows the app theme: ag-theme-alpine-dark on dark themes, ag-theme-alpine on light ones (an operator can set STRATABI_AGGRID_THEME to change that default)."
             },
             "column_defs": {
               "type": "array",
@@ -956,6 +955,11 @@
             "style": {
               "$ref": "#/$defs/style_object",
               "description": "Dash style dictionary applied to html.Iframe."
+            },
+            "sandbox": {
+              "type": "string",
+              "default": "allow-scripts allow-popups",
+              "description": "Inline HTML only: the frame's sandbox flags, space separated (default \"allow-scripts allow-popups\"). A dashboard may ask for allow-scripts, allow-popups, allow-popups-to-escape-sandbox, allow-forms, allow-modals, allow-downloads, allow-pointer-lock, allow-presentation, allow-orientation-lock and allow-same-origin; any other flag is dropped, and allow-same-origin is dropped whenever allow-scripts is set (the frame's scripts would otherwise run as StrataBI itself). An empty string is the strictest sandbox. Ignored with `extension`: an installed block's sandbox is fixed (allow-scripts only)."
             },
             "extension": {
               "type": "object",
@@ -1257,8 +1261,54 @@
         },
         {
           "$ref": "#/$defs/block_input_text"
+        },
+        {
+          "$ref": "#/$defs/block_html_app"
         }
       ]
+    },
+    "block_html_app": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "config"
+      ],
+      "properties": {
+        "type": {
+          "const": "html_app"
+        },
+        "config": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "module_id"
+          ],
+          "properties": {
+            "module_id": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9_]{0,79}$",
+              "description": "The installed html_app module to show (module_type html_app). Viewers need access to that module."
+            },
+            "height": {
+              "type": "string",
+              "pattern": "^\\d+(\\.\\d+)?(px|vh|rem|em)$",
+              "default": "600px",
+              "description": "Frame height, a CSS length such as \"600px\" or \"80vh\". The app can ask for another height with StrataApp.resize()."
+            },
+            "params": {
+              "type": "array",
+              "maxItems": 32,
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/identifier"
+              },
+              "description": "Page inputs the app publishes with StrataApp.setParam(name, value) that no input control on the page owns. Each becomes an input of the page: tiles read it through query.params and list this tile's id (or the name) in triggered_by. The app may also set the value of any input control on the page."
+            }
+          }
+        }
+      },
+      "description": "An embedded application: one tile that shows an html_app module's own app in a sandboxed frame. The app reaches its module only through the host bridge (StrataApp.call), which runs each call as an ordinary tile run of that module's Lambda for the viewer. A tile with this block has no exec or query of its own."
     },
     "tile": {
       "type": "object",
@@ -1367,6 +1417,41 @@
             "required": [
               "query"
             ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "block": {
+                "properties": {
+                  "type": {
+                    "const": "html_app"
+                  }
+                },
+                "required": [
+                  "type"
+                ]
+              }
+            },
+            "required": [
+              "block"
+            ]
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "exec"
+                  ]
+                },
+                {
+                  "required": [
+                    "query"
+                  ]
+                }
+              ]
+            }
           }
         }
       ],
@@ -1497,7 +1582,7 @@
       }
     }
   },
-  "x-schema-version": "1.13.0",
+  "x-schema-version": "1.14.0",
   "x-schema-changelog": [
     "1.1.0: add input_text block (free-text / textarea); fix input_range & input_select default/value oneOf->anyOf numeric ambiguity.",
     "1.2.0: add optional layout_position.portrait overrides + layout_position.hide_on (orientation visibility), mobile-responsive & additive; graph_config.displayModeBar already supported.",
@@ -1511,6 +1596,7 @@
     "1.10.0: add optional tile.card.timestamp (show when the content was last updated), additive.",
     "1.11.0: table config.max_rows (default 100000); plotly config.resample and config.max_points (long line traces drawn from representative points, zoom for detail); plotly_resampler config.max_points. Additive.",
     "1.12.0: markdown config.template (a KPI / status line filled from the first row of the tile's result); table column_defs[].format (named number / date formats); plotly figure: \"@column[i]\" single values, trace split_by and filter / groupby / aggregate / sort transforms applied by StrataBI, indicator values bound to a column show its last value. Additive.",
-    "1.13.0: add optional tile.card.badge (a short status pill in the tile's header: text, level, detail on hover), additive."
+    "1.13.0: add optional tile.card.badge (a short status pill in the tile's header: text, level, detail on hover), additive.",
+    "1.14.0 (html_app): add block html_app (an embedded application module shown as one tile: config.module_id, height, params; no exec or query); raw_html config.sandbox is now in the schema (the runtime already read it); table config.className no longer claims a fixed default (it follows the app theme). Additive."
   ]
 }

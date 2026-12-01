@@ -4,6 +4,25 @@ All notable changes. Versions follow `stratabi/__init__.py`.
 
 ## [Unreleased]
 
+### Embedded applications (`html_app`), schema 1.14.0 / module schema 1.6.0, AG Grid 35.3 pinned
+As in StrataBI core (the schemas, docs and design lint are byte-identical copies).
+- **`html_app` modules** run here: `/dashboard/apps/<module_id>` shows the module's own front end as one tile
+  that fills the page, and the `html_app` block places it on any dashboard. The front end is installed like an
+  external block (`"kind": "app"`), runs in the same sandbox (null origin, no network), and reaches its module only
+  through the host bridge (`window.StrataApp`: `call`, `watch`, `setParam`, `onParam`, `download`, `navigate`,
+  `openExternal`, `theme`, `copy`, `resize`; `assets/strata_app_bridge.js`).
+- `POST /_strata/app/op` runs a declared operation as an ordinary tile run of the module's Lambda in your
+  account, with `app: {op, args}` added to the event. The Developer Edition has no sign-in, RBAC or tile seal, so
+  the route checks the `X-Strata-App` header and Origin, that the op is declared, the args against its
+  `input_schema`, sizes (256 KB in, 1 MB out) and rates.
+- Installed blocks may opt in to the page's inputs with `"bridge": ["params"]`; a block never calls a Lambda.
+- Schema fixes: `raw_html.config.sandbox` is in the dashboard schema; an `app` module is described by its
+  top-level `layout`.
+- `dash-ag-grid==35.3.0` (AG Grid 35.3.1 Community) is pinned and the grid's CSS is served from the app itself
+  (`stratabi/themes/ag-grid/`), not cdn.jsdelivr.net.
+- New `data/docs/table_guide.txt`; the design guide's "Native, extended, embedded or standalone" section; design
+  lint 1.14.0 warns on Enterprise-only grid options and on `raw_html` that rebuilds a table.
+
 **Dashboard schema 1.12.0** — the renderer matches StrataBI 1.12: `@col[i]`, `split_by`,
 `transforms`, indicator scalars, bubble scaling, markdown `template`, table `column_defs[].format`,
 and the slider trigger fix.

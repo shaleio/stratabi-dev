@@ -16,6 +16,12 @@
 .card.sbi-card-muted { background: transparent !important; box-shadow: none !important; }
 .card.sbi-card-muted > .card-header { background: transparent !important; }
 
+/* An embedded app's own page (module type html_app): one tile that fills the page. The card keeps
+   the module's surface (card_style match) but drops its border and padding: no box around the app. */
+.card:has(.sbi-html-app-page) { border: 0 !important; box-shadow: none !important; margin-bottom: 0 !important; }
+.card:has(.sbi-html-app-page) > .card-body { padding: 0; }
+.sbi-html-app-error { padding: .25rem 0; }
+
 /* keep_previous tiles: small status badge above the last successful result (empty = hidden). */
 .sbi-tile-badge:empty { display: none; }
 .sbi-tile-badge { margin: 0; line-height: 1; }

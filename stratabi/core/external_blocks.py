@@ -548,6 +548,19 @@ def _inline(entry: str, package: Package) -> tuple[str, dict]:
     return entry, data_uris
 
 
+def bridge_kinds(package: Package) -> list[str]:
+    """What an installed block asked for on the host bridge ("bridge": ["params"]); [] for a draft, an
+    app package, or anything else. Blocks never get `call`."""
+    asked = package.manifest.get("bridge")
+    if package.draft or package.manifest.get("kind", "block") != "block" or not isinstance(asked, list):
+        return []
+    return ["params"] if "params" in asked else []
+
+
+_PARAMS_BOOTSTRAP = ("fail: fail, setParam: window.__strataParams && window.__strataParams.setParam, "
+                     "onParam: window.__strataParams && window.__strataParams.onParam,")
+
+
 def _with_head(entry: str, head: str) -> str:
     m = re.search(r"<head\b[^>]*>", entry, re.I)
     if m:
@@ -558,8 +571,10 @@ def _with_head(entry: str, head: str) -> str:
     return "<!doctype html><html><head>" + head + "</head><body>" + entry + "</body></html>"
 
 
-def assemble(package: Package, options: dict, data: Any, instance: str | None) -> str:
-    """One self-contained HTML document for the sandboxed frame."""
+def assemble(package: Package, options: dict, data: Any, instance: str | None,
+             bridge_nonce: str | None = None) -> str:
+    """One self-contained HTML document for the sandboxed frame. `bridge_nonce`: the block opted in to
+    the page's inputs; StrataBlock gains setParam / onParam (core/html_app.py has the bridge)."""
     entry, data_uris = _inline(package.entry, package)
     look = theme()
     init = {
@@ -572,6 +587,12 @@ def assemble(package: Package, options: dict, data: Any, instance: str | None) -
         "theme": look,
         "assets": data_uris,
     }
+    bootstrap, client = _BOOTSTRAP, ""
+    if bridge_nonce:
+        init["bridge"] = {"kind": "params", "nonce": bridge_nonce}
+        from stratabi.core.html_app import frame_client_js
+        client = f"<script>{frame_client_js()}</script>"
+        bootstrap = _BOOTSTRAP.replace("fail: fail,", _PARAMS_BOOTSTRAP, 1)
     try:
         island = _json_island(init)
     except (TypeError, ValueError):
@@ -589,7 +610,7 @@ def assemble(package: Package, options: dict, data: Any, instance: str | None) -
         # than its parent's gets an opaque canvas, and the block would stop blending into its card.
         f"<style>:root{{{variables}}}body{{color-scheme:{look['mode']}}}{_BASE_CSS}</style>"
         f'<script type="application/json" id="stratabi-init">{island}</script>'
-        f"<script>{_BOOTSTRAP}</script>"
+        f"{client}<script>{bootstrap}</script>"
     )
     return _with_head(entry, head)
 
@@ -598,15 +619,24 @@ def assemble(package: Package, options: dict, data: Any, instance: str | None) -
 # Entry point for the raw_html block
 # --------------------------------------------------------------------------- #
 def render_document(extension: Any, options: Any = None, result: Any = None,
-                    tile_id: str | None = None) -> tuple[str, str | None]:
+                    tile_id: str | None = None, info: dict | None = None) -> tuple[str, str | None]:
     """(HTML document for the frame, the block's default height or None) for an `extension`
-    reference. Raises BlockError with a message fit for the tile."""
+    reference. Raises BlockError with a message fit for the tile. `info`, when given, receives
+    {"bridge": "params", "nonce": ...} for a block that opted in to the page's inputs."""
     ref = parse_ref(extension)
     if ref.draft:
         raise BlockError(f"{ref.module_id}/{ref.block} is a draft preview reference; install the "
                          "block in your data plane to render it here.")
     package = load_package(find_row(ref))
+    if package.manifest.get("kind", "block") != "block":
+        raise BlockError(f"{ref.module_id}/{ref.block} is an app, not a block: show it with an html_app tile "
+                         f"({{\"type\": \"html_app\", \"config\": {{\"module_id\": \"{ref.module_id}\"}}}}).")
     options = validated_options(package, options)
     data = data_payload(result)
     height = package.manifest.get("height")
-    return assemble(package, options, data, tile_id), (height if isinstance(height, str) else None)
+    nonce = None
+    if info is not None and bridge_kinds(package):
+        import secrets
+        nonce = secrets.token_urlsafe(18)
+        info.update(bridge="params", nonce=nonce)
+    return assemble(package, options, data, tile_id, bridge_nonce=nonce), (height if isinstance(height, str) else None)

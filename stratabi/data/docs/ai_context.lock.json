@@ -1,13 +1,14 @@
 {
   "source": "stratabi",
-  "schema_version": "1.13.0",
+  "schema_version": "1.14.0",
   "files": {
-    "stratabi/data/schemas/dashboard.schema.json": "480abe5856de5115576e60193c7df4374cb1adfd3cad951bd1294b84c1591c05",
-    "stratabi/data/docs/llm_contract.txt": "ed972856ecd844af6b406f935bbbaf9594431b8d4d7ecb5069567a0b89a681e9",
-    "stratabi/data/docs/design_guide.txt": "b64a5392c7ce70041daba41a718380252b1d0ef50122bec1d74f47e515989bff",
-    "stratabi/data/docs/module_guide.txt": "b44bd2d2e9e8e2c2b20adab9c6d4001c357cc85114baff97a90f07b29c5426f3",
-    "stratabi/data/docs/dashboard_digest.txt": "795c6f4417a187df99e7f827070652c8fcfaf5912f55d03657d647255d4f381a",
-    "stratabi/core/design_lint.py": "bcfacf687d0e2df4f3219ba7c928b0f94a7ebc56928524e4ea791cca71412ead",
+    "stratabi/data/schemas/dashboard.schema.json": "b8784610635ad8f749fcdbbedbdaf27ddfe96cd0002a1bfbdd9df65e0f8b1fd2",
+    "stratabi/data/docs/llm_contract.txt": "e04263c385c4f4f66037e89d1dcaf749aee91e1d05d58546a597cf94871578b7",
+    "stratabi/data/docs/design_guide.txt": "d2bb1e66c82dcf07d1490b22eb8d09de7017fed8b211e6c7826ba946ccb405ad",
+    "stratabi/data/docs/module_guide.txt": "ed430abe432ad518780245b1f12f4208bc3db1153ffe1eb4f1455b7f0eafe04c",
+    "stratabi/data/docs/table_guide.txt": "35561d23bd247685cf0a673531955aed970e0833e483325a0cb78527dbc76cad",
+    "stratabi/data/docs/dashboard_digest.txt": "51cfd2734f047bd21db3337bacdd46001c76bb28a5c1bbf9c6e90e9e8f326f3b",
+    "stratabi/core/design_lint.py": "9550400fec346e72b071d61a62a0defe5b1fad5ffd119f080a4674a78ad7d3c8",
     "stratabi/data/docs/gallery/fleet_explorer.json": "b7904f2438eaf52a98473f2e53652d31a26e1a353b64080d1934a00654085bd9",
     "stratabi/data/docs/gallery/order_explorer.json": "4e764eebb4c8c73e68c486951409640da088a86e65fc20de1ac714059e47b52a",
     "stratabi/data/docs/gallery/support_monitor.json": "c05533da5664d5345c7782204e2779116f25f063513535dbc9d3c6ee76b8b5d6"

@@ -1,4 +1,4 @@
-DASHBOARD CONTRACT (schema 1.13.0 — emit JSON conforming to this)
+DASHBOARD CONTRACT (schema 1.14.0 — emit JSON conforming to this)
 
 Dashboard: {"name": str, "description"?: str, "settings"?: {...}, "layout": [tile, ...]}.
 settings: {"interval_enabled": bool, "interval_ms": 1000..3600000}.
@@ -21,7 +21,7 @@ controls: {"run_button"?: bool, "run_icon"?: play|refresh, "run_position"?: left
 artifact: {"download": true} adds a download button for the tile's result.
 placeholder: markdown shown until the tile's first result.
 
-block: {"type": plotly|plotly_resampler|table|markdown|image|raw_html|input_select|input_range|input_text,
+block: {"type": plotly|plotly_resampler|table|markdown|image|raw_html|input_select|input_range|input_text|html_app,
   "config": {...}}
   plotly        config.figure (Plotly JSON), height ("320px" — a STRING), theme_colors (true), template,
                 graph_config, resample/max_points (long line traces). Binding to the tile's result:
@@ -39,6 +39,8 @@ block: {"type": plotly|plotly_resampler|table|markdown|image|raw_html|input_sele
   image         config.src (authorized s3:// or https url), width
   raw_html      config.html, height, sandbox — or config.extension {module_id, block, version?} +
                 options: an installed external block (governed). Prefer native blocks.
+  html_app      config.module_id (an installed html_app module), height, params [names the app sets as
+                page inputs]: an embedded application, no exec/query. Only for a real application.
   input_select  config.input_id, options [{"label","value"}], component(dropdown|radio|checklist), value, multi,
                 label, label_position(left|top), label_width
   input_range   config.input_id, label (required), min, max, step, value (number or [lo,hi]), label_position

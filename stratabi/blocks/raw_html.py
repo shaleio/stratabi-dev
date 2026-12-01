@@ -81,12 +81,17 @@ class RawHTMLBlock(Block):
     def _render_extension(self):
         from stratabi.core import external_blocks
 
+        info = {}
         document, default_height = external_blocks.render_document(
             self.config["extension"],
             options=self.config.get("options"),
             result=self.result,
             tile_id=self.tile_id,
+            info=info,
         )
+        # An installed block that opted in to the page's inputs ("bridge": ["params"] in its
+        # block.json) is handed a bridge port by assets/strata_app_bridge.js: setParam / onParam only.
+        bridge = {"data-strata-bridge": "params", "data-strata-nonce": info["nonce"]} if info.get("bridge") else {}
         # The sandbox is fixed for installed code — a dashboard cannot loosen it (`config.sandbox`
         # applies to inline HTML only), and it is tighter than inline HTML's: no popups.
         return html.Iframe(
@@ -98,5 +103,6 @@ class RawHTMLBlock(Block):
                 "border": "0",
                 **self.config.get("style", {}),
             },
+            **bridge,
         )
 

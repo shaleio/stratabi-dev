@@ -34,7 +34,7 @@ classifiers = [
 dependencies = [
     "dash>=4.5,<5",
     "dash-bootstrap-components>=2.0,<3",
-    "dash-ag-grid>=2",
+    "dash-ag-grid==35.3.0",
     "plotly>=5.22,<6",
     "tsdownsample>=0.1.5,<0.2",   # MinMaxLTTB for long line traces (core/large_data.py)
     "orjson>=3.10",               # plotly serializes the NumPy arrays the binder hands it with orjson
@@ -89,6 +89,8 @@ include = ["stratabi*"]
 stratabi = [
     "assets/**/*",
     "themes/*",
+    "themes/ag-grid/*",
+    "data/bridge/*",
     "data/schemas/*.json",
     "data/docs/*",
     "data/docs/gallery/*.json",

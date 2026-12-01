@@ -1,4 +1,4 @@
-DESIGN GUIDE — dashboards that look finished, not generated (schema 1.13; follow unless the user asks otherwise)
+DESIGN GUIDE — dashboards that look finished, not generated (schema 1.14; follow unless the user asks otherwise)
 
 0. BEFORE YOU BUILD — reuse what this deployment already has
   - MODULES FIRST. Each installed module's manual (MODULE CONTEXT, llm_context) lists the Lambda
@@ -10,6 +10,40 @@ DESIGN GUIDE — dashboards that look finished, not generated (schema 1.13; foll
   - HOUSE STYLE. When pinned or favorited dashboards are available, read one or two first and follow
     their conventions (card colors, KPI wording, units, naming, how they filter, their SQL patterns
     and tables) unless the user asks for something else.
+
+0b. NATIVE, EXTENDED, EMBEDDED OR STANDALONE — choose the pattern before you build
+  Reuse (native)  an existing block reaches parity: plotly (every Plotly trace type), table (AG Grid
+                  Community, as the table block's config exposes it: the TABLE GUIDE), markdown, image,
+                  the inputs. KPI bands, trends, ranked tables, status colours.
+  Extend          native cannot show it, or a richer view adds real value:
+                    - Markdown with "html": "basic" on the markdown block: formatting and layout (columns,
+                      callouts, badges) through a fixed set of classes; nothing executes, no permission
+                      needed. Two-column notes, callouts.
+                    - a custom block: installed, hash-checked, reusable, no network
+                      ({"type": "raw_html", "config": {"extension": {"module_id", "block"}}}). A
+                      collapsible org chart; a calendar heatmap. A block whose block.json says
+                      "bridge": ["params"] may set and read the page's inputs (filter the page on click).
+                    - inline raw_html: one-off, needs the Raw HTML permission.
+  Embed           it is an application, not a view: several screens, forms that change state, a backend
+                  of its own. An html_app module, shown as one tile ({"type": "html_app", "config":
+                  {"module_id": "<id>"}}) that talks to its own module through the host bridge; its
+                  operations run as tile runs for the viewer. A report scheduler, a query workbench.
+  Externalize     it needs a runtime StrataBI cannot host: long-lived processes, a terminal, websockets,
+                  heavy compute. A standalone_service module beside StrataBI.
+  Rules:
+    1. Start native. Check the native catalogue first, including what the table block's AG Grid does
+       (TABLE GUIDE: sorting, filters, pinning, sizing, wrap, cellClassRules / rowClassRules, formats,
+       tooltips, pagination) and Plotly's trace types (sankey, treemap, sunburst, funnel, heatmap,
+       indicator, ...).
+    2. Use an HTML extension when the existing blocks cannot reach parity, when it adds a view or
+       interaction they cannot offer and the reader gains from it, or when the developer explicitly
+       overrides the choice. Never use one to restyle or rebuild what a native block already does. Say
+       which reason applies.
+       For formatting prefer Markdown "html": "basic" over raw_html; once the same raw_html is used
+       twice, make it a custom block.
+    3. Embed (html_app) when it is an application.
+    4. Externalize (standalone_service) only for a runtime StrataBI cannot host.
+    5. Whenever the choice is not native, say which pattern and why, in one line.
 
 1. PAGE SKELETON — pick one, then fill it
   Explorer (the user filters):        Monitor (no filters):
@@ -68,6 +102,9 @@ DESIGN GUIDE — dashboards that look finished, not generated (schema 1.13; foll
   (0-1 shown as %) · compact (26.5M) · date · datetime. 5-8 columns, the useful sort first,
   "page_size": 10-15, "height": "420px". Exceptions (open incidents, wells down, breaches): card
   warning or danger. Exportable lists: "artifact": {"download": true}.
+  The grid is AG Grid 35.3 Community: status colours with cellClassRules / rowClassRules, filters,
+  pinning, sizing and tooltips work (TABLE GUIDE); grouping, pivot, set filter, master/detail and Excel
+  export are Enterprise and do nothing here: group and pivot in SQL instead.
 
 4b. SQL (Athena = Trino dialect) — the query shapes the result; the tile only binds columns
   - Return exactly the columns the block binds, aliased to the names it uses ("@revenue" needs
@@ -145,6 +182,7 @@ DESIGN GUIDE — dashboards that look finished, not generated (schema 1.13; foll
   [ ] every table has column_defs with headerName + format; exceptions colored warning/danger
   [ ] 3-4 card colors; notes (when asked) share their chart's color, charts side by side differ
   [ ] an installed module's function is used wherever one already computes what a tile needs
+  [ ] native blocks first; any HTML extension or app says, in one line, which pattern and why (0b)
   [ ] SQL returns only the columns bound (aliased), aggregates in SQL; every :param is in params,
       every params value is an input_id, and the tile is triggered by those inputs (or Apply)
   [ ] valid against the schema: "card" is an object, heights are strings, no invented fields
