@@ -84,6 +84,17 @@ def test_what_an_html_app_may_not_be(change):
     assert module_errors(doc), change
 
 
+def test_an_html_app_may_place_native_tiles_beside_its_app():
+    table = {"id": "results", "position": {"row": 1, "order": 0, "width": 12}, "triggered_by": ["run"],
+             "exec": {"type": "lambda", "module_id": "mailapp", "lambda_index": 0}, "block": {"type": "table", "config": {}}}
+    app_tile = {"id": "app", "position": {"row": 0, "order": 0, "width": 12},
+                "block": {"type": "html_app", "config": {"params": ["run"]}}}
+    assert module_errors({**HTML_APP, "app": {**HTML_APP["app"], "layout": [app_tile, table]}}) == []
+    assert module_errors({**HTML_APP, "app": {**HTML_APP["app"], "layout": [table]}})      # the app must be on its page
+    assert module_errors({**HTML_APP, "app": {**HTML_APP["app"], "layout": []}})
+    assert module_errors({**HTML_APP, "layout": [app_tile, table]})                       # not top-level: inside app
+
+
 def test_only_an_html_app_has_an_app():
     doc = {**copy.deepcopy(json.load(open(os.path.join(FIXTURES, "module_1_5_microservices.json"), encoding="utf-8"))),
            "app": HTML_APP["app"]}

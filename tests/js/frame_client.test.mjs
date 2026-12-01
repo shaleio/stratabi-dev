@@ -110,6 +110,27 @@ test("errors carry their code; async ops are watched to the end", async () => {
   page.close();
 });
 
+test("watch shows progress messages and resolves a file result to its artifact", async () => {
+  const f = makeFrame(APP);
+  const page = f.connect("n-1");
+  const handle = {op: "export", run: "e".repeat(64), status: "RUNNING"};
+  const messages = [];
+  const done = f.ctx.StrataApp.watch(handle, (state) => messages.push(plain(state).message || plain(state).status));
+  const w1 = plain(await page.next());
+  page.port.postMessage({kind: "reply", id: w1.id, ok: true, value: {status: "RUNNING", message: "Waiting for the query to finish."}});
+  const w2 = plain(await page.next());
+  const artifact = {format: "csv", name: "result.csv", bytes: 12, text: "a,b\r\n1,2\r\n"};
+  page.port.postMessage({kind: "reply", id: w2.id, ok: true, value: {status: "SUCCEEDED", artifact}});
+  assert.deepEqual(plain(await done), artifact);
+  assert.deepEqual(messages, ["Waiting for the query to finish.", "SUCCEEDED"]);
+
+  const json = f.ctx.StrataApp.watch(handle);
+  const w3 = plain(await page.next());
+  page.port.postMessage({kind: "reply", id: w3.id, ok: true, value: {status: "SUCCEEDED", result: null}});
+  assert.equal(await json, null);                                   // a JSON null is a result, not a file
+  page.close();
+});
+
 test("params, theme and resize", async () => {
   const f = makeFrame(APP);
   const page = f.connect("n-1");

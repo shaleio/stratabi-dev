@@ -22,6 +22,13 @@ As in StrataBI core (the schemas, docs and design lint are byte-identical copies
   (`stratabi/themes/ag-grid/`), not cdn.jsdelivr.net.
 - New `data/docs/table_guide.txt`; the design guide's "Native, extended, embedded or standalone" section; design
   lint 1.14.0 warns on Enterprise-only grid options and on `raw_html` that rebuilds a table.
+- Found while building StrataLake's app (as in core):
+  - An optional `app.layout` (module schema 1.6.0) places the app tile beside native tiles on the module's own
+    page. Without it the page is the app alone.
+  - `watch` passes the module's progress message while a run goes on.
+  - `watch` returns a non-JSON result (CSV, Markdown, a file) as an `artifact` {format, name, bytes, text?}
+    instead of an error. `download` names the file by what was written.
+  - The route keeps the order of keys (Flask's `jsonify` sorted them).
 
 **Dashboard schema 1.12.0** — the renderer matches StrataBI 1.12: `@col[i]`, `split_by`,
 `transforms`, indicator scalars, bubble scaling, markdown `template`, table `column_defs[].format`,

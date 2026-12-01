@@ -150,7 +150,9 @@
         request("watch", {op: op, run: id}).then(function (state) {
           if (typeof onUpdate === "function") { try { onUpdate(state); } catch (error) { later(error); } }
           if (state && TERMINAL[state.status]) {
-            if (state.status === "SUCCEEDED") { resolve(state.result); }
+            // A JSON result resolves to the value; a file (CSV, Markdown, ...) to its artifact
+            // {format, name, bytes, text?}, which download(handle) saves.
+            if (state.status === "SUCCEEDED") { resolve(own.call(state, "result") ? state.result : state.artifact); }
             else {
               var error = new Error(String(state.message || "The run failed."));
               error.code = "failed";

@@ -40,6 +40,7 @@ module.
 
 from __future__ import annotations
 
+import copy
 import json
 import logging
 import os
@@ -280,8 +281,32 @@ def render_tile(tile: dict, dashboard_key: str | None, *, hidden_params=(), page
     return html.Div([frame, *hidden], className="sbi-html-app" + (" sbi-html-app-page" if page else ""))
 
 
+def is_app_tile(tile: Any) -> bool:
+    block = tile.get("block") if isinstance(tile, dict) else None
+    return isinstance(block, dict) and block.get("type") == BLOCK_TYPE
+
+
 def page_config(module: dict, module_id: str) -> dict:
-    """/dashboard/apps/<module_id> for an html_app: one tile that fills the page."""
+    """/dashboard/apps/<module_id> for an html_app. By default one tile that fills the page. With
+    `app.layout` (module schema 1.6.0), that layout: the app tile beside native tiles - an AG Grid table
+    that re-runs on a param the app sets, say. An html_app tile there that names no module_id is this
+    module's own app."""
+    app = module.get("app") if isinstance(module.get("app"), dict) else {}
+    layout = app.get("layout")
+    if isinstance(layout, list) and any(is_app_tile(t) for t in layout):
+        tiles = []
+        for tile in layout:
+            if not isinstance(tile, dict):
+                continue
+            tile = copy.deepcopy(tile)
+            if is_app_tile(tile):
+                if not isinstance(tile["block"].get("config"), dict):
+                    tile["block"]["config"] = {}
+                tile["block"]["config"].setdefault("module_id", module_id)
+            tiles.append(tile)
+        return {"id": module_id, "_dashboard_key": module_id, "name": module.get("label") or module_id,
+                "settings": module.get("settings") if isinstance(module.get("settings"), dict) else {},
+                "layout": tiles}
     return {
         "id": module_id,
         "_dashboard_key": module_id,
@@ -526,16 +551,69 @@ def _watch(tile, dashboard_key, session, run):
         raise AppError("That is not a run of this app.", 404, "unknown_run")
     status = str(state.get("status") or "").upper()
     if status in runner._ACTIVE:   # noqa: SLF001
-        return {"status": "RUNNING"}
+        # What the module last reported (its status writer's message), so the app can show progress.
+        out = {"status": "RUNNING", "message": str(state.get("message") or "")[:500]}
+        if state.get("updated_at"):
+            out["updated_at"] = str(state["updated_at"])[:40]
+        return out
     if status == "SUCCEEDED":
-        from stratabi.core.s3_loader import load_result_from_status
-        try:
-            result = load_result_from_status(state)
-        except Exception:  # noqa: BLE001
-            return {"status": "FAILED", "message": "The run finished but its result could not be read."}
-        return {"status": "SUCCEEDED", "result": result}
+        return {"status": "SUCCEEDED", **_finished(state)}
     return {"status": "FAILED" if status != "CANCELLED" else "CANCELLED",
             "message": str(state.get("message") or f"The run ended with status {status}.")[:2000]}
+
+
+# A finished run's result: JSON comes back as `result`; anything else (CSV, Markdown, HTML, a binary
+# file) as `artifact` {format, name, bytes, text?}, with its text when it is UTF-8 and small enough to
+# send. StrataApp.download(handle) saves it either way.
+MAX_TEXT_BYTES = MAX_RESPONSE_BYTES - 64 * 1024
+_FORMATS = {"application/json": "json", "text/csv": "csv", "text/markdown": "md", "text/x-markdown": "md",
+            "text/html": "html", "text/plain": "txt", "text/tab-separated-values": "tsv",
+            "application/vnd.apache.parquet": "parquet", "application/x-parquet": "parquet",
+            "application/pdf": "pdf", "image/png": "png", "image/jpeg": "jpg", "image/svg+xml": "svg"}
+_TEXT_FORMATS = {"csv", "md", "html", "txt", "tsv", "svg", "json"}
+
+
+def _artifact_format(content_type: str, key: str, state: dict) -> str:
+    mime = str(content_type or "").split(";", 1)[0].strip().lower()
+    if mime in _FORMATS:
+        return _FORMATS[mime]
+    declared = str(state.get("result_format") or "").lower()
+    ext = key.rsplit(".", 1)[-1].lower() if "." in key.rsplit("/", 1)[-1] else ""
+    return declared or ext or "bin"
+
+
+def _finished(state: dict) -> dict:
+    from stratabi.core.s3_loader import get_system_bucket, s3
+
+    key = str(state.get("result_s3_key") or "")
+    if not key:
+        return {"result": None}
+    try:
+        obj = s3.get_object(Bucket=state.get("system_bucket") or get_system_bucket(), Key=key)
+    except Exception as exc:  # noqa: BLE001 - no object: the run succeeded and wrote nothing
+        log.info("html_app: a finished run has no readable result (%s)", type(exc).__name__)
+        return {"result": None}
+    size = int(obj.get("ContentLength") or 0)
+    fmt = _artifact_format(obj.get("ContentType"), key, state)
+    name = os.path.basename(key) or "result"
+    if fmt != "json" and name.endswith(".json"):
+        name = name[:-len(".json")] + f".{fmt}"          # a module wrote CSV / Markdown to result.json
+    artifact = {"format": fmt, "name": name, "bytes": size}
+    if size > MAX_TEXT_BYTES or (fmt not in _TEXT_FORMATS and fmt != "bin"):
+        return {"artifact": artifact}
+    raw = obj["Body"].read(MAX_TEXT_BYTES + 1)
+    if len(raw) > MAX_TEXT_BYTES:
+        return {"artifact": {**artifact, "bytes": max(size, len(raw))}}
+    if fmt in ("json", "bin"):
+        try:
+            return {"result": json.loads(raw.decode("utf-8"))}
+        except (UnicodeDecodeError, ValueError):
+            fmt = "txt" if fmt == "json" else fmt
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return {"artifact": {**artifact, "format": fmt}}
+    return {"artifact": {**artifact, "format": "txt" if fmt == "bin" else fmt, "bytes": len(raw), "text": text}}
 
 
 def _download(tile, dashboard_key, session, run, filename):
@@ -546,24 +624,41 @@ def _download(tile, dashboard_key, session, run, filename):
     if state is None or str(state.get("status") or "").upper() != "SUCCEEDED" or not state.get("result_s3_key"):
         raise AppError("That run has no artifact to download (yet).", 404, "unknown_run")
     key = str(state["result_s3_key"])
-    name = FILENAME_RE.sub("_", str(filename or ""))[:120].strip(" .") or os.path.basename(key) or "artifact"
+    bucket = state.get("system_bucket") or get_system_bucket()
+    name = FILENAME_RE.sub("_", str(filename or ""))[:120].strip(" .")
+    if not name:
+        # No name from the app: the key's, with the extension of what was written (a module that writes
+        # CSV to result.json gets result.csv).
+        name = os.path.basename(key) or "artifact"
+        if name.endswith(".json"):
+            try:
+                fmt = _artifact_format(s3.head_object(Bucket=bucket, Key=key).get("ContentType"), key, state)
+            except Exception:  # noqa: BLE001
+                fmt = "json"
+            if fmt != "json":
+                name = name[:-len(".json")] + f".{fmt}"
     url = s3.generate_presigned_url(
         "get_object",
-        Params={"Bucket": state.get("system_bucket") or get_system_bucket(), "Key": key,
+        Params={"Bucket": bucket, "Key": key,
                 "ResponseContentDisposition": f'attachment; filename="{name}"'},
         ExpiresIn=300,
     )
     return {"url": url}
 
 
+def response_body(payload: dict) -> str:
+    """The bridge's JSON with every object's keys in the order the module wrote them (Flask's jsonify
+    sorts them, which loses a JSON Schema's property order or a record's column order)."""
+    return json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False, default=str)
+
+
 def install(server) -> None:
     """Register POST /_strata/app/op on the Flask server."""
-    from flask import jsonify, request
+    from flask import request
 
     def app_op():
         payload, status = handle(request)
-        response = jsonify(payload)
-        response.status_code = status
+        response = server.response_class(response_body(payload), status=status, mimetype="application/json")
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response

@@ -5,7 +5,7 @@
     "stratabi/data/schemas/dashboard.schema.json": "b8784610635ad8f749fcdbbedbdaf27ddfe96cd0002a1bfbdd9df65e0f8b1fd2",
     "stratabi/data/docs/llm_contract.txt": "e04263c385c4f4f66037e89d1dcaf749aee91e1d05d58546a597cf94871578b7",
     "stratabi/data/docs/design_guide.txt": "d2bb1e66c82dcf07d1490b22eb8d09de7017fed8b211e6c7826ba946ccb405ad",
-    "stratabi/data/docs/module_guide.txt": "ed430abe432ad518780245b1f12f4208bc3db1153ffe1eb4f1455b7f0eafe04c",
+    "stratabi/data/docs/module_guide.txt": "0ee61166f9e32209349f76e4ca4cbbca3081feb97555a48c643ac5f785a547a0",
     "stratabi/data/docs/table_guide.txt": "35561d23bd247685cf0a673531955aed970e0833e483325a0cb78527dbc76cad",
     "stratabi/data/docs/dashboard_digest.txt": "51cfd2734f047bd21db3337bacdd46001c76bb28a5c1bbf9c6e90e9e8f326f3b",
     "stratabi/core/design_lint.py": "9550400fec346e72b071d61a62a0defe5b1fad5ffd119f080a4674a78ad7d3c8",

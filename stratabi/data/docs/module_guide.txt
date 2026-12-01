@@ -123,10 +123,16 @@ MODULE GUIDE — building a StrataBI module: Python Lambdas, OpenTofu, pages, HT
     blocks/app/  the front end, packaged like a block (section 5) with "kind": "app" in block.json and
                  the entry app.entry names ("index.html"); scripts and styles bundled, nothing fetched.
   StrataBI shows it as one tile filling /dashboard/apps/<id>, or on any dashboard as
-  {"type": "html_app", "config": {"module_id": "<id>", "params": ["run"]}}. The frame has a null origin
-  and no network; window.StrataApp is its only way out:
+  {"type": "html_app", "config": {"module_id": "<id>", "params": ["run"]}}. To put native tiles beside
+  the app on its own page (a results table that re-runs on the app's "run" param), give "app" a "layout":
+  a dashboard layout with the app tile in it ({"type": "html_app", "config": {"params": ["run"]}}; the
+  module_id defaults to this module) and the tiles that list "run" in triggered_by. The frame has a null
+  origin and no network; window.StrataApp is its only way out:
     call(op, args)            sync: the op's JSON result; async: a handle {op, run, status}
-    watch(handle, onUpdate?)  the async run's JSON result once it SUCCEEDED (rejects when it FAILED)
+    watch(handle, onUpdate?)  the async run's result once it SUCCEEDED (rejects when it FAILED);
+                              onUpdate sees each state, with the module's progress message while it
+                              runs. A JSON result resolves to the value; a file written with its own
+                              Content-Type (text/csv, text/markdown, ...) to {format, name, bytes, text?}
     setParam(name, value) / onParam(name, fn)   the page's inputs (and the tile's own config.params)
     download(handle, filename?)  the run's artifact (needs the download permission)
     navigate("/dashboard/...") StrataBI paths only · openExternal(url) https, open_external_hosts only
@@ -135,7 +141,8 @@ MODULE GUIDE — building a StrataBI module: Python Lambdas, OpenTofu, pages, HT
   (status_context with actor and actor_verified; the identity assertion when the handoff is on) plus
   "app": {"op": "<op>", "args": {...}}; event.tile.id is the app tile's id. Dispatch on app.op, write the
   JSON result to status_context.result_s3_key (result_format json), return {"status": "SUCCEEDED"}; an
-  async op reports through the status writer as an async tile does. A sync result is at most 1 MB.
+  async op reports through the status writer as an async tile does (its message is what watch shows
+  while the run goes on). A sync result is JSON, at most 1 MB; keys keep the order you wrote them in.
   args are a JSON object checked against input_schema before your Lambda runs; still check what you
   act on. StrataBI refuses a call without sign-in, from another site, with a tile it did not issue, for a
   viewer without access to the module, for an op app.operations does not list, with invalid args, or

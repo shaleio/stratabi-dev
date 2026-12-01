@@ -1245,10 +1245,16 @@ def _load_dashboard_config(pathname, dashboard_key, active_page_id, search, _ref
             # An embedded app (module schema 1.6.0): one tile that fills the page - no toolbar, no title
             # row, the module's surface behind it (card_style match), the viewport's height.
             cfg = html_app.page_config(module, module.get("module_id") or module_id)
-            cfg["_module_ui"] = {**_module_ui(module), "show_refresh": False, "show_status": False,
-                                 "card_style": "match"}
-            cfg["layout"] = _apply_card_style(cfg["layout"], "match")
-            return cfg, hidden_module_controls()
+            if cfg.get("_html_app_page"):
+                cfg["_module_ui"] = {**_module_ui(module), "show_refresh": False, "show_status": False,
+                                     "card_style": "match"}
+                cfg["layout"] = _apply_card_style(cfg["layout"], "match")
+                return cfg, hidden_module_controls()
+            # app.layout: the app tile beside native tiles, rendered like an app module's page (the
+            # module's own ui settings: card style, Refresh / Status).
+            cfg["_module_ui"] = _module_ui(module)
+            cfg["layout"] = _apply_card_style(cfg["layout"], cfg["_module_ui"]["card_style"])
+            return resolve_sources_in_config(cfg), hidden_module_controls()
 
         if module_type != "multi_page_app":
             module_config_id = module.get("module_id") or module_id
