@@ -10,7 +10,7 @@ output is shown so you can tell whether a step worked.
 
 StrataBI is a business-intelligence runtime you own and run. Dashboards are **declarative JSON**
 validated against a published JSON Schema (`stratabi/data/schemas/dashboard.schema.json`,
-schema 1.13.0) and rendered with Dash/Plotly. In a full install, tiles get their data from
+schema 1.14.0) and rendered with Dash/Plotly. In a full install, tiles get their data from
 **Athena** queries, **Lambda** modules, or **S3** objects in the customer's own AWS account.
 
 The **Developer Edition** in this repo is the free local runtime: a Python process on
@@ -79,7 +79,7 @@ Check the install (about 15 s):
 
 ```bash
 python -m pytest -q
-# -> about 1,200 passed, a few skipped, 0 failed (1204 passed, 7 skipped on Windows with Node.js)
+# -> about 1,200 passed, a few skipped, 0 failed (1207 passed, 7 skipped on Windows with Node.js)
 #    Skips are tests that need something optional: the real numpy/pandas (the unit suite stubs
 #    them; Shaleio runs those files in the app image), Hypothesis, Playwright, or Node.js on the
 #    PATH (browser-side scripts). Any count with 0 failed is a pass.
@@ -135,13 +135,13 @@ The three checks to run on every dashboard you write, in this order:
 ```bash
 stratabi validate my-dashboards/            # JSON Schema: every error, with its path
 # -> ok       my-dashboards/hello.json
-#    dashboard schema 1.13.0: 1 valid, 0 invalid          (exit 0; exit 1 if any are invalid)
+#    dashboard schema 1.14.0: 1 valid, 0 invalid          (exit 0; exit 1 if any are invalid)
 #    an error reads:  invalid  my-dashboards/bad.json
 #                              layout/0/block/type: 'markdwn' is not one of: plotly, plotly_resampler, ...
 #                              layout/0/position/width: 14 is greater than the maximum of 12
 stratabi lint my-dashboards/                # design review: score and the fix for each finding
 # -> 100/100  my-dashboards/hello.json
-#    design lint 1.12.0: 0 error(s), 0 warning(s)          (--all adds polish notes, --strict fails on warnings)
+#    design lint 1.14.0: 0 error(s), 0 warning(s)          (--all adds polish notes, --strict fails on warnings)
 stratabi preview my-dashboards/             # then look at it
 ```
 
