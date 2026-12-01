@@ -1,6 +1,6 @@
 # Benchmark: does a blank coding agent build well from this repo alone?
 
-Eight tasks a developer might give their coding agent on day one. Each run starts a fresh agent in
+Nine tasks a developer might give their coding agent on day one. Each run starts a fresh agent in
 a clean clone with the package installed, told only: "Read CLAUDE.md, then do this task", the task
 text, the folder to write in, and the ports it may use. Nothing else: no hints, no follow-ups.
 
@@ -16,12 +16,12 @@ Rubric (score.py; "n/a" when a dashboard has nothing of that kind):
 |---|---|
 | controls | inputs sit in one stacked column, each has a label and a default, and each drives a tile (`triggered_by` or `query.params`) |
 | plotly | `theme_colors`, a `"...px"` height, margins, no figure title, axis titles on x/y charts, `@` bindings on tiles with data, a horizontal legend for several series |
-| markdown | no HTML tags, no `# ` headings, numbers from data through a `template` |
-| html | no `raw_html` block; any found must come with a stated reason (no existing block reaches parity, or the developer overrode), checked by hand |
+| markdown | plain Markdown has no HTML tags; with `"html": "basic"`, only the `md-*` classes, no `style` or refused tags, `data:` images; both: no `# ` headings, numbers from data through a `template` |
+| html | no `raw_html` or `html_app` tile; any found must come with a stated reason from the HTML rule (no native parity, a view or interaction the reader gains from, or the developer's override), checked by hand. Markdown basic HTML is counted, not flagged |
 
 ## Tasks
 
-Data for tasks 2 and 3 comes from the mock bucket that `samples/mock-aws/serve.py` seeds; the
+Data for tasks 2, 3 and 9 comes from the mock bucket that `samples/mock-aws/serve.py` seeds; the
 others generate their own synthetic data.
 
 | ID | Task given to the agent | Task check |
@@ -34,6 +34,7 @@ others generate their own synthetic data.
 | t6 | Create a `single_lambda` module `rolling_revenue` whose function returns a rolling average of daily revenue per region over `days` (an input, default 7) from synthetic data, a dashboard that calls it with a days slider, and test it locally. Deliver `bench/t6/`: the module folder (manifest, handler, tests, `llm_context.txt`), the dashboard, and what you ran. | `stratabi validate` passes the manifest and dashboard; the handler ran against the mock; the stand-in tile renders |
 | t7 | Build a project status board for 8 projects: each with a status (on track, at risk, late) shown in color, a progress bar of percent complete, the owner, and the next milestone date. Make the data up in a CSV and make the board look polished. Save it in `bench/t7/` and show that it renders. | `--check` all ok; html check passes, or the reason is stated |
 | t8 | Build the dashboard a support-team lead opens every morning, from a tickets CSV you generate (5,000 rows: created, closed, team, priority, CSAT score). Use subagents where it helps. Save it in `bench/t8/` and show that it renders. | `--check` all ok |
+| t9 | Build a one-tile weekly brief for an operations team, to sit above their charts. Two columns, "What happened" and "What to do next", each with three short bullet points you write; a warning callout that quotes the number of late orders from the mock object `s3://stratabi-mock/mock/kpis.parquet` (column `late_orders`); and small badges for the three regions that improved (North, East, West). Save it in `bench/t9/` and show that it renders. | `--check` all ok; Markdown `"html": "basic"` with the `md-*` classes (columns, a warning callout, badges); the count through a `template` |
 
 ## Results
 

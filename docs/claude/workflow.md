@@ -12,6 +12,8 @@ Before starting anyone, write the plan yourself, in a scratch file the subagents
 - every tile: `id`, title, block type, and the **columns it binds** (`@month`, `{revenue:,.0f}`,
   `column_defs` fields), with names and types;
 - the inputs: `input_id`, default value, and which tiles they drive;
+- every tile's pattern (design guide, section 0b): Reuse, unless you can say in one line why a
+  native block cannot reach parity or what the extension adds for the reader;
 - where each tile's data comes from: a file in `my-data/`, a DuckDB query, an Athena table, a
   module function.
 
@@ -36,18 +38,32 @@ Subagents start with no context: each brief says the goal, the plan path, which 
 and `stratabi design ...` outputs to read, the files it may write, the ports it may use (servers
 collide otherwise), and what to report. Ask for findings, not narration.
 
-## 3. Merge, then check
+## 3. Merge, adjudicate, check
 
 1. Assemble the fragments into one dashboard file yourself.
-2. Run the checker (or the commands yourself): `stratabi validate` without errors, `stratabi lint`
+2. **Design adjudicator (suggested).** Start one more subagent that sees only the assembled draft,
+   the plan file and the public guides (`stratabi design guide`, its section 0b and checklist;
+   `stratabi design table`; `stratabi design digest`), not your reasoning, so it judges the result
+   rather than the intent. Ask it to rule on every tile that is not native (Markdown with
+   `"html": "basic"`, `raw_html`, a custom block, an `html_app`): **keep** with the reason from the
+   HTML rule (no native parity, a view or interaction the reader gains from, or the developer's
+   explicit override), or **replace** with the native block and config that reaches parity (a
+   table with `cellClassRules` instead of an HTML table, a Plotly indicator instead of a drawn
+   gauge, plain Markdown where the HTML only restyles). Ask it also to flag native tiles that miss
+   what the guide asks for: inputs not wired, numbers typed in, unformatted columns. It edits
+   nothing and returns one line per tile. Apply its rulings, or tell the developer where you
+   disagree and why.
+3. Run the checker (or the commands yourself): `stratabi validate` without errors, `stratabi lint`
    without warnings, and `serve.py --check` (or a browser) with every tile `ok`.
-3. Send each failure back to the role that owns the file, with the exact message. Repeat until all
+4. Send each failure back to the role that owns the file, with the exact message. Repeat until all
    three pass.
 
-Report to the developer what each check showed and what you could not check (Athena SQL and
-deployed modules can only run in section 7 of CLAUDE.md).
+Report to the developer what each check showed, the pattern of every non-native tile with its
+one-line reason, and what you could not check (Athena SQL, installed custom blocks, `html_app`
+modules and deployed Lambdas can only run in section 7 of CLAUDE.md).
 
 ## When not to split
 
 A single tile, a fix to one file, or a question about the schema: do it yourself. Subagents pay
-for their own context; spend them where roles really run side by side.
+for their own context; spend them where roles really run side by side. The adjudicator is worth
+its cost whenever a draft has a non-native tile, even a small one.

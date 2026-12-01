@@ -23,7 +23,8 @@
         "config": {
           "content": [
             "## Mock Renderer Features",
-            "One million points drawn as 2,000 (zoom in and the visible window redraws in full detail), block types filled from S3 artifacts, and the load modes: `load_once`, `manual` (press ▷), and `interval` (re-reads every 10 s; see the timestamp). Every object comes from the mock S3 on this machine. Synthetic data."
+            "One million points drawn as 2,000 (zoom in and the visible window redraws in full detail), block types filled from S3 artifacts, and the load modes: `load_once`, `manual` (press ▷), and `interval` (re-reads every 10 s; see the timestamp). Every object comes from the mock S3 on this machine. Synthetic data.",
+            "The HTML tile shows the `raw_html` block reading an HTML report from S3; in your own dashboards use it only when no native block reaches parity. The last tile is Markdown with `\"html\": \"basic\"`: columns, a callout and badges, sanitized, with nothing that executes."
           ]
         }
       }
@@ -270,6 +271,53 @@
         "config": {
           "template": "### {orders_ytd:,}\nOrders this year, re-read every 10 s",
           "content": "…"
+        }
+      }
+    },
+    {
+      "id": "md_basic",
+      "title": "Markdown with basic HTML",
+      "position": {
+        "row": 4,
+        "order": 0,
+        "width": 12
+      },
+      "card": {
+        "color": "primary",
+        "outline": true
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "html": "basic",
+          "content": [
+            "<div class=\"md-cols-2\">",
+            "<div>",
+            "",
+            "### What it is",
+            "Opt in per block with `\"html\": \"basic\"`. Layout and color come only from the `md-*` classes; there is no `style`, and nothing executes.",
+            "",
+            "</div>",
+            "<div>",
+            "",
+            "### Status",
+            "<span class=\"md-badge\">sanitized</span> <span class=\"md-badge\">no scripts</span> <span class=\"md-badge\">theme colors</span>",
+            "",
+            "</div>",
+            "</div>",
+            "",
+            "<div class=\"md-callout-info\">",
+            "",
+            "Use it for formatting a plain note cannot do: columns, callouts, badges, a collapsible section.",
+            "",
+            "</div>",
+            "",
+            "<details><summary>More</summary>",
+            "",
+            "A `<details>` section folds away detail the reader may not need.",
+            "",
+            "</details>"
+          ]
         }
       }
     }

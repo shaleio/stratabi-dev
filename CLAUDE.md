@@ -65,10 +65,10 @@ Check the install (about 15 s):
 
 ```bash
 python -m pytest -q
-# -> 206 passed, 3 skipped
-#    The 3 always skip here: the suite swaps numpy/pandas for stubs, and those files test the
-#    real libraries (Shaleio runs them in the app image). Without Node.js on the PATH, 3 more skip
-#    (they test browser-side scripts): 203 passed, 6 skipped. Both results are a pass.
+# -> about 1,200 passed, a few skipped, 0 failed (1204 passed, 7 skipped on Windows with Node.js)
+#    Skips are tests that need something optional: the real numpy/pandas (the unit suite stubs
+#    them; Shaleio runs those files in the app image), Hypothesis, Playwright, or Node.js on the
+#    PATH (browser-side scripts). Any count with 0 failed is a pass.
 stratabi --help
 # -> lists: demo, dashboards, validate, preview, lint, design
 ```
@@ -139,29 +139,52 @@ it before writing or changing any dashboard; do not work from memory of other BI
 ```bash
 stratabi design guide         # how a finished dashboard looks (read all of it, every time)
 stratabi design digest        # every dashboard field, in about 60 lines
+stratabi design table         # the table block: what AG Grid 35.3 Community does, as table config
 stratabi design examples      # reference dashboards: fleet_explorer, order_explorer, support_monitor
 stratabi design examples order_explorer   # print one and copy its patterns
 stratabi design contract      # the full dashboard contract, when the digest is not enough
 stratabi design module        # modules: the Lambda contract, manifest, infrastructure (docs/claude/modules.md)
 ```
 
-The guide covers what makes a dashboard look finished: page skeletons and rows that fill 12 columns,
-**controls** (one stacked rail, compact groups with an Apply row, how inputs are wired to the tiles
-they drive), **live KPI cards** (markdown templates or a Plotly indicator, never typed numbers),
-**Plotly** charts (`theme_colors`, heights, axis titles and formats, `split_by`, transforms, which
-chart for which question), formatted tables, card colors, **Markdown notes** beside charts, refresh,
-and a checklist to run before you answer. The same files are at `stratabi/data/docs/` if you prefer
-to read them directly. Rules they do not spell out:
+The guide covers what makes a dashboard look finished: which **pattern** to use (its section 0b),
+page skeletons and rows that fill 12 columns, **controls** (one stacked rail, compact groups with an
+Apply row, how inputs are wired to the tiles they drive), **live KPI cards** (markdown templates or
+a Plotly indicator, never typed numbers), **Plotly** charts (`theme_colors`, heights, axis titles
+and formats, `split_by`, transforms, which chart for which question), formatted tables, card
+colors, **Markdown notes** beside charts, refresh, and a checklist to run before you answer. The
+table guide says what the table block's grid can do (sorting, filters, pinning, sizing, wrapping,
+status colors with `cellClassRules`, tooltips, pagination) and which grid options are Enterprise-only
+and do nothing here. The same files are at `stratabi/data/docs/` if you prefer to read them directly.
 
-- **Use the existing blocks, not HTML.** Plotly, markdown, table, image and the input blocks cover
-  charts, KPIs, text, lists, gauges, progress bars, status colors (card `color`, table cell formats) and
-  formatted numbers. Use a `raw_html` block only when no existing block can reach parity with what
-  is needed, or when the developer explicitly overrides that choice, and say which of the two
-  applies. Styling alone is never a reason.
-- **Clean Markdown.** Plain Markdown only, no HTML tags (`<br>`, `<span>`, `<div>`): a blank line
-  or a list instead. Tile `title`s already head each card, so start text at `###` (or `##` for the
-  intro tile) and keep a note to a few sentences or a short list. Numbers that come from data go
-  through a `template` (`"{revenue:,.0f}"`), never typed in.
+**Choose the pattern before you build** (design guide, section 0b): **Reuse** the native blocks
+(Plotly, the AG Grid table, Markdown, image, the inputs) whenever they reach parity; **Extend** with
+Markdown basic HTML, a custom block or inline `raw_html`; **Embed** an application as an `html_app`
+module; **Externalize** a runtime StrataBI cannot host as a `standalone_service`. Start native, and
+check the table guide and Plotly's trace types before deciding they cannot do it. The HTML rule:
+
+> Use an HTML extension when the existing blocks cannot reach parity, when it adds a view or
+> interaction they cannot offer and the reader gains from it, or when the developer explicitly
+> overrides the choice. Never use one to restyle or rebuild what a native block already does. Say
+> which reason applies.
+
+For formatting, Markdown basic HTML comes before `raw_html`; once the same `raw_html` is used twice,
+make it a custom block. Whenever the choice is not native, say which pattern and why, in one line, in
+your reply to the developer. In this edition: Markdown basic HTML and inline `raw_html` (always in a
+sandboxed frame; there are no permissions here) render locally; custom blocks and `html_app` modules
+are installed in the AWS data plane, so they need section 7.
+
+Rules the guides do not spell out:
+
+- **Markdown, plain or basic HTML.** By default a markdown block is plain Markdown and any tag shows
+  as text. Add `"html": "basic"` to its `config` only where layout or emphasis helps the reader:
+  two or three columns, a callout, a badge, a `<details>` section, a table with merged cells.
+  It is sanitized and nothing in it executes. Layout and color go only through the `md-*` classes
+  (`md-cols-2`, `md-cols-3`, `md-callout-info`, `md-callout-warn`, `md-callout-ok`, `md-callout-bad`,
+  `md-badge`, `md-muted`, `md-center`, `md-right`, `md-accent`): no `style`, no other classes, no
+  scripts or forms. Images only as `data:` URIs (PNG, JPEG, GIF, WebP); links only `http`, `https`
+  and `mailto`. Tile `title`s already head each card, so start text at `###` (or `##` for the intro
+  tile), keep a note to a few sentences or a short list, and put numbers that come from data through
+  a `template` (`"{revenue:,.0f}"`; values are HTML-escaped), never typed in.
 - **A time slider is Plotly's.** To let the reader zoom or pan a time axis, use the figure's own
   `"xaxis": {"rangeslider": {"visible": true}}` (and `rangeselector` buttons): it runs in the
   browser with no new query. An `input_range` is for a value that changes what the query returns
@@ -185,7 +208,8 @@ modules are the ones in the developer's account. Never invent them; ask the deve
 
 **Bigger jobs: work in parallel.** For a dashboard of more than a handful of tiles, a module with
 pages, or a performance test, split the work across subagents (data, tiles, checks) as
-`docs/claude/workflow.md` describes, then merge and check.
+`docs/claude/workflow.md` describes, then merge and check. When a draft has a non-native tile, the
+same guide suggests a design-adjudicator subagent that rules keep or replace on it.
 
 The full schema is `stratabi/data/schemas/dashboard.schema.json`. Public docs, one page each:
 `https://shaleio.com/docs/<page>` for `dashboard-json`, `tiles`, `blocks`, `exec-types`, `inputs`,
@@ -277,12 +301,14 @@ account), **AWS** = section 7.
 | Grid layout, stacks (one column of tiles), portrait overrides, `hide_on` | `position.row/order/width/stack/portrait/hide_on` | static |
 | Cards: color, outline, no header, invisible card, border, "Updated" timestamp | `card.color/outline/show_header/visible/border/timestamp` | static, mock |
 | `markdown`: literal content, or a **template** filled from the first row of the tile's data | `config.content`, `config.template: "### {revenue:,.0f}"` | static, mock |
+| Markdown basic HTML: columns, callouts, badges, `<details>`, merged-cell tables (sanitized, nothing executes) | `config.html: "basic"`, the `md-*` classes | static, mock |
 | `plotly`: any Plotly figure; `"@col"` binds a column, `"@col[0]"` one value | `config.figure`, `theme_colors: true` | static, mock |
 | One trace per entity, Plotly transforms run by StrataBI | `split_by`, `transforms: filter / aggregate / sort / groupby` | mock |
 | Live KPI with delta | Plotly `indicator` with `"value": "@col"` | mock |
 | 1,000,000-point series drawn as 2,000, redrawn in detail on zoom | `plotly_resampler` (also automatic for plain `plotly` lines over 200,000 points) | mock |
-| `table`: AG Grid with formatted columns, sorting, paging, download button | `column_defs[].format: currency / percent / date / ...`, `artifact.download` | mock |
-| `image`, `raw_html` (sandboxed iframe) from literal content or an S3 artifact | `config.src`, `config.html` | static, mock |
+| `table`: AG Grid 35.3 Community with formatted columns, sorting, filters, pinning, status colors, tooltips, paging, download button (`stratabi design table`) | `column_defs[].format: currency / percent / date / ...`, `cellClassRules`, `artifact.download` | mock |
+| `image`, inline `raw_html` (sandboxed iframe) from literal content or an S3 artifact | `config.src`, `config.html` | static, mock |
+| Custom blocks (installed, hash-checked, no network) and embedded apps | `raw_html` `config.extension`, the `html_app` block | AWS |
 | Load modes: once, manual with ▷ and a placeholder, every N seconds, every event | `load.mode: load_once / manual / interval / always`, `controls`, `placeholder` | mock |
 | Inputs: dropdown / radio / checklist, slider, text | `input_select`, `input_range`, `input_text` | static (they render) |
 | Inputs that re-run tiles: Athena SQL `:params`, Lambda `inputs`, `triggered_by`, `keep_previous` | `query.params`, `load.mode: "input"` | AWS |

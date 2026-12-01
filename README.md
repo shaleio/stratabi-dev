@@ -129,8 +129,8 @@ stratabi dashboards ls
 stratabi dashboards rm my-dashboard
 ```
 
-Before pushing, check how finished a dashboard looks — the same design review every StrataBI AI
-surface uses, offline (rows that fill the grid, KPI cards instead of tables, formatted table
+Before pushing, check how finished a dashboard looks — the same design review StrataBI itself
+uses, offline (rows that fill the grid, KPI cards instead of tables, formatted table
 columns, controls in one stacked column, notes in their chart's card color):
 
 ```bash

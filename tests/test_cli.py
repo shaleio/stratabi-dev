@@ -65,6 +65,14 @@ def _write(path, doc):
     return path
 
 
+def test_design_prints_every_packaged_guide():
+    for what, first in (("guide", "DESIGN GUIDE"), ("digest", "DASHBOARD CONTRACT"), ("table", "TABLE GUIDE"),
+                        ("module", "MODULE GUIDE")):
+        r = _run("design", what)
+        assert r.returncode == 0, (what, r.stderr)
+        assert r.stdout.startswith(first), (what, r.stdout[:80])
+
+
 def test_validate_passes_the_bundled_samples():
     r = _run("validate", str(SAMPLES))
     assert r.returncode == 0, r.stdout + r.stderr

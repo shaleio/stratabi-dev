@@ -9,8 +9,10 @@ warning counts, and four rubric checks, each "pass", "FAIL (<why>)" or "n/a":
   controls  inputs in one stacked column, each labelled, with a default, and driving a tile
   plotly    theme_colors, a string height, margins, no figure title, axis titles on x/y charts,
             columns bound with "@" when the tile has data, a horizontal legend for several series
-  markdown  no HTML tags, no "# " top-level headings, data numbers through a template
-  html      no raw_html block (any found is listed: each needs a stated reason, checked by hand)
+  markdown  plain: no HTML tags; "html": "basic": only md-* classes, no style or refused tags,
+            data: images; both: no "# " headings, data numbers through a template
+  html      no raw_html or html_app tile (any found is listed: each needs a stated reason, checked
+            by hand); Markdown basic HTML is counted, not flagged
 
 Module manifests (module.json) get a schema check only. Exit 0 always: this reports, it does not gate.
 """
@@ -102,6 +104,28 @@ def check_plotly(tiles: list) -> str:
     return "pass" if not problems else "FAIL (" + "; ".join(problems[:4]) + ")"
 
 
+_MD_CLASS = re.compile(r"^md-(cols-2|cols-3|callout-(info|warn|ok|bad)|badge|muted|center|right|accent)$")
+_REFUSED_TAG = re.compile(r"<\s*(script|style|iframe|frame|object|embed|form|input|select|textarea|button|svg|"
+                          r"math|link|meta|base|template|noscript)\b", re.I)
+
+
+def _basic_html_problems(tid, text) -> list:
+    """Markdown with "html": "basic": only the md-* classes, no style or handlers, data: images only."""
+    out = []
+    if re.search(r"\sstyle\s*=", text, re.I):
+        out.append(f"{tid}: style attribute (use the md-* classes)")
+    if re.search(r"\son[a-z]+\s*=", text, re.I) or _REFUSED_TAG.search(text):
+        out.append(f"{tid}: tag or attribute basic HTML refuses")
+    for classes in re.findall(r"class\s*=\s*[\"']([^\"']*)[\"']", text, re.I):
+        bad = [c for c in classes.split() if not _MD_CLASS.match(c)]
+        if bad:
+            out.append(f"{tid}: class {bad[0]!r} is not an md-* class")
+    for src in re.findall(r"<img[^>]*\ssrc\s*=\s*[\"']([^\"']*)", text, re.I):
+        if not src.startswith("data:image/"):
+            out.append(f"{tid}: image not a data: URI")
+    return out
+
+
 def check_markdown(tiles: list, findings: list) -> str:
     notes = [t for t in tiles if t.get("block", {}).get("type") == "markdown"]
     if not notes:
@@ -110,8 +134,10 @@ def check_markdown(tiles: list, findings: list) -> str:
     for t in notes:
         cfg = t["block"].get("config", {})
         text = _text(cfg.get("content")) + "\n" + _text(cfg.get("template"))
-        if _HTML_TAG.search(text):
-            problems.append(f"{t.get('id')}: HTML tag in Markdown")
+        if cfg.get("html") == "basic":
+            problems += _basic_html_problems(t.get("id"), text)
+        elif _HTML_TAG.search(text):
+            problems.append(f"{t.get('id')}: HTML tag in plain Markdown (shown as text; opt in with \"html\": \"basic\")")
         if _H1.search(text):
             problems.append(f"{t.get('id')}: '# ' heading")
     for f in findings:
@@ -121,8 +147,15 @@ def check_markdown(tiles: list, findings: list) -> str:
 
 
 def check_html(tiles: list) -> str:
-    html = [t.get("id") for t in tiles if t.get("block", {}).get("type") == "raw_html"]
-    return "pass" if not html else f"REVIEW ({len(html)} raw_html: {', '.join(map(str, html))})"
+    """raw_html and html_app tiles need a stated reason (checked by hand); Markdown basic HTML is the
+    preferred Extend for formatting and is only counted."""
+    html = [t.get("id") for t in tiles if t.get("block", {}).get("type") in ("raw_html", "html_app")]
+    basic = sum(1 for t in tiles if t.get("block", {}).get("type") == "markdown"
+                and (t["block"].get("config") or {}).get("html") == "basic")
+    note = f" ({basic} Markdown basic HTML)" if basic else ""
+    if not html:
+        return "pass" + note
+    return f"REVIEW ({len(html)} raw_html/html_app: {', '.join(map(str, html))}){note}"
 
 
 def score_dashboard(doc: dict) -> dict:

@@ -114,8 +114,9 @@ def _build_parser() -> argparse.ArgumentParser:
     lint.add_argument("--strict", action="store_true", help="Exit 1 on warnings as well as errors.")
 
     design = sub.add_parser("design", help="Print the design guide, the compact dashboard contract, the module "
-                                           "guide, or a reference dashboard (for you or your coding agent).")
-    design.add_argument("what", choices=["guide", "digest", "contract", "module", "examples"])
+                                           "guide, the table guide (AG Grid), or a reference dashboard (for you "
+                                           "or your coding agent).")
+    design.add_argument("what", choices=["guide", "digest", "contract", "module", "table", "examples"])
     design.add_argument("name", nargs="?", help="With 'examples': the example to print.")
     return p
 
@@ -568,7 +569,7 @@ def _design(args) -> int:
         print(gallery.joinpath(args.name + ".json").read_text(encoding="utf-8"))
         return 0
     name = {"guide": "design_guide.txt", "digest": "dashboard_digest.txt", "contract": "llm_contract.txt",
-            "module": "module_guide.txt"}[args.what]
+            "module": "module_guide.txt", "table": "table_guide.txt"}[args.what]
     print(docs.joinpath(name).read_text(encoding="utf-8"))
     return 0
 
