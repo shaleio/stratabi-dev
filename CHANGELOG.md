@@ -71,7 +71,7 @@ As in StrataBI core (the schemas, docs and design lint are byte-identical copies
 and the slider trigger fix.
 
 ### Added
-- `stratabi lint <file|dir>` — the design review every StrataBI AI surface uses, offline;
+- `stratabi lint <file|dir>` — StrataBI's own design review, offline;
   `stratabi design guide|digest|contract|module|examples` — the design guide, compact contract,
   module guide and reference dashboards, for you or your own coding agent.
 - The samples follow the design guide (live KPI cards, theme colors) and lint 100.
@@ -134,7 +134,7 @@ and the slider trigger fix.
 
 ### Not in this edition (unchanged)
 - Sign-in verification (`auth_mode`, ALB / JWT tokens), RBAC, the `?dev=` developer preview and
-  block drafts (Enterprise StrataDev), public-demo mode, git-registered dashboards.
+  block drafts (StrataForge, in Enterprise), public-demo mode, git-registered dashboards.
   `tests/test_edition_boundary.py` now checks for these, and that the data plane creates no
   Enterprise registries or hosting resources.
 

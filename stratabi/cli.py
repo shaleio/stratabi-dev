@@ -339,7 +339,7 @@ def _dashboards(args) -> int:
 
 
 def _lint(args) -> int:
-    """The design lint every StrataBI AI surface reviews its dashboards with: what makes a dashboard
+    """StrataBI's design lint, the review its own tools apply to dashboards: what makes a dashboard
     look unfinished (rows that do not fill the grid, KPI numbers in tables, unformatted columns,
     controls spread across a row...) and the fix for each. Pure JSON in, no app import."""
     import json

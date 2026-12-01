@@ -5,8 +5,8 @@ Thanks for your interest. Please read this together with [`LICENSE.md`](./LICENS
 not OSI open source.
 
 > **Note:** the contribution terms below are governed by the SGCL. Where anything here
-> differs from the SGCL, **the SGCL controls.** Shaleio's counsel is reviewing the
-> inbound-contribution language; see `LEGAL_REVIEW.md`.
+> differs from the SGCL, **the SGCL controls.** The contribution terms themselves are in
+> Article 9 of `LICENSE.md`.
 
 ## Licensing of contributions
 

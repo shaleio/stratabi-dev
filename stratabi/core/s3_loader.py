@@ -492,7 +492,7 @@ def dashboard_id_from_key(key: str) -> str:
     Return filename stem from an S3 dashboard key.
 
     Example:
-      analyst/dashboards/2026_05/users/alex/foo__20260505T...json
+      analyst/dashboards/2026_05/users/jdoe/foo__20260505T...json
       -> foo__20260505T...
     """
     return key.rsplit("/", 1)[-1].removesuffix(".json")

@@ -30,8 +30,11 @@ THIRD_PARTY.md                  dependency and license inventory
 
 ```bash
 stratactl blocks validate .                              # offline check
-stratadev preview blocks/timeseries                      # in a StrataDev workspace: see it, uninstalled
+strataforge preview blocks/timeseries                    # in a StrataForge workspace: see it, uninstalled
 ```
+
+StrataForge is StrataBI Enterprise's development environment. In the Developer Edition, open
+`blocks/timeseries/renderer.html` from disk instead (`docs/claude/modules.md` at the repository root).
 
 Install it the normal way once it is published to your StrataHQ catalog:
 

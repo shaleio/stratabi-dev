@@ -97,3 +97,6 @@ __pycache__/
 infra/build/*.zip
 # docs/claude/benchmark runs write here
 bench/
+
+# Office lock files (they hold the editor's name)
+~$*

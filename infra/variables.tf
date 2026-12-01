@@ -29,6 +29,6 @@ variable "athena_workgroup_count" {
 
 variable "local_runtime_assume_principals" {
   type        = list(string)
-  description = "IAM principal ARNs allowed to assume the local-runtime role (e.g. [\"arn:aws:iam::123456789012:user/alex\"]). Leave empty to trust the account root, which lets any IAM principal in the account that also has sts:AssumeRole permission assume it."
+  description = "IAM principal ARNs allowed to assume the local-runtime role (e.g. [\"arn:aws:iam::123456789012:user/developer\"]). Leave empty to trust the account root, which lets any IAM principal in the account that also has sts:AssumeRole permission assume it."
   default     = []
 }

@@ -93,12 +93,12 @@ type that does not belong in a block, a symbolic link, a file over the size limi
 
 ## 3. Preview — before anything is installed
 
-In the IDE, open any file of the block and press **Preview in StrataBI** (or right-click the
-block's folder). From the terminal:
+In the IDE (StrataForge, StrataBI Enterprise's development environment), open any file of the
+block and press **Preview in StrataBI** (or right-click the block's folder). From the terminal:
 
 ```bash
-stratadev preview blocks/timeseries                          # on its own, with example options + data
-stratadev preview blocks/timeseries --in wells.dashboard.json   # inside a dashboard of yours
+strataforge preview blocks/timeseries                        # on its own, with example options + data
+strataforge preview blocks/timeseries --in wells.dashboard.json   # inside a dashboard of yours
 ```
 
 The block's manifest and the files it names are packed into your private preview folder
@@ -108,7 +108,10 @@ and nobody else can open it. Because a draft is code nobody installed, a deploym
 shows it only to users with the **Raw HTML** permission (the rule for inline HTML).
 
 A dashboard or module page that uses an *installed* block previews like any other
-(`stratadev preview my.dashboard.json`): the reference resolves through the registry.
+(`strataforge preview my.dashboard.json`): the reference resolves through the registry.
+
+In the Developer Edition, `stratabi preview` serves dashboards but not uninstalled blocks: open the
+block's `renderer.html` from disk, which draws its built-in demo data.
 
 ## 4. Package
 

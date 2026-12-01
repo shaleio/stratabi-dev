@@ -5,9 +5,10 @@ StrataBI Developer Edition is distributed under the Shaleio Guild Community Lice
 its own license. Those licenses apply to the corresponding files and are reproduced
 here as required. Shaleio claims no ownership of these components.
 
-The remaining assets under `stratabi/assets/` (the `guildmaster` themes, the Shaleio
-logos/favicons, and the small loader/init glue scripts) are Shaleio's own work and are
-covered by `LICENSE.md`.
+The remaining assets under `stratabi/assets/` (the Shaleio logos/favicons and the small
+loader/init glue scripts) and the `guildmaster` theme customizations in `stratabi/themes/`
+are Shaleio's own work and are covered by `LICENSE.md`. The Bootstrap and Bootswatch styles
+those themes are compiled from are listed in section 4.
 
 ---
 
@@ -36,13 +37,24 @@ covered by `LICENSE.md`.
 - **License:** MIT
 - **Copyright:** © 2015–2026 AG GRID LTD
 
+## 4. Bootstrap and Bootswatch (stylesheets)
+
+- **Version:** Bootstrap 5.3.8, Bootswatch 5.3.8
+- **Location in this package:** compiled into `stratabi/themes/guildmaster.css` (the dark theme, built
+  with Bootswatch's tooling) and `stratabi/themes/guildmaster_light.css` (Bootswatch's Flatly theme
+  with Shaleio's colors); each file keeps both projects' notices in its header
+- **Projects:** https://github.com/twbs/bootstrap and https://github.com/thomaspark/bootswatch
+- **License:** MIT
+- **Copyright:** © 2011–2025 The Bootstrap Authors; © 2012–2025 Thomas Park
+
 ---
 
 ## MIT License
 
 The following MIT License applies to **Monaco Editor** (© Microsoft Corporation), to
-**Plotly.js** (© 2016–2024 Plotly, Inc.) and to the **AG Grid Community** stylesheets (© 2015–2026
-AG GRID LTD), with the respective copyright notice above.
+**Plotly.js** (© 2016–2024 Plotly, Inc.), to the **AG Grid Community** stylesheets (© 2015–2026
+AG GRID LTD), to **Bootstrap** (© 2011–2025 The Bootstrap Authors) and to **Bootswatch** (© 2012–2025
+Thomas Park), with the respective copyright notice above.
 
 ```
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -84,7 +96,14 @@ MIT / BSD-3-Clause / Apache-2.0). Key runtime dependencies and their licenses:
 | flask | BSD-3-Clause |
 | boto3 / botocore | Apache-2.0 |
 | python-dotenv | BSD-3-Clause |
+| jsonschema | MIT |
+| nh3 | MIT |
+| markdown-it-py | MIT |
+| numpy | BSD-3-Clause (with bundled parts under 0BSD, MIT, Zlib and CC0-1.0) |
+| orjson | Apache-2.0 or MIT (with parts under MPL-2.0) |
+| tsdownsample | MIT |
 
 Consult each project for its authoritative license text. This table is informational;
-the bundled components above (Monaco, Plotly.js) are the ones whose licenses are
-reproduced because their code is redistributed within this package.
+the bundled components above (Monaco, Plotly.js, the AG Grid stylesheets, Bootstrap and
+Bootswatch) are the ones whose licenses are reproduced because their code is redistributed
+within this package.
