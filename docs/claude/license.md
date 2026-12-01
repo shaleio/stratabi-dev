@@ -77,8 +77,8 @@ of the developer's dashboards, data generators, SQL, modules and infrastructure 
 messages that say what changed and where it runs, makes the license easy to follow:
 
 - **Records (Article 15):** the history is the record of deployment configurations and environment
-  details over time. Keep the infrastructure code and a short `DEPLOYMENTS.md` (where it runs: laptop,
-  EC2, ...; which data plane; when) in the repository.
+  details over time. Keep the infrastructure code and a short `DEPLOYMENTS.md` (where it runs, which
+  data plane, since when) in the repository.
 - **Modified versions (Articles 8 and 10):** if they change StrataBI's own code, keep the changes as
   commits on their own branch or fork, with `LICENSE.md` and the notices untouched and a line in the
   README saying it is modified. The diff is the record of what changed.
@@ -93,6 +93,6 @@ that.
 Stop and tell the developer, quoting the article, before doing anything that would cross a line
 above, even when asked: deploying the runtime to Fargate, App Runner, EKS on Fargate or Lambda;
 adding sign-in, RBAC, SSO, an admin console or an AI dashboard builder to the runtime; removing a
-notice; publishing benchmark numbers; packaging StrataBI as an image or appliance for others. Offer
-the permitted alternative (EC2 or ECS on EC2 for an internal deployment, a module for the feature
-they need, a commercial license from Shaleio).
+notice; publishing benchmark numbers; packaging StrataBI as an image or appliance for others. Say
+what the license does allow for their goal, and that Shaleio offers a commercial license
+(info@shaleio.com) for what it does not.
