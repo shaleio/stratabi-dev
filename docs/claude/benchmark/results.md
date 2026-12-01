@@ -54,3 +54,16 @@ Changes after round 2:
 Scores held across both rounds: every dashboard written in 12 runs validated with 0 schema errors,
 linted 100 with no errors or warnings, and passed the controls, Plotly, Markdown and HTML checks; no
 run used a `raw_html` block.
+
+## Round 3 (2026-11-30, steering at 6e3ae1e; the 2026-11-30 composition rules)
+
+The HTML-tempting task and a new task where Markdown basic HTML is the right answer.
+
+| Task | Dashboards | Schema errors | Lint | Lint err/warn | Controls | Plotly | Markdown | HTML | Task check |
+|---|---|---|---|---|---|---|---|---|---|
+| t7 status board | 1 | 0 | 100 | 0/0 | n/a | pass | pass | pass (all native: table with status colors and in-cell bars, Plotly) | pass |
+| t9 weekly brief | 1 | 0 | 99 (1) | 0/0 | n/a | n/a | pass | pass (Markdown basic HTML: `md-cols-2`, `md-callout-warn`, `md-badge`) | pass (late-order count through a `template`) |
+
+(1) One polish note: no intro tile above it, on a task that asked for a single tile.
+
+No steering changes after round 3.
