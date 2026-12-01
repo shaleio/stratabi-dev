@@ -63,7 +63,7 @@ Developer Edition positioning. The Developer Edition is intended primarily as a 
 
 “Permitted Purposes” means the purposes for which you are licensed to use the Software, as enumerated in Article 4. Any use outside the Permitted Purposes is outside the scope of this License and constitutes a material breach.
 
-“Authorized Developer Environment” means a computing environment that you operate for your own development, evaluation, or internal business use and for which you remain materially responsible, including: a local development machine or workstation; an AWS WorkSpaces (or substantially similar managed virtual-desktop) instance assigned to an individual user; an AWS CloudShell or AWS CLI session operated by you; and Self-Managed Infrastructure as defined in Section XII of this Article. An Authorized Developer Environment does not include Managed Application Hosting used to serve or operate the Primary Runtime for others.
+“Authorized Developer Environment” means a computing environment that you operate for your own development, evaluation, or internal business use and for which you remain materially responsible, including: a local development machine or workstation; an AWS WorkSpaces (or substantially similar managed virtual-desktop) instance assigned to an individual user; an AWS CloudShell or AWS CLI session operated by you; and Self-Managed Infrastructure as defined in Section 12 of this Article. An Authorized Developer Environment does not include Managed Application Hosting used to serve or operate the Primary Runtime for others.
 
 “Affiliate” means any entity that directly or indirectly controls, is controlled by, or is under common control with you, where “control” means ownership or control of more than fifty percent (50%) of the voting interests or the right to direct management.
 
@@ -177,7 +177,7 @@ Module service calls. This Section does not prohibit a Module from calling AWS L
 
 No removal of notices. You may not remove, obscure, or alter copyright notices, license notices, attribution notices, proprietary notices, product notices, or notices identifying Shaleio as the source of the Software.
 
-No trademark license. This License does not grant rights to use Shaleio Marks except as necessary to truthfully identify the Software in accordance with Article 9.
+No trademark license. This License does not grant rights to use Shaleio Marks except as necessary to truthfully identify the Software in accordance with Article 10.
 
 No unlawful or prohibited use. You may not use the Software in violation of applicable law, export control restrictions, sanctions restrictions, anti-corruption laws, or any rights of third parties.
 
@@ -245,7 +245,7 @@ You do not imply endorsement, certification, support, or affiliation by Shaleio.
 
 Confusing branding. Shaleio may require you to stop using any name, branding, packaging, or presentation that creates confusion with official Shaleio products or services.
 
-Remedy for non-compliant distribution. Non-compliant distribution constitutes a material breach subject to immediate termination under Article 14.
+Remedy for non-compliant distribution. Non-compliant distribution constitutes a material breach subject to immediate termination under Article 19.
 
 ## ARTICLE 9 – CONTRIBUTIONS TO SHALEIO PROJECTS
 
