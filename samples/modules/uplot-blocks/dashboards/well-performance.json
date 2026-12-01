@@ -1,0 +1,57 @@
+{
+  "name": "Well performance (uPlot block)",
+  "layout": [
+    {
+      "id": "wells",
+      "title": "Oil, water and tubing pressure",
+      "position": {
+        "row": 0,
+        "order": 0,
+        "width": 12
+      },
+      "card": {
+        "color": "primary",
+        "outline": true
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "analyst/modules/uplot_blocks/sample/wells.csv"
+      },
+      "load": {
+        "mode": "load_once"
+      },
+      "block": {
+        "type": "raw_html",
+        "config": {
+          "extension": {
+            "module_id": "uplot_blocks",
+            "block": "timeseries",
+            "version": "1.0.0"
+          },
+          "options": {
+            "title": "Well A-17 (synthetic)",
+            "x": "date",
+            "series": [
+              {
+                "column": "oil_rate",
+                "label": "Oil (bbl/d)"
+              },
+              {
+                "column": "water_rate",
+                "label": "Water (bbl/d)"
+              },
+              {
+                "column": "tubing_pressure",
+                "label": "Tubing pressure (psi)",
+                "axis": "right"
+              }
+            ],
+            "y_label": "bbl/d",
+            "y2_label": "psi"
+          },
+          "height": "420px"
+        }
+      }
+    }
+  ]
+}

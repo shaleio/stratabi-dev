@@ -8,8 +8,10 @@ publicly in `stratabi-dev` already; "new" means written for this repo.
 
 | Section | Source | What was taken | Public? |
 |---|---|---|---|
-| What this is | README.md, LICENSE.md (SGCL), shaleio.com/docs/developer-edition | what the edition is; a short summary of the license terms, pointing to LICENSE.md | yes |
+| What this is | README.md, LICENSE.md (SGCL), shaleio.com/docs/developer-edition | what the edition is; a short may / may not summary of the license (managed or serverless hosting, Enterprise Features, notices, benchmarks) pointing to `docs/claude/license.md` and LICENSE.md | yes |
 | Rules for you, the agent | new | no AWS before section 7 and confirm first; no secrets; background servers on loopback; venv paths; read the guides first; finish with validate, lint, a rendered check | n/a |
+| Rules: keep the work in git; stay inside the license | LICENSE.md Articles 5, 8, 10 and 15 (in this repo) | a git repository as the record of use and deployment and of marked modifications; stop before an action that crosses the license and offer the permitted alternative | yes |
+| 3. The uPlot custom-block example pointer, and its feature-table row | new | where the example is and that it shows a charting library other than Plotly | n/a |
 | 1. Install | README.md, pyproject.toml, runs on Windows and Linux | install from the checkout (venv, uv, pipx), expected test counts, `--check` without AWS, `.env` lookup | yes |
 | 2. Quick Demo | README.md ("ForgeWorks demo") | `stratabi demo quick` with expected output | yes |
 | 3. Preview, validate, lint | new (the `preview` and `validate` commands were added on this branch); `stratabi lint` from README.md | the authoring loop and its expected output | yes |
@@ -42,11 +44,19 @@ publicly in `stratabi-dev` already; "new" means written for this repo.
 | `performance.md` | new; settings from CHANGELOG.md, `.env.example` and `stratabi/core/large_data.py` (in this repo) | building a heavy case, measuring with `--check --timings`, a settings table, what to report | yes |
 | `performance.md`, "What heavy runs typically show" | new, from benchmark round 1 (task t5's measurements) | six patterns and their fixes, without numbers | n/a |
 | `modules.md` | `module_guide.txt` (in this repo); shaleio.com/docs/build-a-module, modules, module-templates | pointers; a table of the seams (tile to function, inputs, result columns, manifest, `llm_context.txt`); a local test loop against the mock | yes |
+| `modules.md`, "A custom block example: uPlot" | new, describing `samples/modules/uplot-blocks/` | what each file shows; preview from disk; use in a dashboard; install on AWS; when to choose it (the HTML rule) | n/a |
+| `license.md` | LICENSE.md (in this repo) | how to answer a license question (may, may not, must, with articles); the AI line (your own coding agent and module calls to AI services are allowed, an AI dashboard builder in StrataBI is an Enterprise Feature); git practice for Articles 8, 10 and 15; what to stop and check before acting | yes |
 | `benchmark/README.md` | new; method only from Shaleio's internal benchmark notes (score against independent checks, report scores only) | eight day-one tasks and a rubric; no text, results or model commentary from the internal notes | method only |
 | `benchmark/README.md`, task t9 and the updated rubric | new | a task where Markdown basic HTML is the right answer; the markdown and html checks follow the 2026-11-30 rules | n/a |
 | `benchmark/score.py`, basic HTML checks | new; class list from dashboard schema 1.14.0 (in this repo) | only `md-*` classes, no `style`, refused tags or handlers, `data:` images; `raw_html` and `html_app` listed for review | yes |
 | `benchmark/score.py` | new; uses this repo's schema and design lint; rubric checks follow `design_guide.txt` (in this repo) | schema errors, lint score, controls / Plotly / Markdown / HTML checks | yes |
 | `benchmark/results.md` | new | scores per round and the steering changes between rounds | n/a |
+
+## Sample module
+
+| Path | Source | What was taken | Public? |
+|---|---|---|---|
+| `samples/modules/uplot-blocks/` | Shaleio's uPlot sample module (synthetic data; uPlot 1.6.32, MIT, with its notice and checksums) | the module as published, without its catalog publish workflow; three lines that referred to that workflow, the module's old location and internal design notes were removed | yes |
 
 ## Consulted, nothing taken
 

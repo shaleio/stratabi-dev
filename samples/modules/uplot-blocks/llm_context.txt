@@ -1,0 +1,36 @@
+uPlot Blocks (module id: uplot_blocks) — one external block for StrataBI dashboards.
+
+BLOCK  uplot_blocks/timeseries  version 1.0.0  — a line chart of one or more numeric columns
+against a time column. Fast with long series; themed for light and dark automatically.
+
+USE IT from an ordinary raw_html block (dashboard schema >= 1.9.0). No `html` is written:
+
+  {"id": "wells", "title": "Oil and water",
+   "position": {"row": 1, "order": 0, "width": 12},
+   "exec": {"type": "athena", "database": "prod", "async": true},
+   "query": {"sql": "SELECT day, oil_rate, water_rate FROM well_daily WHERE well = :well ORDER BY day",
+             "params": {"well": "well"}},
+   "block": {"type": "raw_html", "config": {
+     "extension": {"module_id": "uplot_blocks", "block": "timeseries", "version": "1.0.0"},
+     "options": {"x": "day", "series": ["oil_rate", "water_rate"], "y_label": "bbl/d"},
+     "height": "360px"}}}
+
+DATA   the tile's own result, as rows. Any exec that returns a table works (athena, cache, a
+module Lambda returning CSV/Parquet). The block cannot fetch data itself.
+
+OPTIONS (all optional)
+  title     string shown above the chart
+  x         the time column (ISO-8601 text, or epoch seconds/milliseconds). Default: first column
+  series    columns to draw: ["oil_rate", ...] or
+            [{"column": "tubing_pressure", "label": "Tubing pressure (psi)", "axis": "right",
+              "color": "#ff7f0e"}]. Default: every numeric column except x. Max 12.
+  y_label, y2_label   axis labels (y2 = the right-hand axis)
+  fill      true shades under each line     points   true marks every value
+  legend    false hides the legend
+  demo      true draws built-in synthetic data when the tile has no exec
+
+RULES
+- Pin "version" in saved dashboards. Unknown options are rejected when the tile renders.
+- Missing values are drawn as gaps. Rows are sorted by time.
+- Viewers need access to the uplot_blocks module (RBAC), like any module.
+- Do not also set "html" on the block.

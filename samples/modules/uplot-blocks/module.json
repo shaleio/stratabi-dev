@@ -1,0 +1,163 @@
+{
+  "schema_version": "1.0",
+  "module_id": "uplot_blocks",
+  "module_type": "multi_page_app",
+  "label": "uPlot Blocks",
+  "description": "A sample external-block module: a reusable uPlot time-series visualization for the raw_html block, installed to your own S3 bucket and resolved through the external block registry. No Lambdas. Its Demo page shows the block with built-in synthetic data and with rows from a tile's exec.",
+  "version": "1.0.0",
+  "navigation_type": "tabs",
+  "service_dependencies": [
+    {
+      "service_type": "s3",
+      "name": "system bucket",
+      "required": true,
+      "description": "Block files under external-blocks/uplot_blocks/, module.json and a synthetic sample CSV under analyst/modules/uplot_blocks/."
+    },
+    {
+      "service_type": "dynamodb",
+      "name": "external block registry + module registry",
+      "required": true,
+      "description": "One registry row per installed block version; the module's own registry row."
+    }
+  ],
+  "lambdas": [],
+  "ui": {
+    "show_refresh": true,
+    "card_style": "match"
+  },
+  "pages": [
+    {
+      "page_id": "demo",
+      "label": "Demo",
+      "layout": [
+        {
+          "id": "demo_intro",
+          "position": {
+            "row": 0,
+            "order": 0,
+            "width": 12
+          },
+          "card": {
+            "show_header": false
+          },
+          "block": {
+            "type": "markdown",
+            "config": {
+              "content": "## uPlot time series — an external block\nBoth charts are the same installed block, **uplot_blocks/timeseries 1.0.0**, drawn by the ordinary HTML block. The first has no query and draws built-in synthetic data; the second is given the rows its tile loaded. Drag across a chart to zoom, double-click to reset."
+            }
+          }
+        },
+        {
+          "id": "demo_synthetic",
+          "title": "Built-in synthetic data (no exec)",
+          "position": {
+            "row": 1,
+            "order": 0,
+            "width": 6
+          },
+          "card": {
+            "color": "info",
+            "outline": true
+          },
+          "block": {
+            "type": "raw_html",
+            "config": {
+              "extension": {
+                "module_id": "uplot_blocks",
+                "block": "timeseries",
+                "version": "1.0.0"
+              },
+              "options": {
+                "demo": true,
+                "series": [
+                  {
+                    "column": "oil_rate",
+                    "label": "Oil (bbl/d)"
+                  },
+                  {
+                    "column": "water_rate",
+                    "label": "Water (bbl/d)"
+                  },
+                  {
+                    "column": "tubing_pressure",
+                    "label": "Tubing pressure (psi)",
+                    "axis": "right"
+                  }
+                ],
+                "y_label": "bbl/d",
+                "y2_label": "psi"
+              },
+              "height": "340px"
+            }
+          }
+        },
+        {
+          "id": "demo_rows",
+          "title": "Rows from the tile's exec",
+          "position": {
+            "row": 1,
+            "order": 1,
+            "width": 6
+          },
+          "card": {
+            "color": "primary",
+            "outline": true
+          },
+          "exec": {
+            "type": "cache",
+            "cache_s3_uri": "analyst/modules/uplot_blocks/sample/wells.csv"
+          },
+          "load": {
+            "mode": "load_once"
+          },
+          "controls": {
+            "run_button": true,
+            "run_icon": "refresh"
+          },
+          "block": {
+            "type": "raw_html",
+            "config": {
+              "extension": {
+                "module_id": "uplot_blocks",
+                "block": "timeseries",
+                "version": "1.0.0"
+              },
+              "options": {
+                "x": "date",
+                "series": [
+                  {
+                    "column": "oil_rate",
+                    "label": "Oil (bbl/d)"
+                  },
+                  {
+                    "column": "water_rate",
+                    "label": "Water (bbl/d)"
+                  },
+                  {
+                    "column": "tubing_pressure",
+                    "label": "Tubing pressure (psi)",
+                    "axis": "right"
+                  }
+                ],
+                "fill": true,
+                "y_label": "bbl/d",
+                "y2_label": "psi"
+              },
+              "height": "340px"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "author": "Shaleio",
+    "owner": "Shaleio",
+    "tags": [
+      "external-block",
+      "uplot",
+      "sample"
+    ],
+    "requires_core": ">=1.8.0"
+  }
+}

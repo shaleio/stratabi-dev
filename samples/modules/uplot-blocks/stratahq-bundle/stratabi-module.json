@@ -1,0 +1,13 @@
+{
+  "module_id": "uplot_blocks",
+  "version": "1.0.0",
+  "entrypoint": "tofu",
+  "state_key": "uplot_blocks/module.tfstate",
+  "delivery": "local",
+  "supports_destroy": true,
+  "_comment": "uPlot Blocks — a sample external-block module. The publish step copies module.json, llm_context.txt, blocks/ and sample/ into this bundle dir and ships tofu/. The tofu registers the module and uploads its manifest and sample data; stratactl publishes blocks/* to s3://<system bucket>/external-blocks/uplot_blocks/<block>/<version>/ and writes the registry rows, using the two outputs the tofu declares (stratabi_system_bucket, external_block_registry_table). required_permissions is the simple first-party form; a third-party module should use the structured form (see docs/external-blocks.md).",
+  "required_permissions": [
+    "s3",
+    "dynamodb"
+  ]
+}

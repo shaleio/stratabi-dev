@@ -120,6 +120,13 @@ def test_validate_checks_a_module_manifest_against_the_module_schema(tmp_path):
     r = _run("validate", str(mod))
     assert r.returncode == 0, r.stdout
     assert "(module manifest)" in r.stdout and "module schema" in r.stdout
+    # An installer bundle manifest has a module_id but is not a module manifest: skipped, not failed.
+    (mod / "bundle").mkdir()
+    _write(mod / "bundle" / "stratabi-module.json", {"module_id": "sales_demo", "version": "0.1.0",
+                                                    "entrypoint": "tofu"})
+    r = _run("validate", str(mod))
+    assert r.returncode == 0, r.stdout
+    assert "skip" in r.stdout and "stratabi-module.json" in r.stdout
     bad = dict(_MODULE)
     del bad["service_dependencies"]
     r = _run("validate", str(_write(mod / "module.json", bad)))

@@ -1,0 +1,10 @@
+# OpenTofu / Terraform working files
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+terraform.tfvars
+
+# staged bundles (scripts/stage_bundle.py writes outside the repository by default)
+build/
+__pycache__/

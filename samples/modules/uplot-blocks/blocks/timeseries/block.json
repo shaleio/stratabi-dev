@@ -1,0 +1,57 @@
+{
+  "contract": 1,
+  "block": "timeseries",
+  "version": "1.0.0",
+  "name": "Time series (uPlot)",
+  "description": "A fast line chart for time series: one or more columns against a time column, optional right-hand axis, themed for light and dark. Data comes from the tile's own exec (rows), or built-in synthetic data with options.demo.",
+  "publisher": "Shaleio",
+  "entry": "renderer.html",
+  "assets": [
+    "assets/uPlot.min.css",
+    "assets/uPlot.iife.min.js"
+  ],
+  "schema": "options.schema.json",
+  "height": "360px",
+  "example": {
+    "options": {
+      "title": "Well performance (synthetic)",
+      "x": "date",
+      "series": [
+        {"column": "oil_rate", "label": "Oil (bbl/d)"},
+        {"column": "water_rate", "label": "Water (bbl/d)"},
+        {"column": "tubing_pressure", "label": "Tubing pressure (psi)", "axis": "right"}
+      ],
+      "y_label": "bbl/d",
+      "y2_label": "psi"
+    },
+    "data": {
+      "columns": ["date", "oil_rate", "water_rate", "tubing_pressure"],
+      "rows": [
+        ["2026-01-01", 412, 96, 1180],
+        ["2026-01-08", 405, 101, 1172],
+        ["2026-01-15", 398, 109, 1166],
+        ["2026-01-22", 401, 113, 1159],
+        ["2026-01-29", 389, 121, 1150],
+        ["2026-02-05", 380, 127, 1141],
+        ["2026-02-12", 384, 131, 1139],
+        ["2026-02-19", 371, 140, 1128],
+        ["2026-02-26", 366, 146, 1120],
+        ["2026-03-05", 359, null, 1114],
+        ["2026-03-12", 351, 158, 1103],
+        ["2026-03-19", 349, 163, 1097]
+      ]
+    }
+  },
+  "third_party": [
+    {
+      "name": "uPlot",
+      "version": "1.6.32",
+      "license": "MIT",
+      "files": ["assets/uPlot.iife.min.js", "assets/uPlot.min.css"],
+      "notice": "licenses/uPlot-LICENSE.txt",
+      "source": "https://github.com/leeoniya/uPlot",
+      "obtained_from": "https://registry.npmjs.org/uplot/-/uplot-1.6.32.tgz",
+      "integrity": "sha512-KIMVnG68zvu5XXUbC4LQEPnhwOxBuLyW1AHtpm6IKTXImkbLgkMy+jabjLgSLMasNuGGzQm/ep3tOkyTxpiQIw=="
+    }
+  ]
+}

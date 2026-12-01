@@ -381,14 +381,16 @@ def _load_schema(kind: str = "dashboard") -> dict:
 
 
 def _doc_kind(doc, path=None) -> str | None:
-    """"dashboard" (has a layout), "module" (a module manifest: module.json, or a module_id and no
-    layout), or None for other JSON."""
+    """"dashboard" (has a layout), "module" (a module manifest: module.json, or a module_id and a
+    module_type), or None for other JSON (an installer bundle manifest, a block.json, ...)."""
     if not isinstance(doc, dict):
         return None
+    if "layout" in doc and "module_id" not in doc:
+        return "dashboard"
+    if (path is not None and path.name == "module.json") or ("module_id" in doc and "module_type" in doc):
+        return "module"
     if "layout" in doc:
         return "dashboard"
-    if "module_id" in doc or (path is not None and path.name == "module.json"):
-        return "module"
     return None
 
 

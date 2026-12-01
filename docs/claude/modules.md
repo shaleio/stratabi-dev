@@ -57,3 +57,51 @@ environment. In this edition you create the files by hand and test them as below
 
 Report which of these ran, and that the deployed path (Terraform, registration, a real
 `exec.type: lambda` call, async status) needs the AWS data plane (CLAUDE.md section 7).
+
+## A custom block example: uPlot (`samples/modules/uplot-blocks/`)
+
+StrataBI draws charts with Plotly, but a module can bring another library as a **custom block**: a
+self-contained HTML/JavaScript visualization that any dashboard uses through the ordinary `raw_html`
+block, installed (hash-checked, versioned) into the developer's own data plane. This folder is a
+complete one, a uPlot time-series chart (uPlot 1.6.32, MIT, bundled unmodified with its notice), with
+no Lambdas. Read it before writing a block of your own:
+
+| File | What it shows |
+|---|---|
+| `README.md`, `docs/external-blocks.md` | the module, and the full guide to custom blocks: `block.json`, the `window.StrataBlock` contract, the sandbox, validation, packaging, install, upgrade |
+| `llm_context.txt` | how a dashboard uses the block: the tile JSON, the data it expects, every option |
+| `blocks/timeseries/block.json` | the block manifest: entry, assets, options schema, an example, the third-party inventory |
+| `blocks/timeseries/renderer.html` | the block itself: reads `StrataBlock.options`, `.data` (the tile's rows) and `.theme`, draws with uPlot, redraws on resize |
+| `blocks/timeseries/options.schema.json` | what a dashboard may pass in `options` (checked at every render) |
+| `module.json`, `dashboards/well-performance.json` | a module page and an ordinary dashboard that use the block |
+| `tofu/`, `stratahq-bundle/`, `scripts/stage_bundle.py` | registering the module and staging its bundle for an install |
+| `THIRD_PARTY.md`, `blocks/timeseries/licenses/` | the license inventory for the bundled library |
+
+**Look at it without AWS.** `renderer.html` opens straight from disk: without StrataBI it draws its
+built-in demo data, so a browser (or your browser tool) shows the chart, its zoom (drag) and reset
+(double-click). A browser tool that cannot open `file://` pages can load it from
+`python -m http.server 8399 --bind 127.0.0.1` run in `blocks/timeseries/` (then
+`http://127.0.0.1:8399/renderer.html`; stop the server after). `stratabi validate
+samples/modules/uplot-blocks` checks `module.json` and the dashboard against the schemas.
+
+**Use it in a dashboard.** Point a `raw_html` tile at the installed block and give the tile an
+`exec` that returns rows; no `html`:
+
+```json
+"block": {"type": "raw_html", "config": {
+  "extension": {"module_id": "uplot_blocks", "block": "timeseries", "version": "1.0.0"},
+  "options": {"x": "date", "series": ["oil_rate", "water_rate"], "y_label": "bbl/d"},
+  "height": "360px"}}
+```
+
+**Install it (AWS, CLAUDE.md section 7).** The block renders once it is installed in the data plane:
+its files in the system bucket and a row in the external block registry. With StrataCTL, stage the
+bundle (`python scripts/stage_bundle.py . <build dir>`) and install it from your own bucket, or run
+the module's OpenTofu and `stratactl blocks publish`, as the module's `README.md` shows. The local
+mock does not install blocks.
+
+**Choosing it.** The block demonstrates the mechanism. For an ordinary time series, Plotly (with
+`plotly_resampler` for long ones) reaches parity, so a uPlot tile in a real dashboard needs a reason
+from the HTML rule in CLAUDE.md, like any extension. To write your own block, copy this folder, rename
+the module and the block, keep a `third_party` entry and notice for every library you bundle, and
+keep it free of network calls: data reaches a block only through its tile.

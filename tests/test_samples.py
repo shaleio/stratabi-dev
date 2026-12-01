@@ -14,7 +14,8 @@ sys.path[:0] = [str(ROOT)]
 from stratabi.core.design_lint import lint  # noqa: E402
 
 SERVE = ROOT / "samples" / "mock-aws" / "serve.py"
-SAMPLE_DIRS = [ROOT / "samples" / "dashboards", ROOT / "samples" / "mock-aws" / "dashboards"]
+SAMPLE_DIRS = [ROOT / "samples" / "dashboards", ROOT / "samples" / "mock-aws" / "dashboards",
+               ROOT / "samples" / "modules" / "uplot-blocks" / "dashboards"]
 SAMPLES = sorted(p for d in SAMPLE_DIRS for p in d.glob("*.json"))
 MOCK = sorted((ROOT / "samples" / "mock-aws" / "dashboards").glob("*.json"))
 

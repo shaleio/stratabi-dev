@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Time series (uPlot)</title>
+<link rel="stylesheet" href="assets/uPlot.min.css">
+<style>
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  #chart { height: 100%; box-sizing: border-box; padding: 4px 6px 0; }
+  .u-title { font-size: 14px; font-weight: 600; padding: 2px 0 4px; }
+  .u-legend { font-size: 12px; }
+  .u-legend .u-marker { border-radius: 50%; }
+  #empty { padding: 14px; color: var(--sb-muted, #6c757d); font-size: 13px; }
+</style>
+</head>
+<body>
+<div id="chart"></div>
+<script src="assets/uPlot.iife.min.js"></script>
+<script>
+/* Time series (uPlot) — an external block for StrataBI.
+
+   StrataBI gives the block one object, window.StrataBlock (block contract 1):
+     options   what the dashboard author wrote, already validated against options.schema.json
+     data      the tile's result: {columns: [...], rows: [[...], ...]} — or null (no exec)
+     theme     {mode: "light" | "dark", colors: {text, border, primary, ...}, series: [...], font}
+     onResize(fn), fail(message)
+   Nothing else is available: no network, no parent page. Opened straight from disk (no
+   StrataBlock), the file draws its demo data so it can be worked on in any browser. */
+(function () {
+  "use strict";
+
+  var sb = window.StrataBlock || {
+    options: { demo: true, title: "Time series (uPlot) — standalone demo" },
+    data: null,
+    theme: { mode: "light", font: "system-ui, sans-serif",
+             colors: { text: "#212529", border: "rgba(127,127,127,.35)", muted: "#6c757d" },
+             series: ["#0d6efd", "#0dcaf0", "#198754", "#ffc107", "#dc3545"] },
+    onResize: function (fn) { window.addEventListener("resize", function () {
+      fn(document.documentElement.clientWidth, document.documentElement.clientHeight); }); },
+    fail: function (message) { document.body.textContent = message; }
+  };
+  var options = sb.options || {};
+  var target = document.getElementById("chart");
+
+  // ---- data ------------------------------------------------------------------------------
+  function demoData() {
+    var columns = ["date", "oil_rate", "water_rate", "tubing_pressure"], rows = [];
+    var start = Date.UTC(2026, 0, 1) / 1000, seed = 7;
+    function noise() { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - 0.5; }
+    for (var i = 0; i < 180; i++) {
+      var decline = Math.exp(-i / 140);
+      rows.push([start + i * 86400,
+                 Math.round(430 * decline + noise() * 18),
+                 Math.round(90 + i * 0.55 + noise() * 12),
+                 Math.round(1200 * (0.82 + 0.18 * decline) + noise() * 10)]);
+    }
+    return { columns: columns, rows: rows };
+  }
+
+  function toSeconds(value) {
+    if (value === null || value === undefined || value === "") return null;
+    if (typeof value === "number") return value > 1e11 ? value / 1000 : value;   // ms or s
+    var ms = Date.parse(String(value));
+    return isNaN(ms) ? null : ms / 1000;
+  }
+
+  function prepare(data) {
+    if (!data || !Array.isArray(data.columns) || !Array.isArray(data.rows)) {
+      throw new Error("This block draws rows ({columns, rows}). Give the tile an exec that returns " +
+                      "a table, or set options.demo to see sample data.");
+    }
+    var columns = data.columns, at = {};
+    columns.forEach(function (name, i) { at[name] = i; });
+    function index(name, what) {
+      if (!(name in at)) {
+        throw new Error(what + " \"" + name + "\" is not in the data. Columns: " + columns.join(", "));
+      }
+      return at[name];
+    }
+    var xi = options.x ? index(options.x, "The x column") : 0;
+
+    var wanted = options.series;
+    if (!wanted) {
+      wanted = columns.filter(function (name, i) {
+        return i !== xi && data.rows.some(function (r) { return typeof r[i] === "number"; });
+      });
+      if (!wanted.length) throw new Error("No numeric column to draw. Columns: " + columns.join(", "));
+    }
+    var series = wanted.map(function (s) {
+      var spec = typeof s === "string" ? { column: s } : s;
+      return { index: index(spec.column, "The series column"), label: spec.label || spec.column,
+               color: spec.color || null, right: spec.axis === "right" };
+    });
+
+    var rows = data.rows.map(function (r) { return { t: toSeconds(r[xi]), r: r }; })
+                        .filter(function (p) { return p.t !== null; })
+                        .sort(function (a, b) { return a.t - b.t; });
+    if (!rows.length) throw new Error("No row has a usable time in \"" + columns[xi] + "\".");
+
+    var aligned = [rows.map(function (p) { return p.t; })];
+    series.forEach(function (s) {
+      aligned.push(rows.map(function (p) {
+        var v = p.r[s.index];
+        return typeof v === "number" && isFinite(v) ? v : null;      // gaps stay gaps
+      }));
+    });
+    return { series: series, aligned: aligned };
+  }
+
+  // ---- chart -----------------------------------------------------------------------------
+  function fade(hex) {            // "#rrggbb" -> the same color, mostly transparent
+    return /^#[0-9a-f]{6}$/i.test(hex) ? hex + "22" : hex;
+  }
+
+  function draw() {
+    var data = sb.data;
+    if (!data && options.demo) data = demoData();
+    var prepared = prepare(data);
+    var theme = sb.theme, text = theme.colors.text, grid = theme.colors.border;
+    var hasRight = prepared.series.some(function (s) { return s.right; });
+
+    function axis(scale, side, label) {
+      return { scale: scale, side: side, label: label || undefined, stroke: text,
+               font: "12px " + theme.font, labelFont: "12px " + theme.font, labelSize: label ? 24 : 0,
+               grid: { show: side !== 1, stroke: grid, width: 1 },
+               ticks: { stroke: grid, width: 1 } };
+    }
+    var axes = [axis("x", 2), axis("y", 3, options.y_label)];
+    if (hasRight) axes.push(axis("y2", 1, options.y2_label));
+
+    var seriesOpts = [{}];
+    prepared.series.forEach(function (s, i) {
+      var color = s.color || theme.series[i % theme.series.length];
+      seriesOpts.push({ label: s.label, scale: s.right ? "y2" : "y", stroke: color, width: 1.75,
+                        fill: options.fill ? fade(color) : undefined,
+                        points: { show: !!options.points, size: 5 }, spanGaps: false });
+    });
+
+    function size() {          // the room inside #chart's padding
+      return { width: Math.max(160, target.clientWidth - 12), height: Math.max(120, target.clientHeight - 4) };
+    }
+    var first = size();
+    var plot = new uPlot({
+      width: first.width, height: first.height,
+      title: options.title || undefined,
+      scales: { x: { time: true } },
+      series: seriesOpts, axes: axes,
+      legend: { show: options.legend !== false },
+      cursor: { drag: { x: true, y: false } }
+    }, prepared.aligned, target);
+
+    // uPlot's height is the plotting area; the title and legend come on top of it. Shrink the
+    // plot so the whole chart fits the tile, now and whenever the tile is resized.
+    var canvasArea = plot.root.querySelector(".u-wrap");
+    function fit() {
+      var box = size(), extra = plot.root.offsetHeight - canvasArea.offsetHeight;   // title + legend
+      plot.setSize({ width: box.width, height: Math.max(100, box.height - Math.max(0, extra)) });
+    }
+    // The legend re-wraps once the chart has its width, which changes its height: fit, let the
+    // browser lay out, fit again. (A timer, not requestAnimationFrame: it also runs in a tab
+    // that is not on screen.)
+    function settle() { fit(); setTimeout(fit, 30); }
+    settle();
+    sb.onResize(settle);
+  }
+
+  try {
+    draw();
+  } catch (error) {
+    sb.fail(error && error.message ? error.message : String(error));
+  }
+})();
+</script>
+</body>
+</html>

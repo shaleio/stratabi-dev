@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Time series (uPlot) — options",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "type": "string",
+      "maxLength": 120,
+      "description": "Shown above the chart."
+    },
+    "x": {
+      "type": "string",
+      "description": "The time column: ISO-8601 text (2026-01-31, 2026-01-31T12:00:00Z) or epoch seconds / milliseconds. Default: the first column."
+    },
+    "series": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "description": "Columns to draw, in order. Default: every numeric column except x.",
+      "items": {
+        "oneOf": [
+          {"type": "string"},
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["column"],
+            "properties": {
+              "column": {"type": "string"},
+              "label": {"type": "string", "maxLength": 80},
+              "color": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "description": "Default: the theme's series colors, in order."},
+              "axis": {"enum": ["left", "right"], "default": "left"}
+            }
+          }
+        ]
+      }
+    },
+    "y_label": {"type": "string", "maxLength": 60},
+    "y2_label": {"type": "string", "maxLength": 60, "description": "Label of the right-hand axis (series with axis: right)."},
+    "fill": {"type": "boolean", "default": false, "description": "Shade the area under each line."},
+    "points": {"type": "boolean", "default": false, "description": "Draw a marker at every value."},
+    "legend": {"type": "boolean", "default": true},
+    "demo": {
+      "type": "boolean",
+      "default": false,
+      "description": "Draw built-in synthetic data when the tile supplies none (a tile with no exec)."
+    }
+  }
+}
