@@ -1276,7 +1276,13 @@ def _load_dashboard_config(pathname, dashboard_key, active_page_id, search, _ref
             return {}, dbc.Alert("Module has no pages.", color="warning")
 
         if not active_page_id:
-            active_page_id = module.get("overrides", {}).get("default_page") or pages[0].get("page_id")
+            # ?page=<page_id> opens that tab first (a link that should land on one page of the module);
+            # an id the module does not have is ignored. A tab the person picks afterwards wins.
+            requested = parse_query_params(search).get("page")
+            if not any(p.get("page_id") == requested for p in pages):
+                requested = None
+            active_page_id = (requested or module.get("overrides", {}).get("default_page")
+                              or pages[0].get("page_id"))
 
         page = next((p for p in pages if p.get("page_id") == active_page_id), pages[0])
         controls = render_module_controls(module, active_page_id)

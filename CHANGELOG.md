@@ -64,6 +64,9 @@ As in StrataBI core (the schemas, docs and design lint are byte-identical copies
   parameter no control owns started empty, so `?run=<id>` never reached the app or the tiles that name it (the
   bridge prefers the page's inputs over the URL); it now starts with the URL's value. Tests:
   `tests/test_html_app.py`.
+- `?page=<page_id>` on `/dashboard/apps/<module_id>` opens that page of a multi-page module first (as in core), so
+  a link can land on one page; other `?name=value` parameters already set that page's inputs. An unknown id falls
+  back to the default page, and a tab the person then picks wins. Tests: `tests/test_module_page_param.py`.
 
 **Try it without AWS** — a guide for coding agents and a no-AWS authoring loop.
 
