@@ -15,7 +15,7 @@ schema 1.14.0) and rendered with Dash/Plotly. In a full install, tiles get their
 
 The **Developer Edition** in this repo is the free local runtime: a Python process on
 `http://127.0.0.1:8050`, no hosting stack. It is **source-available under the Shaleio Guild
-Community License (SGCL) 1.0** (`LICENSE.md`), not open source. In short, and `LICENSE.md` governs:
+Community License (SGCL) 1.0.1** (`LICENSE.md`), not open source. In short, and `LICENSE.md` governs:
 use it for development, testing, evaluation, education, building modules and your own internal,
 self-managed use; do not resell, white-label or host it for others, build a competing offering, run
 the runtime on managed or serverless hosting (Fargate, App Runner and the like), add or recreate

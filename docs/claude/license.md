@@ -1,7 +1,7 @@
 # The license, for your coding agent
 
 StrataBI Developer Edition is **source-available** under the **Shaleio Guild Community License
-(SGCL) 1.0**, in `LICENSE.md`. It is not an open-source license. This page is a summary to help you
+(SGCL) 1.0.1**, in `LICENSE.md`. It is not an open-source license. This page is a summary to help you
 answer the developer and to keep your own work inside the license. `LICENSE.md` governs; quote it
 (with its article) when the developer needs the exact words, say that this is not legal advice, and
 send anything unclear or commercial to Shaleio (info@shaleio.com, or a written approval from

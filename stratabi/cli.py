@@ -39,7 +39,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="stratabi",
         description="StrataBI Developer Edition — local BI runtime "
-        "(source-available under the Shaleio Guild Community License v1.0).",
+        "(source-available under the Shaleio Guild Community License v1.0.1).",
     )
     p.add_argument("--version", action="version", version=f"stratabi {_VERSION}")
     # Bind to loopback by default — this is a local developer tool, not a hosted
