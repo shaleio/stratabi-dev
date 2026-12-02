@@ -211,10 +211,14 @@ synthetic. Any resemblance to real entities or records is coincidental.
 
 ## What's in the box (and what isn't)
 
-Intentionally slimmer than the hosted Enterprise edition: no admin console, no AI
-splash, no RBAC, no favorites/pinned overlays. The `infra/` here provisions **only the
-data plane** — no ECS/ALB/VPC/ECR. Managed/hosted deployment is an Enterprise pattern
-(SGCL §5.6). Uninstall by destroying the data plane (`tofu destroy` in `infra/`, or
+Intentionally slimmer than StrataBI Enterprise: no admin console, no AI splash, no
+RBAC, no favorites/pinned overlays. The `infra/` here provisions **only the data
+plane** — no ECS/ALB/VPC/ECR. Enterprise is installed into your own AWS account (ECS
+behind a load balancer, in a VPC); it is not SaaS, and Shaleio does not host it.
+Running this runtime on managed application hosting (Fargate, App Runner and the like)
+needs a commercial license (SGCL §5.6). What a commercial license allows, for example
+hosting StrataBI for your own customers, is set by that license's terms, not by this
+README: ask Shaleio. Uninstall by destroying the data plane (`tofu destroy` in `infra/`, or
 `stratactl dev uninstall`); this removes the system resources you created.
 
 ## Building modules
