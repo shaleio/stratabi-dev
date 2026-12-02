@@ -191,6 +191,10 @@ def test_the_app_frame_and_page(dev, monkeypatch):
     assert frame["sandbox"] == "allow-scripts" and "connect-src 'none'" in frame["srcDoc"]
     assert f'"nonce":"{frame["data-strata-nonce"]}"' in frame["srcDoc"]
     assert "_card_class" not in json.loads(frame["data-strata-tile"])
+    hidden = out.children[1].kw
+    assert hidden["id"] == {"type": "tile-input", "tile_id": "run"} and hidden["value"] is None
+    started = html_app.render_tile(APP_TILE, "dash", hidden_params=["run"], hidden_values={"run": "r-1"})
+    assert started.children[1].kw["value"] == "r-1"
     with pytest.raises(external_blocks.BlockError, match="is an app, not a block"):
         external_blocks.render_document({"module_id": "mailapp", "block": "app"})
 
@@ -209,6 +213,22 @@ def test_an_app_tiles_params_are_page_inputs(dev):
     assert d._app_hidden_params(config) == {"mail": ["run"]}
     assert d._page_params(config, "?run=r1") == {"run": "r1"}
     assert d._with_resolved_triggers(config["layout"][1], config)["triggered_by"] == ["mail", "run"]
+
+
+def test_a_link_starts_the_apps_hidden_param(dev, monkeypatch):
+    # A link such as ?run=<id> starts the hidden input with that value, so the bridge hands it to the app
+    # and the tiles that name it (the bridge prefers the page's inputs over the URL); other query
+    # parameters are not the app's to start.
+    config = {"layout": [dict(APP_TILE), {"id": "results", "triggered_by": ["mail"], "exec": {"type": "athena"},
+                                          "query": {"sql": "select :run", "params": {"run": "run"}},
+                                          "block": {"type": "table", "config": {}}}]}
+    rendered = []
+    monkeypatch.setattr(html_app, "render_tile", lambda t, key, **kw: rendered.append(kw) or "frame")
+    assert d._render_static_tile(config["layout"][0], "dash", "", config) == "frame"
+    assert rendered == [{"hidden_params": ["run"], "hidden_values": {}, "page": False}]
+    rendered.clear()
+    d._render_static_tile(config["layout"][0], "dash", "?run=abc&region=east", config)
+    assert rendered == [{"hidden_params": ["run"], "hidden_values": {"run": "abc"}, "page": False}]
 
 
 def test_an_installed_block_may_opt_in_to_params(dev, monkeypatch):

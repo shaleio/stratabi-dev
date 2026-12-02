@@ -60,6 +60,10 @@ As in StrataBI core (the schemas, docs and design lint are byte-identical copies
   - `watch` returns a non-JSON result (CSV, Markdown, a file) as an `artifact` {format, name, bytes, text?}
     instead of an error. `download` names the file by what was written.
   - The route keeps the order of keys (Flask's `jsonify` sorted them).
+- An embedded app's own parameters take their value from the link (as in core). The hidden input behind a
+  parameter no control owns started empty, so `?run=<id>` never reached the app or the tiles that name it (the
+  bridge prefers the page's inputs over the URL); it now starts with the URL's value. Tests:
+  `tests/test_html_app.py`.
 
 **Try it without AWS** — a guide for coding agents and a no-AWS authoring loop.
 

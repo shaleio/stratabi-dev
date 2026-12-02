@@ -579,8 +579,10 @@ def _render_static_tile(tile: dict, dashboard_key: str | None, url_search: str |
     # An embedded app (module type html_app): its frame carries the tile as the server issued it (the
     # seal) and the dashboard it belongs to, which its host bridge sends back with every operation.
     if block.get("type") == html_app.BLOCK_TYPE:
-        return html_app.render_tile(tile, dashboard_key,
-                                    hidden_params=_app_hidden_params(config).get(tile.get("id"), []),
+        hidden = _app_hidden_params(config).get(tile.get("id"), [])
+        from_url = _url_input_values(config or {}, url_search) if hidden else {}
+        return html_app.render_tile(tile, dashboard_key, hidden_params=hidden,
+                                    hidden_values={k: from_url[k] for k in hidden if k in from_url},
                                     page=bool(tile.get("_app_page")))
 
     if block.get("type") in _HYDRATABLE_INPUT_TYPES:

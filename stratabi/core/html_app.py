@@ -242,14 +242,18 @@ def _height(cfg: dict) -> str:
     return h.strip() if isinstance(h, str) and HEIGHT_RE.match(h.strip()) else DEFAULT_HEIGHT
 
 
-def render_tile(tile: dict, dashboard_key: str | None, *, hidden_params=(), page: bool = False):
+def render_tile(tile: dict, dashboard_key: str | None, *, hidden_params=(), hidden_values=None,
+                page: bool = False):
     """An html_app tile: the app's frame with its bridge attributes, plus a hidden input for each param
-    the app publishes that no control on the page owns (so setParam has a component to set)."""
+    the app publishes that no control on the page owns (so setParam has a component to set).
+    hidden_values: {param: the value it starts with} (from the URL: a link such as ?run=<id> must reach
+    the app and the tiles that name the param)."""
     from dash import dcc, html
 
     cfg = ((tile.get("block") or {}).get("config") or {}) if isinstance(tile.get("block"), dict) else {}
     module_id = cfg.get("module_id")
-    hidden = [dcc.Input(id={"type": "tile-input", "tile_id": name}, type="hidden", value=None)
+    start = hidden_values if isinstance(hidden_values, dict) else {}
+    hidden = [dcc.Input(id={"type": "tile-input", "tile_id": name}, type="hidden", value=start.get(name))
               for name in hidden_params if isinstance(name, str) and PARAM_RE.match(name)]
     try:
         module = load_module(module_id)
