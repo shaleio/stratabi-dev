@@ -2,6 +2,51 @@
 
 All notable changes. Versions follow `stratabi/__init__.py`.
 
+## [1.9.2] — 2026-12-02
+
+**Async tiles: a finished run no longer shows as running, and an older run no longer overwrites a newer
+one** — dashboard schema **1.15.0**, as in StrataBI core. Deployed data planes: apply the infrastructure
+again (`stratactl dev install`, or `tofu apply` in `infra/`) to get the new status writer, the async
+Athena Lambda's change and its invoke config.
+
+### Fixed
+- A finished async tile could go back to RUNNING. A module reports RUNNING and then its final status as two
+  separate asynchronous invokes of the status writer; Lambda does not order them and retries a throttled one
+  for hours, so a late RUNNING could overwrite SUCCEEDED. The status writer now never lets an active status
+  replace a final one.
+- An older run could overwrite a newer one. Every Lambda invocation now carries `status_context.execution_id`,
+  and the status writer applies a report only to the row of the same execution and never over its final
+  status. A late report from an older execution is dropped and logged as superseded (the writer answers
+  `{"ok": true, "applied": false, "reason": "superseded"}`). A report without an execution id is written as
+  before.
+- The async Athena Lambda no longer raises after it reports FAILED: with Lambda's default of two retries the
+  same SQL ran again and could turn the FAILED row back to RUNNING. Its event invoke config (`infra/main.tf`)
+  allows no retries and names the status writer as its `on_failure` destination.
+
+### Added
+- The status writer reads Lambda failure-destination records: a Lambda timeout becomes `TIMEOUT`, an error
+  `FAILED` ("did not start" for an event that expired), with a message StrataBI writes itself, never the
+  payload or the provider's error text. Module functions that tiles invoke asynchronously should set no
+  retries and the status writer as their `on_failure` destination (`stratabi design module`).
+- Deadlines. Every sync Lambda tile event, and an async one whose tile sets `exec.timeout_seconds`, carries
+  `budget_ms` and `deadline_epoch_ms`; a module stops before the deadline and answers
+  `{"status": "TIMEOUT", "message"}`. `TIMEOUT` is a status of its own, and the tile shows
+  "Timed out: <message>".
+- Sync Lambda tiles (`exec.sync`): the default wait is 25 s (`STRATABI_SYNC_LAMBDA_TIMEOUT` in `.env`; it was
+  a fixed 30 s), which a tile's `exec.timeout_seconds` may lower or raise up to 120. StrataBI waits the budget
+  plus 5 s, then fails the tile with its own "Timed out" message instead of a raw read timeout. A sync answer
+  of `RUNNING` fails with a clear message.
+- Sync tiles that read data (`load_once`, `input`, `interval`) reuse their last SUCCEEDED result for the same
+  inputs on a page load, an input change or a tick of the page clock. ▷, Refresh, actions, embedded-app
+  operations, and `manual` and `always` tiles call the Lambda every time.
+- Async Lambda tiles: StrataBI sets no time limit. With a declared `exec.timeout_seconds` (no maximum),
+  polling fails a run not finished 60 s after its deadline as "Timed out"; without one, the 15-minute
+  no-report rule stays.
+- Dashboard schema 1.15.0: `exec.timeout_seconds` has no fixed default and no maximum (a sync tile still waits
+  at most 120 s). The packaged module guide, LLM contract and digest describe the deadline, TIMEOUT, the
+  execution lock and the failure destination (byte-identical to core).
+- Tests: `tests/test_lambda_deadline.py`, `tests/test_status_writer_executions.py`.
+
 ## [1.9.1] — 2026-12-01
 
 Documentation and packaging only; the runtime, the CLI and the dashboard schema (1.14.0) are unchanged.

@@ -10,7 +10,7 @@ output is shown so you can tell whether a step worked.
 
 StrataBI is a business-intelligence runtime you own and run. Dashboards are **declarative JSON**
 validated against a published JSON Schema (`stratabi/data/schemas/dashboard.schema.json`,
-schema 1.14.0) and rendered with Dash/Plotly. In a full install, tiles get their data from
+schema 1.15.0) and rendered with Dash/Plotly. In a full install, tiles get their data from
 **Athena** queries, **Lambda** modules, or **S3** objects in the customer's own AWS account.
 
 The **Developer Edition** in this repo is the free local runtime: a Python process on
@@ -66,7 +66,7 @@ Install this checkout rather than the PyPI release, so the CLI matches the code 
 ```bash
 python3 -m venv .venv                      # Windows: py -3 -m venv .venv
 .venv/bin/python -m pip install -e ".[dev]"   # Windows: .venv/Scripts/python -m pip install -e ".[dev]"
-.venv/bin/stratabi --version               # -> stratabi 1.9.1
+.venv/bin/stratabi --version               # -> stratabi 1.9.2
 ```
 
 The install downloads Dash, Plotly, pandas, pyarrow and boto3 and takes a few minutes (about 5 on
@@ -79,7 +79,7 @@ Check the install (about 15 s):
 
 ```bash
 python -m pytest -q
-# -> about 1,200 passed, a few skipped, 0 failed (1207 passed, 7 skipped on Windows with Node.js)
+# -> about 1,400 passed, a few skipped, 0 failed (1406 passed, 7 skipped on Windows with Node.js)
 #    Skips are tests that need something optional: the real numpy/pandas (the unit suite stubs
 #    them; Shaleio runs those files in the app image), Hypothesis, Playwright, or Node.js on the
 #    PATH (browser-side scripts). Any count with 0 failed is a pass.
@@ -119,7 +119,7 @@ reload the browser.
 
 ```bash
 stratabi preview samples/dashboards          # background
-# -> StrataBI Developer Edition 1.9.1 — preview (local mode, no AWS data plane)
+# -> StrataBI Developer Edition 1.9.2 — preview (local mode, no AWS data plane)
 #      folder: .../samples/dashboards
 #      ok       http://127.0.0.1:8050/dashboard/forgeworks-athena
 #      ok       http://127.0.0.1:8050/dashboard/getting-started
@@ -135,7 +135,7 @@ The three checks to run on every dashboard you write, in this order:
 ```bash
 stratabi validate my-dashboards/            # JSON Schema: every error, with its path
 # -> ok       my-dashboards/hello.json
-#    dashboard schema 1.14.0: 1 valid, 0 invalid          (exit 0; exit 1 if any are invalid)
+#    dashboard schema 1.15.0: 1 valid, 0 invalid          (exit 0; exit 1 if any are invalid)
 #    an error reads:  invalid  my-dashboards/bad.json
 #                              layout/0/block/type: 'markdwn' is not one of: plotly, plotly_resampler, ...
 #                              layout/0/position/width: 14 is greater than the maximum of 12
@@ -350,7 +350,7 @@ python samples/mock-aws/serve.py               # background; --port / --s3-port 
 #      s3://stratabi-mock/mock/sales_monthly.parquet  5,146 bytes
 #      ... revenue_by_region.parquet, orders.csv, kpis.parquet, sensor_1m.parquet (about 8.5 MB),
 #          notes.md, status.svg, report.html
-#    StrataBI Developer Edition 1.9.1 — preview (local mode, no AWS data plane)
+#    StrataBI Developer Edition 1.9.2 — preview (local mode, no AWS data plane)
 #      ok       http://127.0.0.1:8050/dashboard/mock_renderer_features
 #      ok       http://127.0.0.1:8050/dashboard/mock_sales_monitor
 #      serving on http://127.0.0.1:8050  (Ctrl-C to stop)
