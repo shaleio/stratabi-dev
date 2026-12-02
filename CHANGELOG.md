@@ -2,7 +2,12 @@
 
 All notable changes. Versions follow `stratabi/__init__.py`.
 
-## [Unreleased]
+## [1.9.0] — [DEV 1.9.0 RELEASE DATE]
+
+**License: SGCL 1.0.1.** Four cross-references now point where they were meant to: Article 2's definition of an
+Authorized Developer Environment (Section 12), the trademark clause in Article 5 (Article 10), Article 7 Section 1
+(Section 2, module independence) and the remedy for non-compliant distribution in Article 8 (Article 19). No
+other wording changed. The license's "Last revised" and "Effective Date" are this release's date.
 
 **Markdown with basic HTML** — dashboard schema **1.14.0**, as in StrataBI core.
 

@@ -60,13 +60,13 @@ and any AWS costs are the developer's. **When the developer asks about the licen
 Needs **Python 3.11 or newer**: check `python3 --version` (Windows: `py -3 --version`; `py -0p` lists
 the installed versions, `py -3.12` picks one).
 
-Install this checkout rather than the PyPI release: PyPI's `stratabi` (1.7.9) predates the
-`validate`, `preview`, `lint` and `design` commands used below.
+Install this checkout rather than the PyPI release, so the CLI matches the code you are reading
+(releases before 1.9.0 lack the `validate`, `preview`, `lint` and `design` commands used below).
 
 ```bash
 python3 -m venv .venv                      # Windows: py -3 -m venv .venv
 .venv/bin/python -m pip install -e ".[dev]"   # Windows: .venv/Scripts/python -m pip install -e ".[dev]"
-.venv/bin/stratabi --version               # -> stratabi 1.7.9
+.venv/bin/stratabi --version               # -> stratabi 1.9.0
 ```
 
 The install downloads Dash, Plotly, pandas, pyarrow and boto3 and takes a few minutes (about 5 on
@@ -119,7 +119,7 @@ reload the browser.
 
 ```bash
 stratabi preview samples/dashboards          # background
-# -> StrataBI Developer Edition 1.7.9 — preview (local mode, no AWS data plane)
+# -> StrataBI Developer Edition 1.9.0 — preview (local mode, no AWS data plane)
 #      folder: .../samples/dashboards
 #      ok       http://127.0.0.1:8050/dashboard/forgeworks-athena
 #      ok       http://127.0.0.1:8050/dashboard/getting-started
@@ -350,7 +350,7 @@ python samples/mock-aws/serve.py               # background; --port / --s3-port 
 #      s3://stratabi-mock/mock/sales_monthly.parquet  5,146 bytes
 #      ... revenue_by_region.parquet, orders.csv, kpis.parquet, sensor_1m.parquet (about 8.5 MB),
 #          notes.md, status.svg, report.html
-#    StrataBI Developer Edition 1.7.9 — preview (local mode, no AWS data plane)
+#    StrataBI Developer Edition 1.9.0 — preview (local mode, no AWS data plane)
 #      ok       http://127.0.0.1:8050/dashboard/mock_renderer_features
 #      ok       http://127.0.0.1:8050/dashboard/mock_sales_monitor
 #      serving on http://127.0.0.1:8050  (Ctrl-C to stop)
