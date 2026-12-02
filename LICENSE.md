@@ -215,7 +215,7 @@ Suspension for sanctions or export concerns. Shaleio may suspend all rights gran
 
 ## ARTICLE 7 – MODULES
 
-Your Modules. Subject to Section 3 of this Article, you retain ownership of original Third-Party Modules you create.
+Your Modules. Subject to Section 2 of this Article, you retain ownership of original Third-Party Modules you create.
 
 Module independence. A Module may be licensed separately by its author if the Module does not include, copy, or create an unauthorized derivative distribution of the Software and does not violate this License.
 
