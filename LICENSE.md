@@ -1,6 +1,6 @@
 <!--
 AUTHORITATIVE LICENSE NOTICE
-This file is the text of the Shaleio Guild Community License (SGCL), Version 1.0.
+This file is the text of the Shaleio Guild Community License (SGCL), Version 1.0.1.
 The canonical execution copy is Guild_Community_License_120126_d06.docx, held by
 Shaleio LLC and included in this repository as LICENSE.docx. This Markdown rendering
 reproduces the license text; Word auto-numbering of sub-sections is not re-rendered
@@ -9,7 +9,7 @@ here and should be read against the canonical .docx. Do not edit this text.
 
 SHALEIO GUILD COMMUNITY LICENSE
 
-Version: 1.0
+Version: 1.0.1
 
 Last revised: [DEV 1.9.0 RELEASE DATE]
 
