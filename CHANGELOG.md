@@ -2,6 +2,28 @@
 
 All notable changes. Versions follow `stratabi/__init__.py`.
 
+## [1.9.3] — 2026-12-02
+
+**Cards sit on the page surface**, as in StrataBI core. Dashboard schema 1.15.0 is unchanged.
+
+### Changed
+- Every outlined card (the default for every tile, dashboards included) fills with the page's own background
+  (`var(--bs-body-bg)`), its header is transparent, and the AG Grid tables and Plotly charts inside it paint no
+  background of their own, so the contents match the card. A solid card (`"card": {"outline": false}`) keeps its
+  color fill, and an app module's `ui.card_style` keeps its look.
+- Application-style modules (`app`, `multi_page_app`, `html_app`) that set no `ui.card_style` put their cards on the
+  app surface by default. `STRATABI_APP_CARD_DEFAULT` (in `.env`) chooses: `all` (the default, every tile as
+  `match`), `content` (Markdown, raw HTML and embedded-app tiles only) or `off` (the look app pages had before).
+  Dashboards are never affected. The module schema's `ui.card_style` description and the module guide say so.
+- Design guide: header cards at the top of a dashboard (the intro, a page title, a one-line caveat) are
+  recommended invisible, with no border: `"card": {"show_header": false, "visible": false}`; its example
+  dashboard's intro tile does that. Guidance only: nothing enforces it. CLAUDE.md's first dashboard and the
+  mock-S3 sample dashboards follow it.
+- The packaged AI context (schema, LLM contract, design, module and table guides, digest, design lint, gallery)
+  is in step with core again, and `ai_context.lock.json` records it (1.9.2 shipped the new copies with the old
+  lock, which still named schema 1.14.0).
+- Tests: `tests/test_dashboard_targeted.py`.
+
 ## [1.9.2] — 2026-12-02
 
 **Async tiles: a finished run no longer shows as running, and an older run no longer overwrites a newer

@@ -66,7 +66,7 @@ Install this checkout rather than the PyPI release, so the CLI matches the code 
 ```bash
 python3 -m venv .venv                      # Windows: py -3 -m venv .venv
 .venv/bin/python -m pip install -e ".[dev]"   # Windows: .venv/Scripts/python -m pip install -e ".[dev]"
-.venv/bin/stratabi --version               # -> stratabi 1.9.2
+.venv/bin/stratabi --version               # -> stratabi 1.9.3
 ```
 
 The install downloads Dash, Plotly, pandas, pyarrow and boto3 and takes a few minutes (about 5 on
@@ -79,7 +79,7 @@ Check the install (about 15 s):
 
 ```bash
 python -m pytest -q
-# -> about 1,400 passed, a few skipped, 0 failed (1406 passed, 7 skipped on Windows with Node.js)
+# -> about 1,400 passed, a few skipped, 0 failed (1409 passed, 7 skipped on Windows with Node.js)
 #    Skips are tests that need something optional: the real numpy/pandas (the unit suite stubs
 #    them; Shaleio runs those files in the app image), Hypothesis, Playwright, or Node.js on the
 #    PATH (browser-side scripts). Any count with 0 failed is a pass.
@@ -119,7 +119,7 @@ reload the browser.
 
 ```bash
 stratabi preview samples/dashboards          # background
-# -> StrataBI Developer Edition 1.9.2 — preview (local mode, no AWS data plane)
+# -> StrataBI Developer Edition 1.9.3 — preview (local mode, no AWS data plane)
 #      folder: .../samples/dashboards
 #      ok       http://127.0.0.1:8050/dashboard/forgeworks-athena
 #      ok       http://127.0.0.1:8050/dashboard/getting-started
@@ -256,7 +256,7 @@ Create `my-dashboards/hello.json`:
     {
       "id": "intro",
       "position": { "row": 0, "order": 0, "width": 12 },
-      "card": { "color": "info", "outline": true, "show_header": false },
+      "card": { "show_header": false, "visible": false },
       "block": { "type": "markdown", "config": { "content": "## Hello StrataBI\nEvery value here is in the JSON, so it renders with no AWS." } }
     },
     {
@@ -306,6 +306,10 @@ What to know when writing one:
   tiles with the same `row` sit side by side in `order`, and a row's widths should add up to 12.
 - `"height"` is a string (`"320px"`), not a number. Card `color` is a Bootstrap token (`primary`,
   `info`, `warning`, `danger`, ...).
+- A header tile at the top (the intro, a page title, a one-line caveat) reads as page text:
+  `"card": {"show_header": false, "visible": false}`, as in `intro` above. Other tiles keep the default
+  outlined card, which fills with the page's background while its chart or grid paints none of its own;
+  do not set `"outline": false` to imitate that.
 - A tile **without** `exec` shows what its JSON holds. A tile **with** `exec` gets data, and its
   block binds to the result: `"@column"` in a Plotly figure, `template` in markdown, columns in a
   table. Exec tiles need a data source: the mock S3 of section 6, or AWS (section 7).
@@ -350,7 +354,7 @@ python samples/mock-aws/serve.py               # background; --port / --s3-port 
 #      s3://stratabi-mock/mock/sales_monthly.parquet  5,146 bytes
 #      ... revenue_by_region.parquet, orders.csv, kpis.parquet, sensor_1m.parquet (about 8.5 MB),
 #          notes.md, status.svg, report.html
-#    StrataBI Developer Edition 1.9.2 — preview (local mode, no AWS data plane)
+#    StrataBI Developer Edition 1.9.3 — preview (local mode, no AWS data plane)
 #      ok       http://127.0.0.1:8050/dashboard/mock_renderer_features
 #      ok       http://127.0.0.1:8050/dashboard/mock_sales_monitor
 #      serving on http://127.0.0.1:8050  (Ctrl-C to stop)
