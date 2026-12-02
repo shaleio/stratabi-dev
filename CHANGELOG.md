@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow `stratabi/__init__.py`.
 
-## [1.9.0] — [DEV 1.9.0 RELEASE DATE]
+## [1.9.0] — 2026-12-01
 
 **License: SGCL 1.0.1.** Four cross-references now point where they were meant to: Article 2's definition of an
 Authorized Developer Environment (Section 12), the trademark clause in Article 5 (Article 10), Article 7 Section 1

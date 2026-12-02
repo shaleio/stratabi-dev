@@ -11,9 +11,9 @@ SHALEIO GUILD COMMUNITY LICENSE
 
 Version: 1.0.1
 
-Last revised: [DEV 1.9.0 RELEASE DATE]
+Last revised: December 1, 2026
 
-Effective Date: [DEV 1.9.0 RELEASE DATE]
+Effective Date: December 1, 2026
 
 Copyright: © 2026 Shaleio LLC. All rights reserved.
 
