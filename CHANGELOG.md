@@ -143,7 +143,8 @@ and the slider trigger fix.
   fine. A PowerShell step ends with `exit $LASTEXITCODE`, so the preflight's expected non-zero exit (no AWS on
   the runner) failed the job. The job now fails only on a real problem (build, clean install, `--version`, an
   unexpected preflight failure, or `stratabi validate` on the packaged gallery), and the PyPI upload waits for
-  it. The build also checks that the wheel ships every file git tracks under `stratabi/`.
+  it. The build also checks that the wheel ships every file git tracks under `stratabi/`. Only a version tag
+  uploads to PyPI: a manual run of the workflow builds and tests, and skips the upload.
 
 ### Security
 - `raw_html` frames keep their sandbox: a dashboard's `sandbox` can adjust flags but not drop the

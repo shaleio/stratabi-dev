@@ -112,6 +112,9 @@ jobs:
   # data-plane module release manifest) is separate and stays manual for now.
   publish-pypi:
     needs: [build-and-validate, windows-smoke]   # a failed Windows smoke stops the upload
+    # Only a version tag releases: a manual run (workflow_dispatch) on a branch builds and tests, and this
+    # job shows as skipped.
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     environment: pypi            # protect with required reviewers in repo settings
     permissions:
