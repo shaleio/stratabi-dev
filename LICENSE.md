@@ -1,7 +1,7 @@
 <!--
 AUTHORITATIVE LICENSE NOTICE
-This file is the text of the Shaleio Guild Community License (SGCL), Version 1.0.
-The canonical execution copy is Guild_Community_License_SK_070326_d05.docx, held by
+This file is the text of the Shaleio Guild Community License (SGCL), Version 1.0.1.
+The canonical execution copy is Guild_Community_License_120126_d06.docx, held by
 Shaleio LLC and included in this repository as LICENSE.docx. This Markdown rendering
 reproduces the license text; Word auto-numbering of sub-sections is not re-rendered
 here and should be read against the canonical .docx. Do not edit this text.
@@ -9,11 +9,11 @@ here and should be read against the canonical .docx. Do not edit this text.
 
 SHALEIO GUILD COMMUNITY LICENSE
 
-Version: 1.0
+Version: 1.0.1
 
-Last revised: July 2, 2026
+Last revised: [DEV 1.9.0 RELEASE DATE]
 
-Effective Date: July 2, 2026
+Effective Date: [DEV 1.9.0 RELEASE DATE]
 
 Copyright: © 2026 Shaleio LLC. All rights reserved.
 
@@ -63,7 +63,7 @@ Developer Edition positioning. The Developer Edition is intended primarily as a 
 
 “Permitted Purposes” means the purposes for which you are licensed to use the Software, as enumerated in Article 4. Any use outside the Permitted Purposes is outside the scope of this License and constitutes a material breach.
 
-“Authorized Developer Environment” means a computing environment that you operate for your own development, evaluation, or internal business use and for which you remain materially responsible, including: a local development machine or workstation; an AWS WorkSpaces (or substantially similar managed virtual-desktop) instance assigned to an individual user; an AWS CloudShell or AWS CLI session operated by you; and Self-Managed Infrastructure as defined in Section XII of this Article. An Authorized Developer Environment does not include Managed Application Hosting used to serve or operate the Primary Runtime for others.
+“Authorized Developer Environment” means a computing environment that you operate for your own development, evaluation, or internal business use and for which you remain materially responsible, including: a local development machine or workstation; an AWS WorkSpaces (or substantially similar managed virtual-desktop) instance assigned to an individual user; an AWS CloudShell or AWS CLI session operated by you; and Self-Managed Infrastructure as defined in Section 12 of this Article. An Authorized Developer Environment does not include Managed Application Hosting used to serve or operate the Primary Runtime for others.
 
 “Affiliate” means any entity that directly or indirectly controls, is controlled by, or is under common control with you, where “control” means ownership or control of more than fifty percent (50%) of the voting interests or the right to direct management.
 
@@ -177,7 +177,7 @@ Module service calls. This Section does not prohibit a Module from calling AWS L
 
 No removal of notices. You may not remove, obscure, or alter copyright notices, license notices, attribution notices, proprietary notices, product notices, or notices identifying Shaleio as the source of the Software.
 
-No trademark license. This License does not grant rights to use Shaleio Marks except as necessary to truthfully identify the Software in accordance with Article 9.
+No trademark license. This License does not grant rights to use Shaleio Marks except as necessary to truthfully identify the Software in accordance with Article 10.
 
 No unlawful or prohibited use. You may not use the Software in violation of applicable law, export control restrictions, sanctions restrictions, anti-corruption laws, or any rights of third parties.
 
@@ -215,7 +215,7 @@ Suspension for sanctions or export concerns. Shaleio may suspend all rights gran
 
 ## ARTICLE 7 – MODULES
 
-Your Modules. Subject to Section 3 of this Article, you retain ownership of original Third-Party Modules you create.
+Your Modules. Subject to Section 2 of this Article, you retain ownership of original Third-Party Modules you create.
 
 Module independence. A Module may be licensed separately by its author if the Module does not include, copy, or create an unauthorized derivative distribution of the Software and does not violate this License.
 
@@ -245,7 +245,7 @@ You do not imply endorsement, certification, support, or affiliation by Shaleio.
 
 Confusing branding. Shaleio may require you to stop using any name, branding, packaging, or presentation that creates confusion with official Shaleio products or services.
 
-Remedy for non-compliant distribution. Non-compliant distribution constitutes a material breach subject to immediate termination under Article 14.
+Remedy for non-compliant distribution. Non-compliant distribution constitutes a material breach subject to immediate termination under Article 19.
 
 ## ARTICLE 9 – CONTRIBUTIONS TO SHALEIO PROJECTS
 

@@ -9,7 +9,7 @@ Bundle layout (conforms to the runner manifest schema; see bundle/stratabi-modul
 
     stratabi_dev-<version>-module.zip
     ├── stratabi-module.json      # runner manifest (module_id/version/state_key/…)
-    ├── LICENSE.md                # SGCL v1.0
+    ├── LICENSE.md                # SGCL v1.0.1
     ├── README.md
     ├── config/config.json
     ├── tofu/                     # the data-plane OpenTofu (from infra/, cleaned)

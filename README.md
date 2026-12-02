@@ -18,7 +18,7 @@ your laptop / AWS WorkSpaces                      your AWS account
 ## License — please read first
 
 StrataBI Developer Edition is **source-available**, governed by the **Shaleio Guild
-Community License (SGCL), Version 1.0** — see [`LICENSE.md`](./LICENSE.md) (canonical
+Community License (SGCL), Version 1.0.1** — see [`LICENSE.md`](./LICENSE.md) (canonical
 copy: `LICENSE.docx`).
 
 - It is **not** Apache, MIT, BSD, GPL, or any other OSI-approved open-source license,
