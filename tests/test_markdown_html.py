@@ -40,7 +40,7 @@ SCHEMA = os.path.join(ROOT, "stratabi", "data", "schemas", "dashboard.schema.jso
 
 ALLOWED_TYPES = set(mh._COMPONENTS.values()) | {"Div"}
 ALLOWED_PROPS = {"children", "className", "href", "target", "rel", "title", "src", "alt", "colSpan",
-                 "rowSpan", "span", "start", "open"}
+                 "rowSpan", "span", "start", "open", "style"}
 CONTAINER_CLASSES = {"stratabi-md", "stratabi-md-html"}
 NOTHING_LEFT = "Nothing is left to show"
 
@@ -107,6 +107,25 @@ def render_or_nothing(source):
         return None
 
 
+_CAMEL_STYLE_PROPERTIES = {re.sub(r"-([a-z])", lambda m: m.group(1).upper(), p) for p in mh.STYLE_PROPERTIES}
+_STYLE_NEVER = re.compile(r"url|expression|import|position|fixed|absolute|z-?index|transform|behavior|binding|"
+                          r"javascript|[\\\"'`;:!*{}<>@]|(^|[\s(,])-[0-9.]")
+
+
+def assert_style_safe(style, *, container=False):
+    """An inline style that survived: a dict of allowlisted properties whose values pass the filter
+    again unchanged, with nothing that positions, loads or escapes. The block container's own
+    config.style is the author's and is not checked here."""
+    if container:
+        return
+    assert isinstance(style, dict) and style, style
+    for key, value in style.items():
+        assert key in _CAMEL_STYLE_PROPERTIES, key
+        assert isinstance(value, str) and not _STYLE_NEVER.search(value.lower()), (key, value)
+    css = mh.style_text({re.sub(r"([A-Z])", lambda m: "-" + m.group(1).lower(), k): v for k, v in style.items()})
+    assert mh.safe_style(css) == style, (css, style)
+
+
 def assert_safe(root, *, container=True):
     """The invariants: only allowed components and props, classes from the vocabulary, links and
     images inside the URL policy, every link opened in a new tab without an opener."""
@@ -119,7 +138,9 @@ def assert_safe(root, *, container=True):
         assert name in ALLOWED_TYPES, f"component {name} is not allowed"
         props = props_of(node)
         assert set(props) <= ALLOWED_PROPS, f"{name} has props {set(props) - ALLOWED_PROPS}"
-        assert not any(k.lower().startswith("on") or k in ("id", "name", "style") for k in props)
+        assert not any(k.lower().startswith("on") or k in ("id", "name") for k in props)
+        if "style" in props:
+            assert_style_safe(props["style"], container=container and depth == 0)
         classes = set(str(props.get("className", "")).split())
         if container and depth == 0:
             assert name == "Div" and classes == CONTAINER_CLASSES
@@ -193,6 +214,9 @@ def assert_sanitized_markup_safe(markup: str):
             assert mh.safe_href(value) == value, value
         if name == "src":
             assert mh.safe_image_src(value) == value, value
+        if name == "style":
+            parsed = mh.parse_style(value)
+            assert parsed and mh.style_text(parsed) == value, value
 
 
 HOSTILE = fx.OWASP + fx.MUTATION + fx.CLOBBER + fx.CLASS_INJECTION
@@ -238,7 +262,7 @@ def test_layout_and_formatting_survive():
     assert by_type["Ol"][0]["start"] == 3
     td = [p for p in by_type["Td"] if p.get("colSpan")][0]
     assert td["colSpan"] == 2 and "rowSpan" not in td          # 999 is out of range: dropped
-    assert {p.get("className") for p in by_type["Th"]} == {None, "md-center", "md-right"}   # alignment
+    assert {p.get("className") for p in by_type["Th"]} == {"md-left", "md-center", "md-right"}   # alignment
     assert by_type["Abbr"][0]["title"] == "Year to date"
     assert by_type["Img"][0] == {"src": fx.PNG, "alt": "logo"}
     links = {p["href"]: p for p in by_type["A"]}
@@ -488,6 +512,8 @@ FRAGMENTS = [
     "md-badge", "md-cols-2", "btn", "alert(1)", "&#x6A;", "&#106;", "&colon;", "&Tab;", "&lt;", "&gt;",
     "<!--", "-->", "<![CDATA[", "]]>", "<?", "?>", "<p>", "</p>", "<div class=md-callout-info>", "</div>",
     "<a href=", "<img src=", "<b>", "</b>", "](", "![", "```", "\n\n", fx.PNG,
+    " style=\"", "color:", "var(--bs-primary)", "position:fixed", "url(", "-9px", "!important", "expression(",
+    "z-index:9", "md-badge-ok", "<span class=md-badge-bad>", "|:--|", "| a | b |\n|---|---|\n",
 ]
 
 

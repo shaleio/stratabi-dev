@@ -12,13 +12,25 @@ All notable changes. Versions follow `stratabi/__init__.py`.
   inline images. Without it (or with `"html": "none"`) Markdown renders exactly as before, every tag shown as text.
 - It runs on the server in three independent layers: markdown-it-py turns the Markdown into HTML, nh3 sanitizes it
   against a fixed allowlist, and the result is built into Dash components (no innerHTML). Anything unknown is dropped.
-- Layout and colour only through a class vocabulary drawn from the theme's tokens, light and dark: `md-cols-2`,
-  `md-cols-3`, `md-callout-info|warn|ok|bad`, `md-badge`, `md-muted`, `md-center`, `md-right`, `md-accent`. No
-  `style`, `id`, `name`, `data-*`, event handlers or other classes.
+- Layout and colour through a class vocabulary drawn from the theme's tokens, light and dark: `md-cols-2`,
+  `md-cols-3`, `md-callout-info|warn|ok|bad`, `md-badge`, status pills `md-badge-info|ok|warn|bad|muted` (alone or
+  with `md-badge`, also inside Markdown table cells), `md-muted`, `md-accent`, `md-left`, `md-center`, `md-right`,
+  `md-nowrap`. No `id`, `name`, `data-*`, event handlers or other classes.
+- Inline `style` attributes are kept, filtered declaration by declaration: colour, background-color, opacity, font,
+  text, spacing, padding, margin, border, width and display properties, with values only from non-negative bounded
+  lengths, `#hex`, `rgb()`/`hsl()`, `var(--bs-*)` and keywords. No `url()` or other function, `position`, `z-index`,
+  `transform`, `!important`, quotes, escapes or comments; the container clips its own painting.
+- A Markdown table column's alignment `:--` / `:-:` / `--:` becomes `md-left` / `md-center` / `md-right`, and
+  `markdown.config.style` puts a style dict on the block's container, as on the other blocks.
+- Markdown tables (plain and basic HTML) get a quiet header over a rule, hairlines between rows, a hover tint and
+  tabular figures; a wide table scrolls inside its tile.
 - Links only to `http`, `https`, `mailto` and paths on the same site, opened in a new tab with
   `rel="noopener noreferrer nofollow"`; images only as `data:` PNG, JPEG, GIF or WebP.
 - Template values from data rows are HTML-escaped before they fill the template, so data cannot add markup; results
-  from Lambda modules and S3 go through the same sanitizer. Limits: 200,000 characters and 10,000 tags per block.
+  from Lambda modules and S3 go through the same sanitizer. Limits: 200,000 characters and 10,000 tags per block;
+  content whose links, images, autolinks, emphasis or tags would take too long to read is refused before it is read,
+  as are more lines outside fenced code, or table cells, than the tag limit allows.
+- Tests: `tests/test_markdown_html_style.py` and `tests/test_markdown_html_limits.py` as well.
 - `markdown.config.dangerously_allow_html` is marked deprecated in the schema: it was never honoured.
 - New dependencies: `nh3`, `markdown-it-py`. Tests: `tests/test_markdown_html.py` and a browser test,
   `tests/test_markdown_html_browser.py` (Playwright; skipped without it).

@@ -71,11 +71,28 @@
   color: var(--bs-success, #2faa86) !important;
 }
 
-/* Markdown block tables (e.g. the demo "Key metrics" tile): dcc.Markdown renders a
-   bare <table> the Bootswatch theme doesn't pad, so label and value collide
-   ("Open-order backlog" + "197" -> "backlog197"). Give cells real padding and keep the
-   label column on one line. */
-.stratabi-md table { width: 100%; border-collapse: collapse; margin: 0.25rem 0; }
-.stratabi-md th, .stratabi-md td { padding: 0.35rem 0.9rem; text-align: left; vertical-align: top; }
-.stratabi-md td:first-child, .stratabi-md th:first-child { white-space: nowrap; }
+/* Markdown block tables (plain Markdown and basic HTML): dcc.Markdown renders a bare <table> the
+   Bootswatch theme doesn't style. A quiet header over a rule, hairlines between rows, a hover tint,
+   numbers in tabular figures. The label column stays on one line; the other columns right-align
+   (KPI and count tables) unless the column says otherwise (:-- in Markdown, md-left or md-center
+   in basic HTML). */
+.stratabi-md table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.25rem 0 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.stratabi-md th, .stratabi-md td { padding: 0.4rem 0.75rem; text-align: left; vertical-align: top; }
+.stratabi-md th:first-child, .stratabi-md td:first-child { padding-left: 0.25rem; white-space: nowrap; }
 .stratabi-md td:not(:first-child), .stratabi-md th:not(:first-child) { text-align: right; }
+.stratabi-md thead th {
+  font-size: 0.8em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: var(--bs-secondary-color, #adb5bd);
+  border-bottom: 1px solid var(--bs-border-color, rgba(128, 128, 128, 0.4));
+}
+.stratabi-md tbody tr + tr { border-top: 1px solid var(--bs-border-color-translucent, rgba(128, 128, 128, 0.18)); }
+.stratabi-md tbody tr:hover { background: rgba(var(--bs-emphasis-color-rgb, 128, 128, 128), 0.04); }
+.stratabi-md caption { caption-side: top; padding: 0 0.25rem 0.35rem; color: var(--bs-secondary-color, #adb5bd); font-size: 0.85em; }

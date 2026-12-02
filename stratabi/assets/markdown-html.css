@@ -1,8 +1,13 @@
 /* Markdown with basic HTML (markdown block config.html = "basic", dashboard schema 1.14.0).
    The class vocabulary: the only classes such a block keeps. Colours come from the theme's
-   Bootstrap tokens (body, secondary, primary and the four status colours, which Bootswatch's dark
-   themes set as well as the light ones), so every theme draws them in its own palette. */
+   Bootstrap tokens (body, emphasis, primary and the four status colours, which Bootswatch's dark
+   themes set as well as the light ones), so every theme draws them in its own palette. Never
+   --bs-secondary-rgb (Guildmaster's is a dark surface colour, so a tint of it vanishes on its dark
+   cards), and --bs-secondary-color only with a fallback (Guildmaster does not set it). */
 
+/* The container keeps everything inside it: wide content scrolls, and nothing an inline style does
+   (a big margin, a wide box) paints over the rest of the page. */
+.stratabi-md-html { overflow-x: auto; contain: paint; }
 .stratabi-md-html img { max-width: 100%; height: auto; }
 .stratabi-md-html details > summary { cursor: pointer; }
 
@@ -36,22 +41,42 @@
 .stratabi-md-html .md-callout-ok > :last-child,
 .stratabi-md-html .md-callout-bad > :last-child { margin-bottom: 0; }
 
-/* A small pill: md-badge. */
-.stratabi-md-html .md-badge {
+/* Pills: md-badge (the theme's primary), and the status tones md-badge-info | ok | warn | bad |
+   muted. Each works alone or with md-badge. Text stays the body colour on a tinted fill with a
+   ring of the tone, so it reads on light and dark themes alike. */
+.stratabi-md-html .md-badge,
+.stratabi-md-html .md-badge-info,
+.stratabi-md-html .md-badge-ok,
+.stratabi-md-html .md-badge-warn,
+.stratabi-md-html .md-badge-bad,
+.stratabi-md-html .md-badge-muted {
   display: inline-block;
   padding: 0.15em 0.6em;
   font-size: 0.8em;
   font-weight: 600;
   line-height: 1.3;
   vertical-align: middle;
+  white-space: nowrap;
   border-radius: 999px;
   color: var(--bs-body-color);
   background: rgba(var(--bs-primary-rgb), 0.2);
+  box-shadow: inset 0 0 0 1px rgba(var(--bs-primary-rgb), 0.35);
+}
+.stratabi-md-html .md-badge-info { background: rgba(var(--bs-info-rgb), 0.16); box-shadow: inset 0 0 0 1px rgba(var(--bs-info-rgb), 0.5); }
+.stratabi-md-html .md-badge-ok { background: rgba(var(--bs-success-rgb), 0.16); box-shadow: inset 0 0 0 1px rgba(var(--bs-success-rgb), 0.5); }
+.stratabi-md-html .md-badge-warn { background: rgba(var(--bs-warning-rgb), 0.18); box-shadow: inset 0 0 0 1px rgba(var(--bs-warning-rgb), 0.55); }
+.stratabi-md-html .md-badge-bad { background: rgba(var(--bs-danger-rgb), 0.16); box-shadow: inset 0 0 0 1px rgba(var(--bs-danger-rgb), 0.5); }
+.stratabi-md-html .md-badge-muted {
+  color: var(--bs-secondary-color, #adb5bd);
+  background: rgba(var(--bs-emphasis-color-rgb, 128, 128, 128), 0.07);
+  box-shadow: inset 0 0 0 1px rgba(var(--bs-emphasis-color-rgb, 128, 128, 128), 0.28);
 }
 
-/* Text: md-muted, md-accent, md-center, md-right. Three classes deep so they win over the
-   Markdown table rules in main.css (non-first columns right-aligned). */
-.stratabi-md.stratabi-md-html .md-muted { color: var(--bs-secondary-color); }
+/* Text: md-muted, md-accent, md-left, md-center, md-right, md-nowrap. Three classes deep so they
+   win over the Markdown table rules in main.css (non-first columns right-aligned). */
+.stratabi-md.stratabi-md-html .md-muted { color: var(--bs-secondary-color, #adb5bd); }
 .stratabi-md.stratabi-md-html .md-accent { color: var(--bs-primary); }
+.stratabi-md.stratabi-md-html .md-left { text-align: left; }
 .stratabi-md.stratabi-md-html .md-center { text-align: center; }
 .stratabi-md.stratabi-md-html .md-right { text-align: right; }
+.stratabi-md.stratabi-md-html .md-nowrap { white-space: nowrap; }
