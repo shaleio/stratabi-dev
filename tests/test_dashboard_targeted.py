@@ -158,8 +158,64 @@ def test_card_style_match_uses_module_html_background_and_bares_text_tiles():
 def test_card_style_muted_and_off():
     layout = [{"id": "v", "exec": {"type": "lambda"}, "block": {"type": "table", "config": {}}}]
     assert d._apply_card_style(layout, "muted")[0]["card"] == {"color": "secondary", "outline": True}
-    assert d._apply_card_style(layout, None) is layout
+    import os
+    os.environ["STRATABI_APP_CARD_DEFAULT"] = "off"
+    try:
+        assert d._apply_card_style(layout, None) is layout                       # "off": unchanged
+    finally:
+        os.environ.pop("STRATABI_APP_CARD_DEFAULT", None)
     assert d._module_ui({"ui": {"card_style": "neon"}})["card_style"] is None
+
+
+def test_no_card_style_default_all_is_match_for_every_tile(monkeypatch):
+    # Application-style modules default to cards on the app surface; the install's
+    # default (STRATABI_APP_CARD_DEFAULT) is "all" unless changed. Dashboards never come here.
+    monkeypatch.setenv("STRATABI_THEME", "guildmaster")
+    monkeypatch.delenv("STRATABI_APP_CARD_DEFAULT", raising=False)
+    layout = [{"id": "grid", "title": "Rows", "exec": {"type": "lambda"}, "block": {"type": "table", "config": {}}},
+              {"id": "intro", "block": {"type": "markdown", "config": {"content": "## Hi"}}}]
+    assert d._apply_card_style(layout, None) == d._apply_card_style(layout, "match")
+    assert d._apply_card_style(layout, None)[0]["_card_class"] == "sbi-card-match sbi-surface-dark"
+    monkeypatch.setenv("STRATABI_APP_CARD_DEFAULT", "neon")                       # unknown: the default
+    assert d._app_card_default() == "all"
+
+
+def test_no_card_style_content_puts_content_tiles_on_the_app_surface(monkeypatch):
+    # "content": "match" for Markdown, raw HTML and embedded-app tiles only; tables, charts and inputs keep the
+    # default card.
+    import os
+    monkeypatch.setenv("STRATABI_APP_CARD_DEFAULT", "content")
+    os.environ["STRATABI_THEME"] = "guildmaster"
+    layout = [
+        {"id": "intro", "block": {"type": "markdown", "config": {"content": "## Hi"}}},
+        {"id": "note", "title": "Note", "block": {"type": "markdown", "config": {"content": "x"}}},
+        {"id": "html", "title": "Card", "exec": {"type": "lambda"}, "block": {"type": "raw_html", "config": {"html": ""}}},
+        {"id": "app", "block": {"type": "html_app", "config": {"module_id": "m"}}},
+        {"id": "own", "title": "Own", "card": {"color": "info"}, "block": {"type": "markdown", "config": {"content": "y"}}},
+        {"id": "grid", "title": "Rows", "exec": {"type": "lambda"}, "block": {"type": "table", "config": {}}},
+    ]
+    out = d._apply_card_style(layout, None)
+    assert out[0]["_card_class"] == "sbi-card-bare"                                  # title-less intro: page text
+    assert out[1]["_card_class"] == "sbi-card-match sbi-surface-dark"
+    assert out[2]["_card_class"] == "sbi-card-match sbi-surface-dark" and out[2]["card"]["outline"] is False
+    assert out[3]["_card_class"] == "sbi-card-match sbi-surface-dark"
+    assert out[4]["card"] == {"color": "info"} and out[4]["_card_class"] == "sbi-surface-dark"   # own color kept
+    assert out[5] == layout[5] and "_card_class" not in out[5]                       # data tile: unchanged
+    assert all("_card_class" not in t for t in layout)                               # module JSON untouched
+
+
+def test_outlined_cards_sit_on_the_page_surface_unless_the_json_says_solid():
+    # An outlined card (the default, dashboards included) fills with the page's background and
+    # its contents paint none of their own; a solid card (card.outline false) keeps its fill; an app's card style wins.
+    import os
+    assert d._card_surface_class({"id": "a"}) == " sbi-card-surface"                          # default: outline
+    assert d._card_surface_class({"id": "b", "card": {"color": "info"}}) == " sbi-card-surface"
+    assert d._card_surface_class({"id": "c", "card": {"color": "info", "outline": False}}) == ""
+    assert d._card_surface_class({"id": "d", "_card_class": "sbi-card-match sbi-surface-dark"}) ==         " sbi-card-match sbi-surface-dark"
+    css = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            "stratabi", "assets", "module-cards.css")).read()
+    assert ".card.sbi-card-surface { background-color: var(--bs-body-bg) !important; }" in css
+    assert "--ag-background-color: transparent;" in css
 
 
 # --- JSON results are data, not run statuses -----------------------------------------------------

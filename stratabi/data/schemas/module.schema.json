@@ -89,7 +89,7 @@
             "match",
             "muted"
           ],
-          "description": "Page-wide card look for the app. match: cards use the module HTML background (dark #0d1117 / light #ffffff) so HTML tiles blend in, and title-less static markdown tiles drop the card chrome. muted: Bootstrap secondary outline. Omit for the default dashboard look. A tile's own card.color/outline still wins."
+          "description": "Page-wide card look for the app. match: cards use the module HTML background (dark #0d1117 / light #ffffff) so HTML tiles blend in, and title-less static markdown tiles drop the card chrome. muted: Bootstrap secondary outline. Omitted: the install's app card default applies (STRATABI_APP_CARD_DEFAULT): all tiles as match (the default), content tiles only (markdown, raw_html, html_app), or unchanged. Application-style modules should leave it out or set match; dashboards are never affected. A tile's own card.color/outline still wins."
         }
       }
     },

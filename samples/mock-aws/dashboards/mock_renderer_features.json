@@ -14,9 +14,8 @@
         "width": 12
       },
       "card": {
-        "color": "info",
-        "outline": true,
-        "show_header": false
+        "show_header": false,
+        "visible": false
       },
       "block": {
         "type": "markdown",

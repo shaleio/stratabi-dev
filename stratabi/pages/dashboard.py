@@ -239,11 +239,28 @@ def _module_ui(module: dict) -> dict:
 # (assets/module-cards.css), so an HTML tile's iframe blends into its card: no box inside a box.
 _DARK_APP_THEMES = {"guildmaster", "cyborg", "darkly", "slate", "solar", "superhero", "vapor"}
 _CARD_STYLES = {"match", "muted"}
+# An application-style module that sets no card_style gets the install's app card default,
+# STRATABI_APP_CARD_DEFAULT (an environment setting, e.g. in .env): "all" (the default) = "match" for every tile; "content" =
+# "match" for content tiles only - Markdown, raw HTML and embedded apps - with tables, charts and inputs keeping the
+# default card; "off" = the look app pages had before. Only module app pages come through _apply_card_style, so
+# dashboards keep the look they have always had.
+_AUTO_MATCH_BLOCKS = {"markdown", "raw_html", "html_app"}
+_APP_CARD_DEFAULTS = ("all", "content", "off")
+
+
+def _app_card_default() -> str:
+    value = os.getenv("STRATABI_APP_CARD_DEFAULT", "all").strip().lower()
+    return value if value in _APP_CARD_DEFAULTS else "all"
 
 
 def _module_surface() -> str:
     theme = os.getenv("STRATABI_THEME", "guildmaster").strip().lower()
     return "dark" if theme in _DARK_APP_THEMES else "light"
+
+
+def _block_type(tile: dict) -> str | None:
+    block = tile.get("block") if isinstance(tile, dict) else None
+    return block.get("type") if isinstance(block, dict) else None
 
 
 def _apply_card_style(layout: list, style: str | None) -> list:
@@ -253,12 +270,28 @@ def _apply_card_style(layout: list, style: str | None) -> list:
                blend into their card; text-only tiles (static markdown, no title) lose the card
                chrome entirely and read as page text.
       muted  - Bootstrap "secondary" outline (transparent fill, muted border).
+      None   - (the module sets no card_style) the install's app card default (_app_card_default): "all" is
+               match; "content" is match for Markdown, raw HTML and embedded-app tiles only, every other tile
+               left exactly as it is; "off" changes nothing.
     Returns new tile dicts; the module JSON is never modified."""
+    content_only = False
+    if style is None:
+        default = _app_card_default()
+        if default == "off":
+            return layout
+        style = "match"
+        if default == "content":
+            content_only = True
+            if not any(_block_type(t) in _AUTO_MATCH_BLOCKS for t in layout):
+                return layout
     if style not in _CARD_STYLES:
         return layout
     out = []
     for tile in layout:
         t = dict(tile)
+        if content_only and _block_type(t) not in _AUTO_MATCH_BLOCKS:
+            out.append(t)
+            continue
         card = dict(t.get("card") or {})
         own = "color" in card or "outline" in card
         bare = (not t.get("exec") and not t.get("title")
@@ -855,8 +888,20 @@ def render_tile_card(tile, polling_enabled=False, dashboard_key=None, url_search
         color=tile.get("card", {}).get("color", DEFAULT_CARD_COLOR),
         outline=tile.get("card", {}).get("outline", DEFAULT_CARD_OUTLINE),
         # Stacked cards size to their content; side-by-side cards share the row height.
-        className=("mb-3" if stacked else "mb-3 h-100") + (f" {tile['_card_class']}" if tile.get("_card_class") else ""),
+        className=("mb-3" if stacked else "mb-3 h-100") + _card_surface_class(tile),
     )
+
+
+def _card_surface_class(tile: dict) -> str:
+    """Extra card classes: an app's card style (_apply_card_style), else, for an outlined card, sbi-card-surface.
+    An outlined card - the default for every tile, dashboards included - fills with the page's
+    own background (var(--bs-body-bg)), and what it holds (grids, charts) paints no background of its own, so the
+    contents match the card. A solid card (card.outline false in the JSON) keeps its color fill."""
+    if tile.get("_card_class"):
+        return f" {tile['_card_class']}"
+    if (tile.get("card") or {}).get("outline", DEFAULT_CARD_OUTLINE):
+        return " sbi-card-surface"
+    return ""
 
 
 def build_dashboard_grid(dashboard_config, url_search=None):

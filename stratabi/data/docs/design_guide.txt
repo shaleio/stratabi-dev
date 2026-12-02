@@ -17,8 +17,10 @@ DESIGN GUIDE — dashboards that look finished, not generated (schema 1.14; foll
                   the inputs. KPI bands, trends, ranked tables, status colours.
   Extend          native cannot show it, or a richer view adds real value:
                     - Markdown with "html": "basic" on the markdown block: formatting and layout (columns,
-                      callouts, badges) through a fixed set of classes; nothing executes, no permission
-                      needed. Two-column notes, callouts.
+                      callouts, status pills, tables) through a fixed set of classes and a filtered
+                      inline style; nothing executes, no permission needed. Two-column notes, callouts,
+                      a status table: | Release | State |\n|:--|:--|\n| r7 | <span class="md-badge-ok">live</span> |
+                      (pills md-badge-info|ok|warn|bad|muted; :-- left-aligns a text column).
                     - a custom block: installed, hash-checked, reusable, no network
                       ({"type": "raw_html", "config": {"extension": {"module_id", "block"}}}). A
                       collapsible org chart; a calendar heatmap. A block whose block.json says
@@ -129,8 +131,12 @@ DESIGN GUIDE — dashboards that look finished, not generated (schema 1.14; foll
     primary   = the headline numbers (KPI cards)
     info      = supporting charts (success too, and primary/secondary, when charts carry notes: 7)
     warning / danger = ONLY exceptions, alerts, SLA breaches, things down
-  3-4 colors per page at most (one more when charts carry color-coded notes). The intro tile has
-  no chrome: "card": {"show_header": false}.
+  3-4 colors per page at most (one more when charts carry color-coded notes).
+  Header cards at the top of a dashboard (the intro, a page title, a one-line caveat), if there are
+  any, are recommended invisible, with no border: "card": {"show_header": false, "visible": false}.
+  They read as page text above the outlined cards.
+  An outlined card fills with the page's own background and its grid or chart paints none of its
+  own, so contents match the card; do not set a solid fill ("outline": false) to imitate that.
 
 6. CONTROLS
   - Input tiles: a "title" (or config.label) and a sensible default "value". Tiles they drive list
@@ -190,7 +196,7 @@ DESIGN GUIDE — dashboards that look finished, not generated (schema 1.14; foll
 EXAMPLE (valid; a balanced row: left rail = controls then the KPI cards they drive, chart + note stacked
   beside it; split_by; live KPIs; formatted table):
 {"name": "Fleet Operations", "description": "Fuel economy, utilization and the units that need attention, by region.", "layout": [
- {"id": "intro", "position": {"row": 0, "order": 0, "width": 12}, "card": {"show_header": false}, "block": {"type": "markdown", "config": {"content": "## Fleet Operations\nFuel economy, utilization and the units that need attention. Pick a region and a period on the left."}}},
+ {"id": "intro", "position": {"row": 0, "order": 0, "width": 12}, "card": {"show_header": false, "visible": false}, "block": {"type": "markdown", "config": {"content": "## Fleet Operations\nFuel economy, utilization and the units that need attention. Pick a region and a period on the left."}}},
  {"id": "region_input", "title": "Region", "position": {"row": 1, "order": 0, "width": 3, "stack": "rail"}, "card": {"color": "secondary", "outline": true}, "block": {"type": "input_select", "config": {"input_id": "region", "component": "dropdown", "value": "ALL", "clearable": false, "options": [{"label": "All regions", "value": "ALL"}, {"label": "West", "value": "West"}, {"label": "Gulf", "value": "Gulf"}]}}},
  {"id": "weeks_input", "title": "Weeks shown", "position": {"row": 1, "order": 1, "width": 3, "stack": "rail"}, "card": {"color": "secondary", "outline": true}, "block": {"type": "input_range", "config": {"input_id": "weeks", "label": "Weeks shown", "min": 4, "max": 26, "step": 1, "value": 14}}},
  {"id": "fuel_trend", "title": "Fuel economy by week (mpg)", "position": {"row": 1, "order": 5, "width": 9, "stack": "main"}, "card": {"color": "info", "outline": true}, "triggered_by": ["region_input", "weeks_input"], "load": {"mode": "input", "keep_previous": true}, "exec": {"type": "athena", "database": "fleet", "async": true, "result_kind": "dataframe", "result_format": "parquet"}, "query": {"sql": ["SELECT week, region, mpg FROM fuel_weekly", "WHERE (:region = 'ALL' OR region = :region)", "  AND week >= date_add('week', -:weeks, current_date)", "ORDER BY week"], "params": {"region": "region", "weeks": "weeks"}}, "block": {"type": "plotly", "config": {"theme_colors": true, "height": "520px", "figure": {"data": [{"type": "scatter", "mode": "lines+markers", "x": "@week", "y": "@mpg", "split_by": "region", "hovertemplate": "%{x|%b %d}: %{y:.2f} mpg<extra>%{fullData.name}</extra>"}], "layout": {"margin": {"t": 10, "r": 10, "b": 40, "l": 50}, "yaxis": {"title": "mpg"}, "legend": {"orientation": "h", "y": 1.12}}}}}},

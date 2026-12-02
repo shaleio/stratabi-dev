@@ -121,6 +121,11 @@ MODULE GUIDE — building a StrataBI module: Python Lambdas, OpenTofu, pages, HT
     KPI cards, formatted tables). Tiles call this module's own functions by lambda_index.
   - strataforge preview module.json --page <page_id> shows a page before anything is installed
     (its tiles call the INSTALLED module, or the module's sandbox once deployed).
+  - Card look: application-style modules (app, multi_page_app, html_app) put their cards on the app
+    surface. Leave module.json "ui.card_style" out (the administrator's app card default applies:
+    all tiles on the surface unless changed) or set "match"; each tile keeps its own card.color and
+    outline, and a title-less intro Markdown tile reads as page text. Dashboards keep the outlined
+    card default; do not set card_style to restyle a dashboard.
 
 5. EXTERNAL HTML BLOCKS (JS / HTML) — blocks/<block>/
     block.json   {"contract": 1, "block": "<name>", "version": "1.0.0", "name": "Time series",

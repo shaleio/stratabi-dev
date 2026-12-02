@@ -8,6 +8,22 @@
 .card.sbi-card-match > .card-header { background: transparent !important; font-weight: 600;
                                       border-bottom-color: rgba(127, 127, 127, .22) !important; }
 
+/* Outlined cards (the default for every tile, dashboards included) fill with the page's own background, and what
+   they hold paints no background of its own: the contents match the card. A solid card
+   (card.outline false) keeps its color fill. pages/dashboard.py _card_surface_class. */
+.card.sbi-card-surface { background-color: var(--bs-body-bg) !important; }
+.card.sbi-card-surface > .card-header { background: transparent !important; }
+.card.sbi-card-surface [class*="ag-theme-"],
+.card.sbi-card-match [class*="ag-theme-"],
+.card.sbi-surface-dark [class*="ag-theme-"],
+.card.sbi-surface-light [class*="ag-theme-"] {
+  --ag-background-color: transparent;
+  --ag-header-background-color: transparent;
+  --ag-control-panel-background-color: transparent;
+  --ag-odd-row-background-color: rgba(127, 127, 127, .05);
+}
+.card.sbi-card-surface .js-plotly-plot .main-svg { background: transparent !important; }
+
 /* Text-only tiles (intros, caveats) on a matched page: no card chrome — they read as page text. */
 .card.sbi-card-bare { background: transparent !important; border: 0 !important; box-shadow: none !important; }
 .card.sbi-card-bare > .card-body { padding-left: 0; padding-right: 0; }
