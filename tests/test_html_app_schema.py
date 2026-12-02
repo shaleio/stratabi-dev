@@ -50,7 +50,7 @@ def fixtures(kind):
 
 def test_versions():
     assert MODULE_SCHEMA["x-schema-version"] == "1.6.0"
-    assert DASHBOARD_SCHEMA["x-schema-version"] == "1.14.0"
+    assert tuple(map(int, DASHBOARD_SCHEMA["x-schema-version"].split("."))) >= (1, 14, 0)   # 1.14.0 added html_app
     jsonschema.Draft202012Validator.check_schema(MODULE_SCHEMA)
     jsonschema.Draft202012Validator.check_schema(DASHBOARD_SCHEMA)
 

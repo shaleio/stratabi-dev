@@ -44,7 +44,7 @@ Exec rules:
 * cache: directly loads an existing artifact from cache_s3_uri.
 * athena: runs SQL through Athena.
 * lambda: invokes a registered StrataBI module Lambda.
-* exec.async is honored only for athena. Lambda module tiles run in the background (polled) by default; set exec.sync: true (optional exec.timeout_seconds, 1-120, default 30) for quick module calls that should render immediately. Keep long work (model calls, scans, provisioning) async.
+* exec.async is honored only for athena. Lambda module tiles run in the background (polled) by default; set exec.sync: true for quick module calls that should render immediately (exec.timeout_seconds: the install's default, 25 s unless changed; at most 120). An async Lambda tile has no time limit unless it sets exec.timeout_seconds (no maximum), which gives it a deadline. Keep long work (model calls, scans, provisioning) async; a single connector query is bounded by Lambda's 15 minutes, and longer work belongs in the module's own async logic. A sync tile in load_once, input or interval mode reuses its last result for the same inputs on a page load or input change; a tile that changes something (sends, creates, deletes) must be load.mode manual so it runs every time.
 * position.stack: tiles in one row sharing a stack name render as a single column, one under another (e.g. controls beside a tall chart).
 * load.keep_previous: true (async tiles) keeps the last successful result on screen with an "Updating…" badge while a new run is in flight; a failed run leaves it marked stale.
 * plotly / plotly_resampler config.theme_colors: true gives a chart the app theme's colors (series, text, gridlines); prefer it over hard-coded colors.

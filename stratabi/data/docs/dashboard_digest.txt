@@ -1,4 +1,4 @@
-DASHBOARD CONTRACT (schema 1.14.0 — emit JSON conforming to this)
+DASHBOARD CONTRACT (schema 1.15.0 — emit JSON conforming to this)
 
 Dashboard: {"name": str, "description"?: str, "settings"?: {...}, "layout": [tile, ...]}.
 settings: {"interval_enabled": bool, "interval_ms": 1000..3600000}.
@@ -56,7 +56,7 @@ exec (how a tile gets data; OMIT exec entirely for static markdown/image/raw_htm
   {"type": athena, workgroup?, database?, async?, result_kind?, result_format?}
      + tile "query": {"sql": str|[lines], "params"?: {"name": "<input_id>"}}  (:name in the SQL)
   {"type": cache,  cache_s3_uri (permitted locations only)}
-  {"type": lambda, module_id, lambda_index, sync?: bool, timeout_seconds?: 1..120}
+  {"type": lambda, module_id, lambda_index, sync?: bool, timeout_seconds?: >=1 (sync: at most 120, default the install's 25; async: no default, no maximum)}
 Tiles driven by inputs: "triggered_by": ["<input tile id>"], "load": {"mode": "input", "keep_previous": true}.
 
 RULES: tile ids are unique; use only the modules / workgroups / locations listed under PERMITTED

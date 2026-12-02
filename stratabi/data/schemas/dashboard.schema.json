@@ -512,14 +512,12 @@
         "sync": {
           "type": "boolean",
           "default": false,
-          "description": "Lambda only. If true, StrataBI calls the module Lambda and waits for its answer (RequestResponse) instead of invoking it in the background and polling for completion, so fast tiles render immediately. Same module contract: the Lambda still writes its artifact to status_context.result_s3_key (it stays in S3, inspectable and downloadable) and returns {\"status\", \"message\"}. Every call is a fresh run (not cached), which suits action tiles. Use for work that finishes in seconds; long work should stay async."
+          "description": "Lambda only. If true, StrataBI calls the module Lambda and waits for its answer (RequestResponse) instead of invoking it in the background and polling for completion, so fast tiles render immediately. Same module contract: the Lambda still writes its artifact to status_context.result_s3_key (it stays in S3, inspectable and downloadable) and returns {\"status\", \"message\"}. Like an async tile, a tile whose load.mode is load_once, input or interval reuses its last successful result for the same inputs on a page load, an input change or a tick of the page clock; ▷, Refresh, a finished action and every manual or always tile call the Lambda each time. Use for work that finishes in seconds; long work should stay async."
         },
         "timeout_seconds": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 120,
-          "default": 30,
-          "description": "Lambda + sync only. How long the tile waits for the Lambda's answer before failing (1-120, default 30)."
+          "description": "Lambda only. How long the call may take, in seconds; the module is told its deadline (budget_ms, deadline_epoch_ms). Sync tiles: replaces the install's default (sync_lambda_timeout_seconds, 25 unless the operator changed it), at most 120 (a larger value is treated as 120); StrataBI waits that long plus 5 s, then fails the tile as timed out. Async tiles: optional and without a maximum; when set, a run not finished by its deadline plus a grace period (60 s) is failed as timed out, and when not set StrataBI never fails an async run for the time it takes. A single connector query is bounded by Lambda's 15 minutes; longer work belongs in a module's own async logic (S3 caching, a job service)."
         }
       },
       "allOf": [
@@ -1596,7 +1594,7 @@
       }
     }
   },
-  "x-schema-version": "1.14.0",
+  "x-schema-version": "1.15.0",
   "x-schema-changelog": [
     "1.1.0: add input_text block (free-text / textarea); fix input_range & input_select default/value oneOf->anyOf numeric ambiguity.",
     "1.2.0: add optional layout_position.portrait overrides + layout_position.hide_on (orientation visibility), mobile-responsive & additive; graph_config.displayModeBar already supported.",
@@ -1612,6 +1610,7 @@
     "1.12.0: markdown config.template (a KPI / status line filled from the first row of the tile's result); table column_defs[].format (named number / date formats); plotly figure: \"@column[i]\" single values, trace split_by and filter / groupby / aggregate / sort transforms applied by StrataBI, indicator values bound to a column show its last value. Additive.",
     "1.13.0: add optional tile.card.badge (a short status pill in the tile's header: text, level, detail on hover), additive.",
     "1.14.0: add optional markdown config.html (none | basic): basic keeps a sanitized, non-executable subset of HTML and the md-* class vocabulary; dangerously_allow_html is marked deprecated (it was never honoured). Additive.",
-    "1.14.0 (html_app): add block html_app (an embedded application module shown as one tile: config.module_id, height, params; no exec or query); raw_html config.sandbox is now in the schema (the runtime already read it); table config.className no longer claims a fixed default (it follows the app theme). Additive."
+    "1.14.0 (html_app): add block html_app (an embedded application module shown as one tile: config.module_id, height, params; no exec or query); raw_html config.sandbox is now in the schema (the runtime already read it); table config.className no longer claims a fixed default (it follows the app theme). Additive.",
+    "1.15.0: exec.timeout_seconds has no fixed default or maximum. Sync Lambda tiles: the install's sync_lambda_timeout_seconds (25 by default) unless the tile sets one; a sync tile waits at most 120 s (a larger value is treated as 120). Async Lambda tiles: optional; only a tile that sets it gets a deadline (budget_ms, deadline_epoch_ms in the event) and is failed as timed out past it. Additive."
   ]
 }

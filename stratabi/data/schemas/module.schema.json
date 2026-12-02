@@ -372,7 +372,7 @@
                   "sync",
                   "async"
                 ],
-                "description": "sync: StrataBI waits for the Lambda (up to its timeout_seconds, at most 120) and hands the app the JSON it wrote to status_context.result_s3_key (at most 1 MB). async: the call returns a run id at once; the app follows it with StrataApp.watch(run), which reports the run's status and, when it succeeds, its JSON result."
+                "description": "sync: StrataBI waits for the Lambda (up to its timeout_seconds, or the install's sync timeout when it has none; at most 120) and hands the app the JSON it wrote to status_context.result_s3_key (at most 1 MB). async: the call returns a run id at once; the app follows it with StrataApp.watch(run), which reports the run's status and, when it succeeds, its JSON result."
               },
               "input_schema": {
                 "type": "object",

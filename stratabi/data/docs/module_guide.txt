@@ -42,11 +42,35 @@ MODULE GUIDE — building a StrataBI module: Python Lambdas, OpenTofu, pages, HT
                       (dataframe | artifact), result_format (parquet | csv | md | json | html),
                       run_id, tile_id, dashboard_key…
     status_writer_lambda_arn   set for async runs (the default): report there when done
-    invocation        "sync" (exec.sync: true, answer within exec.timeout_seconds) or async
-  Write the result to s3://<system_bucket>/<result_s3_key>, then report:
-    async: invoke the status writer (InvocationType "Event") with {**status_context,
-           "status": "SUCCEEDED" | "FAILED", "message": "..."}; return the same dict.
-    sync:  return {"status": "SUCCEEDED", "message": "ok"} (or raise; core shows the error).
+    invocation        "sync" (exec.sync: true) or absent (async)
+    budget_ms, deadline_epoch_ms   how long the call may take, and when it must have answered (ms since
+                      the epoch, UTC). Stop before the deadline (the smaller of it and
+                      context.get_remaining_time_in_millis(), less a second or two) and report TIMEOUT.
+                      sync: always set: the install's default (25 s) or exec.timeout_seconds, at most
+                      120; core waits 5 s more, then fails the tile "Timed out". async: set only when
+                      the tile sets exec.timeout_seconds (no maximum); a run not reported 60 s after
+                      its deadline is failed. Without it core never fails an async run for its time.
+    status_context.execution_id   this invocation (a ▷ rerun of the same run gets a new one). Echo the
+                      whole status_context in every report: the status writer then applies a report
+                      only to the row of its own execution and never over that execution's final
+                      status. A report without it is written unprotected.
+  Write the result to s3://<system_bucket>/<result_s3_key>, then report a status payload
+  {"status": "SUCCEEDED" | "FAILED" | "TIMEOUT", "message": "<for the person reading the tile>"}:
+    async: invoke the status writer (InvocationType "Event") with {**status_context, "status",
+           "message"}; return the same dict.
+    sync:  return it (or raise; core shows the error). SUCCEEDED: core reads result_s3_key.
+           RUNNING is not an answer a sync tile can use: make long work async.
+    The status writer answers {"ok": true, "applied": false, "reason": "superseded"} to a report it
+    refused (a newer execution owns the row, or the run already has its final status) and logs it; an
+    Event invoke does not see the answer. Nothing to retry: the newer execution or final status wins.
+    A RUNNING (any active status) never replaces a final status, with or without execution_id: the
+    RUNNING and final Event invokes arrive in any order, so a RUNNING that finds a final row is late.
+  Side effects run once: an Event invoke can, rarely, be delivered twice even with retries off. A
+  function that sends, writes or charges claims the run before acting (a conditional put on a key
+  from run_id and execution_id; run_id alone if a ▷ rerun must not repeat it) and acts only when the
+  claim succeeds.
+  A single connector query is bounded by Lambda's 15 minutes; longer work belongs in a module's own
+  async logic (S3 caching, a job service), which core supports without a time limit.
   Results: a dataframe as Parquet (pandas/pyarrow: df.to_parquet(buf, index=False)), Markdown
   as text/markdown, JSON for a raw_html/external block. Column names are what tiles bind
   ("@revenue", template "{revenue:,.0f}") — name them deliberately and keep them stable.
@@ -79,6 +103,12 @@ MODULE GUIDE — building a StrataBI module: Python Lambdas, OpenTofu, pages, HT
     (a sandbox's IAM refuses roles without it).
   - aws_cloudwatch_log_group "/aws/lambda/<function name>" with retention_in_days (30), declared
     before the function, so logs are not kept forever.
+  - Every function a tile invokes async: aws_lambda_function_event_invoke_config with
+    maximum_retry_attempts = 0 (a retry would run the work again) and destination_config { on_failure
+    { destination = <status writer ARN> } }, so a Lambda timeout or crash becomes TIMEOUT or FAILED in
+    the tile's status. The ARN: "arn:aws:lambda:${region}:${account}:function:${var.name_prefix}-status-writer"
+    (or core's output status_writer_lambda_arn). The function's role already needs
+    lambda:InvokeFunction on it.
   - Registration: upload module.json and llm_context.txt to <system bucket>/analyst/modules/<id>/
     and write one row to the module registry table (aws_dynamodb_table_item) — exactly what the
     scaffold does. Sandboxes also pass sandbox_owner / sandbox_expires_at: put them on the row

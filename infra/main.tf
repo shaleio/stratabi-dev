@@ -135,6 +135,23 @@ resource "aws_lambda_function" "stratabi_athena_async" {
   ]
 }
 
+# One attempt per invocation, and a failure Lambda cannot report itself (a timeout, a crash) goes to the
+# status writer. A retry would run the same query again and could write over a newer run of the tile;
+# the status writer writes the failure as TIMEOUT or FAILED for that execution only, never over its
+# final status. The role already may invoke the status writer (lambda_invoke_status_writer).
+resource "aws_lambda_function_event_invoke_config" "stratabi_athena_async" {
+  function_name          = aws_lambda_function.stratabi_athena_async.function_name
+  maximum_retry_attempts = 0
+
+  destination_config {
+    on_failure {
+      destination = aws_lambda_function.stratabi_status_writer.arn
+    }
+  }
+
+  depends_on = [aws_iam_role_policy.lambda_invoke_status_writer]
+}
+
 resource "aws_lambda_layer_version" "awswrangler_py313_arm64" {
   layer_name = "${var.name_prefix}-awswrangler-py313-arm64"
 

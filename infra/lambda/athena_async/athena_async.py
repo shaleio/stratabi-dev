@@ -98,13 +98,59 @@ def build_status_item(
     return item
 
 
+# The same guard as the status writer's write_item (infra/lambda/status_writer/status_writer.py), for the
+# direct-DynamoDB fallback:
+# - "query started" (RUNNING) never replaces a final status, with or without an execution_id. The RUNNING
+#   and SUCCEEDED writes are separate Event invokes of the status writer, which Lambda does not order: a
+#   late RUNNING once left finished tiles showing RUNNING (sandbox, 2026-12-01).
+# - A status carrying core's execution_id (every item here does when core sends one: it is built from
+#   status_context) is written only to the row of that execution, and never over its final status, except
+#   a final status over a failure core wrote as a backstop. A late write from an older execution is dropped.
+FINAL_STATUSES = ("SUCCEEDED", "FAILED", "CANCELLED", "TIMEOUT")
+
+
+def put_status(table, item: dict[str, Any]) -> bool:
+    """Write a status item to the table under the execution guard. Returns False when it was dropped."""
+    execution_id = item.get("execution_id")
+    active = str(item.get("status") or "").upper() not in FINAL_STATUSES
+    if not execution_id and not active:
+        table.put_item(Item=item)  # a final status from a run without execution ids: as before
+        return True
+    finals = {f":f{i}": status for i, status in enumerate(FINAL_STATUSES)}
+    values: dict[str, Any] = dict(finals)
+    not_final = f"NOT (#st IN ({', '.join(finals)}))"
+    if not active:
+        values[":core"] = "core"
+        not_final = f"({not_final} OR closed_by = :core)"
+    if execution_id:
+        values[":e"] = execution_id
+        condition = f"attribute_not_exists(run_id) OR (execution_id = :e AND {not_final})"
+    else:
+        condition = f"attribute_not_exists(run_id) OR {not_final}"
+    try:
+        table.put_item(
+            Item=item,
+            ConditionExpression=condition,
+            ExpressionAttributeNames={"#st": "status"},
+            ExpressionAttributeValues=values,
+        )
+        return True
+    except Exception as exc:  # noqa: BLE001 - botocore's ClientError; only a failed condition is expected
+        code = ((getattr(exc, "response", None) or {}).get("Error") or {}).get("Code")
+        if code != "ConditionalCheckFailedException":
+            raise
+    print(f"athena_async superseded run={str(item.get('run_id') or '')[:16]} status={item.get('status')}: "
+          "a newer execution owns the row or it already has its final status; not written")
+    return False
+
+
 def notify_status_writer(
     status_writer_lambda_arn: str | None,
     status_item: dict[str, Any],
 ) -> None:
     """
-    Prefer the central status writer when provided.
-    Fallback to direct DynamoDB write for local/simple deployments.
+    Prefer the central status writer when provided (it applies the execution guard).
+    Fallback to direct DynamoDB write, under the same guard, for local/simple deployments.
     """
     if status_writer_lambda_arn:
         lambda_client.invoke(
@@ -114,7 +160,7 @@ def notify_status_writer(
         )
         return
 
-    TABLE.put_item(Item=decimalize(status_item))
+    put_status(TABLE, decimalize(status_item))
 
 
 def write_status(
@@ -188,7 +234,8 @@ def lambda_handler(event, context):
       - This Lambda runs Athena.
       - This Lambda writes parquet to:
           s3://status_context["system_bucket"]/status_context["result_s3_key"]
-      - This Lambda reports SUCCEEDED/FAILED.
+      - This Lambda reports SUCCEEDED/FAILED, echoing status_context (and so core's execution_id).
+      - A Lambda timeout or crash is reported by the failure destination (the status writer).
       - Core reads the artifact from status.
     """
 
@@ -274,4 +321,16 @@ def lambda_handler(event, context):
 
         notify_status_writer(status_writer_lambda_arn, failed)
 
-        raise
+        # Return, do not raise: a raised error goes to the failure destination (the status writer), which
+        # would replace this precise message with a generic one, and the function's event invoke config
+        # allows no retries (infra/main.tf): a retry would run the same SQL again and could turn the FAILED
+        # row back to RUNNING. The tile shows FAILED; the run button and a page reload start a new
+        # execution. A Lambda timeout cannot be caught here: the failure destination reports it as TIMEOUT.
+        return {
+            "ok": False,
+            "runtime_tile_key": status_context["runtime_tile_key"],
+            "run_id": status_context["run_id"],
+            "status": "FAILED",
+            "error_code": "ATHENA_ASYNC_EXCEPTION",
+            "message": failed["message"],
+        }

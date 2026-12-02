@@ -65,8 +65,6 @@ CSRF_HEADER = "X-Strata-App"
 SANDBOX = external_blocks.SANDBOX           # allow-scripts only: null origin, no popups, no navigation
 MAX_REQUEST_BYTES = 256 * 1024
 MAX_RESPONSE_BYTES = 1024 * 1024
-SYNC_TIMEOUT_DEFAULT = 30
-SYNC_TIMEOUT_MAX = 120
 DEFAULT_HEIGHT = "600px"
 PAGE_HEIGHT = "calc(100vh - 7rem)"
 PAGE_TILE_ID = "app"
@@ -167,13 +165,17 @@ def app_spec(module: dict) -> dict:
 
 
 def _timeout(module: dict, function_id: str) -> int:
+    """A sync operation's budget: its function's timeout_seconds, else the install's sync timeout, at most
+    the sync maximum (core/lambda_runner.py)."""
+    from stratabi.core.lambda_runner import SYNC_TIMEOUT_MAX, sync_timeout_default
+
     for f in module.get("lambdas") or []:
         if isinstance(f, dict) and f.get("function_id") == function_id:
             try:
-                return max(1, min(int(f.get("timeout_seconds") or SYNC_TIMEOUT_DEFAULT), SYNC_TIMEOUT_MAX))
+                return max(1, min(int(f.get("timeout_seconds") or sync_timeout_default()), SYNC_TIMEOUT_MAX))
             except (TypeError, ValueError):
                 break
-    return SYNC_TIMEOUT_DEFAULT
+    return sync_timeout_default()
 
 
 # --------------------------------------------------------------------------- #

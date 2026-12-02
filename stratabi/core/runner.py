@@ -12,9 +12,13 @@ from botocore.exceptions import ClientError
 from stratabi.core.athena_runner import AthenaRunner
 from stratabi.core.text_utils import coerce_lines
 from stratabi.core.lambda_runner import (
+    LambdaTimeout,
+    SYNC_TIMEOUT_MAX,
+    deadline_fields,
     invoke_lambda_sync,
     invoke_lambda_async,
     resolve_module_for_execution,
+    tile_budget_seconds,
 )
 from stratabi.core.projection import columns_for_block
 from stratabi.core.s3_loader import load_result_from_status, load_result_from_s3
@@ -267,6 +271,7 @@ def _status_context(
     run_id: str,
     exec_type: str,
     module_id: str | None = None,
+    deadline: dict | None = None,
 ) -> dict:
     now = _now_iso()
     tile_id = tile["id"]
@@ -315,7 +320,18 @@ def _status_context(
         "message": "Async execution requested.",
         "traceback": "",
         "ttl": _ttl_epoch(),
+
+        # This invocation of the run. A run id repeats when a tile runs again with the same inputs; the
+        # execution id never does. The status writer applies a module's report (or a Lambda failure
+        # record) only to the row of the same execution, and never over its final status, so a late
+        # report from an older execution cannot overwrite a newer one. Modules echo status_context.
+        "execution_id": uuid.uuid4().hex,
     }
+
+    if deadline:
+        # Lambda tiles: budget_ms and deadline_epoch_ms (lambda_runner.deadline_fields). In the row too,
+        # so polling can tell when an async run is past its deadline.
+        context.update(deadline)
 
     if module_id:
         context["module_id"] = module_id
@@ -372,16 +388,34 @@ def _put_running_status(
         raise
 
 
-# A worker that dies before reporting (crash, missing IAM, timeout) leaves its row RUNNING. Lambda
-# tops out at 15 min, so a RUNNING row older than this can never complete on its own.
+# A worker that dies before reporting (crash, missing IAM, timeout) leaves its row RUNNING. A row with
+# a deadline (an async Lambda tile that declared exec.timeout_seconds) is failed once the deadline plus
+# ASYNC_GRACE_SECONDS has passed: a backstop, since a Lambda failure destination normally reports first.
+# A row without one (no declared timeout, async Athena, older rows) keeps the rule it always had: it is
+# treated as dead after ASYNC_STALE_SECONDS without any report. That measures silence, not run time:
+# a job that reports progress may run for as long as it needs.
 ASYNC_STALE_SECONDS = int(os.getenv("STRATABI_ASYNC_STALE_SECONDS", "900"))
+ASYNC_GRACE_SECONDS = int(os.getenv("STRATABI_ASYNC_GRACE_SECONDS", "60"))
 _ACTIVE = ("QUEUED", "PENDING", "RUNNING", "REQUESTED", "PROCESSING")
-_FAILED = ("FAILED", "CANCELLED")
+# TIMEOUT: the module stopped at its deadline and said so ({"status": "TIMEOUT", "message"}). A failure
+# of its own kind in the status row; the tile shows it as a failure titled "Timed out".
+_FAILED = ("FAILED", "CANCELLED", "TIMEOUT")
+
+
+def _deadline_ms(status: dict) -> int | None:
+    try:
+        value = int(status.get("deadline_epoch_ms"))
+    except (TypeError, ValueError):
+        return None
+    return value if value > 0 else None
 
 
 def _is_stale(status: dict) -> bool:
     if str(status.get("status", "")).upper() not in _ACTIVE:
         return False
+    deadline = _deadline_ms(status)
+    if deadline is not None:
+        return time.time() * 1000 > deadline + ASYNC_GRACE_SECONDS * 1000
     try:
         ts = datetime.fromisoformat(str(status.get("updated_at")).replace("Z", "+00:00"))
     except (TypeError, ValueError):
@@ -391,12 +425,38 @@ def _is_stale(status: dict) -> bool:
     return (datetime.now(timezone.utc) - ts).total_seconds() > ASYNC_STALE_SECONDS
 
 
+def _budget_text(status: dict) -> str:
+    try:
+        return f"{int(status.get('budget_ms')) // 1000} s"
+    except (TypeError, ValueError):
+        return "its time budget"
+
+
+def _timeout_message(message: str | None, status: dict | None = None) -> str:
+    """The tile message for a run that ended TIMEOUT: "Timed out: <what the module said>" (error_panel
+    shows "Timed out" as the title)."""
+    text = str(message or "").strip()
+    if text.lower().startswith("timed out"):
+        return text
+    if not text:
+        text = f"The module stopped at its deadline ({_budget_text(status or {})}) before it had a result."
+    return f"Timed out: {text}"
+
+
 def _mark_timed_out(status: dict) -> dict:
     failed = dict(status)
     failed["status"] = "FAILED"
     failed["updated_at"] = _now_iso()
-    failed["message"] = (f"No completion reported within {ASYNC_STALE_SECONDS // 60} min — the worker "
-                         "stopped without reporting. Use ▷ to run again.")
+    # Closed by core's backstop, not by the module: the status writer still lets this execution's own late
+    # report replace it (a job that finishes after core gave up on it is shown the next time the tile loads).
+    failed["closed_by"] = "core"
+    if _deadline_ms(status) is not None:
+        failed["message"] = (f"Timed out: no result within {_budget_text(status)} (the tile's deadline), and "
+                             f"nothing reported in the {ASYNC_GRACE_SECONDS} s after it. The module may have "
+                             "stopped without reporting. Use ▷ to run again.")
+    else:
+        failed["message"] = (f"No completion reported within {ASYNC_STALE_SECONDS // 60} min — the worker "
+                             "stopped without reporting. Use ▷ to run again.")
     try:
         _get_status_table().put_item(
             Item=failed,
@@ -435,25 +495,93 @@ def _with_extra(payload: dict, event_extra: dict | None) -> dict:
     return payload
 
 
+# exec.sync tiles reuse a result the way async tiles do. An async tile's run id is the same for the same
+# tile, dashboard, runtime session, load mode and inputs, so a second call finds the first run instead of
+# starting another. A sync tile whose load.mode reads data (load_once, input, interval) files its calls
+# under that same run id, and a call nothing asked to be new (a page load, an input change, a tick of the
+# page clock) reuses that run's SUCCEEDED result, for the same inputs and the same viewer, instead of
+# calling the Lambda. Everything else calls it every time: ▷, Refresh, a finished action and an app
+# operation (rerun "force" or an explicit trigger), and every manual tile (an action: it runs when asked)
+# and always tile (new work on every call), whose calls each get their own run id.
+_SYNC_CACHED_MODES = ("load_once", "input", "interval")
+_SYNC_PASSIVE_TRIGGERS = ("load", "input", "interval")
+
+
+def _sync_reuses(tile: dict, trigger_kind: str, rerun: str | None) -> bool:
+    """Whether this sync call may answer from the tile's last SUCCEEDED result (see above)."""
+    return (_execution_mode(tile) in _SYNC_CACHED_MODES and rerun != "force"
+            and trigger_kind in _SYNC_PASSIVE_TRIGGERS)
+
+
+def _sync_cached(runtime_tile_key: str, run_id: str, inputs: dict, block: dict | None):
+    """(row, result) of this run id's last SUCCEEDED call when it was for these inputs and this viewer and
+    its result still loads; else None (call the Lambda)."""
+    try:
+        row = _get_tile_status(runtime_tile_key, run_id)
+    except Exception:  # noqa: BLE001 - no cache is fine: the Lambda is called
+        return None
+    if not isinstance(row, dict) or str(row.get("status", "")).upper() != "SUCCEEDED" \
+            or not row.get("result_s3_key") or row.get("input_hash") != _input_hash(inputs):
+        return None
+    if "actor" in row and row.get("actor") != _actor_fields().get("actor"):
+        return None
+    try:
+        return row, load_result_from_status(row, columns=columns_for_block(block))
+    except Exception:  # noqa: BLE001 - e.g. the artifact expired: call the Lambda again
+        return None
+
+
+def _record_sync(status_context: dict, status: str, message: str) -> dict:
+    """Write a sync call's outcome to the status table (lineage, artifact download, the cache). Best-effort:
+    never fails the tile."""
+    record = dict(status_context)
+    record.update(status=status, updated_at=_now_iso(), invocation="sync", message=message, traceback="")
+    try:
+        _get_status_table().put_item(Item=record)
+    except Exception:  # noqa: BLE001
+        pass
+    return record
+
+
+def _sync_failed(status_context: dict, status: str, message: str) -> dict:
+    _record_sync(status_context, status, message)
+    return {"status": "FAILED", "message": message}
+
+
 def _run_lambda_sync(tile: dict, exec_cfg: dict, inputs: dict, dashboard_key: str,
-                     runtime_session_id: str | None, trigger_kind: str = "load", event_extra: dict | None = None):
+                     runtime_session_id: str | None, trigger_kind: str = "load", event_extra: dict | None = None,
+                     rerun: str | None = None):
     """exec.sync: call the module Lambda and wait for it (RequestResponse) instead of invoking it
     in the background and polling. Same contract as async — the module writes its artifact to
     status_context.result_s3_key and returns {"status", "message"} — so artifacts stay in S3 and
-    inspectable, and a module needs no changes to support it. Each call is a fresh run (unique
-    run_id): sync tiles aren't cached, which is what action tiles want. For quick work only; the
-    tile's request blocks until the Lambda answers (exec.timeout_seconds, default 30, max 120)."""
+    inspectable, and a module needs no changes to support it. A tile that reads data answers from its
+    last result when nothing asked for a new one (_sync_reuses); action tiles call the Lambda every time.
+
+    The event carries budget_ms and deadline_epoch_ms: the tile's budget (the install's sync timeout,
+    which exec.timeout_seconds may lower or raise up to SYNC_TIMEOUT_MAX). The module answers before the
+    deadline, {"status": "TIMEOUT", "message"} if it ran out of time; core waits the budget plus a margin,
+    then fails the tile with its own "Timed out" message."""
+    cached_mode = _execution_mode(tile) in _SYNC_CACHED_MODES
+    run_id = _make_run_id(tile=tile, inputs=inputs, dashboard_key=dashboard_key,
+                          runtime_session_id=runtime_session_id,
+                          runtime_event=None if cached_mode else {"sync_nonce": uuid.uuid4().hex})
+    if _sync_reuses(tile, trigger_kind, rerun):
+        hit = _sync_cached(_runtime_tile_key(dashboard_key=dashboard_key, runtime_session_id=runtime_session_id,
+                                             tile_id=tile["id"]), run_id, inputs, tile.get("block"))
+        if hit is not None:
+            return hit[1]
+
     try:
         module = resolve_module_for_execution(exec_cfg["module_id"], exec_cfg["lambda_index"])
     except Exception as e:  # noqa: BLE001
         return {"status": "FAILED", "message": f"Failed to resolve module {exec_cfg.get('module_id')}: {e}"}
 
-    run_id = _make_run_id(tile=tile, inputs=inputs, dashboard_key=dashboard_key,
-                          runtime_session_id=runtime_session_id,
-                          runtime_event={"sync_nonce": uuid.uuid4().hex})
+    budget = tile_budget_seconds(exec_cfg, sync=True)
+    deadline = deadline_fields(budget)
     status_context = _status_context(
         dashboard_key=dashboard_key, tile=tile, runtime_session_id=runtime_session_id,
         inputs=inputs, run_id=run_id, exec_type="lambda", module_id=module["module_id"],
+        deadline=deadline,
     )
     payload = {
         "deployment_id": DEPLOYMENT_ID,
@@ -467,6 +595,9 @@ def _run_lambda_sync(tile: dict, exec_cfg: dict, inputs: dict, dashboard_key: st
         "run_id": run_id,
         "invocation": "sync",
         "trigger": trigger_kind,
+        # How long the module has: answer before deadline_epoch_ms (ms since the epoch, UTC).
+        "budget_ms": deadline["budget_ms"],
+        "deadline_epoch_ms": deadline["deadline_epoch_ms"],
         # No status writer: core records the outcome itself once the call returns.
         "status_writer_lambda_arn": None,
         "status_context": status_context,
@@ -478,31 +609,42 @@ def _run_lambda_sync(tile: dict, exec_cfg: dict, inputs: dict, dashboard_key: st
         },
     }
     try:
-        resp = invoke_lambda_sync(module["lambda_arn"], _with_extra(payload, event_extra),
-                                  exec_cfg.get("timeout_seconds"))
-    except Exception as e:  # noqa: BLE001 — timeout / throttle / permission
+        resp = invoke_lambda_sync(module["lambda_arn"],
+                                  _with_extra(payload, event_extra),
+                                  budget)
+    except LambdaTimeout:
+        return _sync_failed(status_context, "TIMEOUT", (
+            f"Timed out: the module did not answer within {budget} s, so StrataBI stopped waiting (the module "
+            "may still be running). Make the work faster, give the tile more time with exec.timeout_seconds "
+            f"(a sync tile waits at most {SYNC_TIMEOUT_MAX} s), or run the tile async."))
+    except Exception as e:  # noqa: BLE001 — throttle / permission / network
         return {"status": "FAILED", "message": f"Module Lambda call failed: {e}"}
 
     body = resp.get("payload") or {}
     if resp.get("function_error"):
         msg = body.get("errorMessage") or body.get("message") or resp["function_error"]
-        return {"status": "FAILED", "message": f"Module Lambda error: {msg}"}
+        if "task timed out" in str(msg).lower():
+            # The function's own Lambda timeout ended it before it could answer.
+            return _sync_failed(status_context, "TIMEOUT", (
+                f"Timed out: the function reached its own Lambda timeout before it answered ({msg}). The module "
+                f"should stop before deadline_epoch_ms; its Lambda timeout should be longer than the tile's {budget} s."))
+        return _sync_failed(status_context, "FAILED", f"Module Lambda error: {msg}")
     status = str(body.get("status") or "SUCCEEDED").upper()
+    if status == "TIMEOUT":
+        return _sync_failed(status_context, "TIMEOUT", _timeout_message(body.get("message"), status_context))
     if status in _FAILED:
-        return {"status": "FAILED", "message": body.get("message") or "Module reported failure."}
+        return _sync_failed(status_context, "FAILED", body.get("message") or "Module reported failure.")
+    if status in _ACTIVE:
+        return _sync_failed(status_context, "FAILED", (
+            f"The module answered {status}, but a sync tile (exec.sync) does not wait for background work. "
+            "Answer SUCCEEDED once the result is written, or make the tile async (remove exec.sync)."))
 
     if isinstance(body.get("inline_html"), str):
         # Ephemeral result (e.g. a one-time launch link): render it in this response only. It is
         # never written to S3, the status table or logs, so nothing can replay or download it.
         return body["inline_html"]
 
-    record = dict(status_context)
-    record.update(status="SUCCEEDED", updated_at=_now_iso(), invocation="sync",
-                  message=body.get("message") or "Completed (sync).", traceback="")
-    try:  # lineage + artifact download; best-effort, never fails the tile
-        _get_status_table().put_item(Item=record)
-    except Exception:  # noqa: BLE001
-        pass
+    record = _record_sync(status_context, "SUCCEEDED", body.get("message") or "Completed (sync).")
     return load_result_from_status(record, columns=columns_for_block(tile.get("block")))
 
 
@@ -551,6 +693,13 @@ def _handle_status_result(status: dict, block: dict | None = None):
                 "status": "FAILED",
                 "message": f"Failed to load result artifact: {e}",
             }
+
+    if current_status == "TIMEOUT":
+        return {
+            "status": "FAILED",
+            "message": _timeout_message(status.get("message"), status),
+            "traceback": status.get("traceback", ""),
+        }
 
     if current_status in ("FAILED", "CANCELLED"):
         return {
@@ -625,7 +774,8 @@ def execute_tile(
     dashboard and runtime session) is ignored and the call proceeds as usual.
 
     rerun (async tiles): None = report the existing run; "retry_failed" = re-invoke a failed or
-    dead run (fresh page load); "force" = re-invoke any finished or dead run (explicit ▷).
+    dead run (fresh page load); "force" = re-invoke any finished or dead run (explicit ▷). For a sync
+    Lambda tile, "force" calls the Lambda even when its last result could be reused (_sync_reuses).
 
     Returns:
       - pandas.DataFrame or renderable result when ready
@@ -761,7 +911,7 @@ def execute_tile(
 
         if exec_cfg.get("sync"):
             return _run_lambda_sync(tile, exec_cfg, inputs, dashboard_key, runtime_session_id, trigger_kind,
-                                    event_extra)
+                                    event_extra, rerun=rerun)
 
         run_id = _make_run_id(
             tile=tile,
@@ -794,6 +944,11 @@ def execute_tile(
                     "message": f"Failed to resolve module {exec_cfg.get('module_id')}: {e}",
                 }
 
+            # A deadline only when the tile declares exec.timeout_seconds (no maximum): then polling fails the
+            # run once the deadline plus ASYNC_GRACE_SECONDS has passed (_is_stale). Without one the event has
+            # no deadline and nothing is failed for time: async work may run for hours.
+            budget = tile_budget_seconds(exec_cfg, sync=False)
+            deadline = deadline_fields(budget) if budget else None
             status_context = _status_context(
                 dashboard_key=dashboard_key,
                 tile=tile,
@@ -802,6 +957,7 @@ def execute_tile(
                 run_id=run_id,
                 exec_type="lambda",
                 module_id=module["module_id"],
+                deadline=deadline,
             )
 
             status_context, acquired_lock = _put_running_status(
@@ -829,6 +985,8 @@ def execute_tile(
                         # why this run happened: load | input | run | refresh | interval —
                         # lets a module act only on an explicit ▷ (e.g. send a chat message).
                         "trigger": trigger_kind,
+                        # Only with a declared exec.timeout_seconds: report before deadline_epoch_ms.
+                        **(deadline or {}),
                         "status_writer_lambda_arn": os.getenv("STRATABI_STATUS_WRITER_LAMBDA_ARN"),
                         "status_context": status_context,
                         "module": {

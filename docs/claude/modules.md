@@ -47,7 +47,9 @@ environment. In this edition you create the files by hand and test them as below
    ```
 
    A sync call returns its status; async reporting (the status writer) only exists on AWS, so keep
-   it behind the `invocation` check.
+   it behind the `invocation` check. Real events also carry `budget_ms` and `deadline_epoch_ms` (stop
+   before the deadline and answer `{"status": "TIMEOUT", "message"}`) and `status_context.execution_id`
+   (echo the whole `status_context` in every report); `stratabi design module` has the full contract.
 3. **Render the result.** A local stand-in of the page has the same tile with
    `"exec": {"type": "cache", "cache_s3_uri": "s3://stratabi-mock/modules/<module_id>/ma_chart.parquet"}`.
    Check it against the running mock:
