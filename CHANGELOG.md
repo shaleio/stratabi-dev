@@ -134,6 +134,11 @@ and the slider trigger fix.
   (unfingerprinted component assets revalidate).
 - Page changes fade in, so the brief "Tile not found" / "config not loaded" states between pages
   are not flashed.
+- Release workflow: the Windows smoke job failed on every tag from v1.7.4 to v1.7.9 although the package was
+  fine. A PowerShell step ends with `exit $LASTEXITCODE`, so the preflight's expected non-zero exit (no AWS on
+  the runner) failed the job. The job now fails only on a real problem (build, clean install, `--version`, an
+  unexpected preflight failure, or `stratabi validate` on the packaged gallery), and the PyPI upload waits for
+  it. The build also checks that the wheel ships every file git tracks under `stratabi/`.
 
 ### Security
 - `raw_html` frames keep their sandbox: a dashboard's `sandbox` can adjust flags but not drop the
