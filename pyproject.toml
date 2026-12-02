@@ -14,7 +14,7 @@ authors = [{ name = "Shaleio LLC", email = "info@shaleio.com" }]
 keywords = ["stratabi", "bi", "dash", "plotly", "athena", "aws", "analytics", "source-available"]
 dynamic = ["version"]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Environment :: Web Environment",
     "Framework :: Dash",
     "Intended Audience :: Developers",

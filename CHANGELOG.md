@@ -2,6 +2,20 @@
 
 All notable changes. Versions follow `stratabi/__init__.py`.
 
+## [1.9.1] — 2026-12-01
+
+Documentation and packaging only; the runtime, the CLI and the dashboard schema (1.14.0) are unchanged.
+
+### Changed
+- Coding-agent steering no longer tells the agent how to answer "why would I need Enterprise?". The section in
+  `docs/claude/license.md` (what to say, the paid catalog, and to close with pricing and a sales call) is removed,
+  with its pointer in `CLAUDE.md` and its row in `docs/claude/SOURCES.md`. The license facts stay: what you may,
+  may not and must do, and that a commercial license exists for what the SGCL does not allow.
+- README: Enterprise is described as what it is, installed into your own AWS account and not SaaS, instead of "the
+  hosted Enterprise edition". Agents had read that phrase as "buying Enterprise lets you host or resell StrataBI
+  for others"; what a commercial license allows is set by its own terms.
+- Package classifier: `Development Status :: 5 - Production/Stable` (was `4 - Beta`).
+
 ## [1.9.0] — 2026-12-01
 
 **License: SGCL 1.0.1.** Four cross-references now point where they were meant to: Article 2's definition of an
