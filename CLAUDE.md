@@ -66,7 +66,7 @@ Install this checkout rather than the PyPI release, so the CLI matches the code 
 ```bash
 python3 -m venv .venv                      # Windows: py -3 -m venv .venv
 .venv/bin/python -m pip install -e ".[dev]"   # Windows: .venv/Scripts/python -m pip install -e ".[dev]"
-.venv/bin/stratabi --version               # -> stratabi 1.9.3
+.venv/bin/stratabi --version               # -> stratabi 1.9.4
 ```
 
 The install downloads Dash, Plotly, pandas, pyarrow and boto3 and takes a few minutes (about 5 on
@@ -79,7 +79,7 @@ Check the install (about 15 s):
 
 ```bash
 python -m pytest -q
-# -> about 1,400 passed, a few skipped, 0 failed (1409 passed, 7 skipped on Windows with Node.js)
+# -> about 1,400 passed, a few skipped, 0 failed (1425 passed, 7 skipped on Windows with Node.js)
 #    Skips are tests that need something optional: the real numpy/pandas (the unit suite stubs
 #    them; Shaleio runs those files in the app image), Hypothesis, Playwright, or Node.js on the
 #    PATH (browser-side scripts). Any count with 0 failed is a pass.
@@ -119,7 +119,7 @@ reload the browser.
 
 ```bash
 stratabi preview samples/dashboards          # background
-# -> StrataBI Developer Edition 1.9.3 — preview (local mode, no AWS data plane)
+# -> StrataBI Developer Edition 1.9.4 — preview (local mode, no AWS data plane)
 #      folder: .../samples/dashboards
 #      ok       http://127.0.0.1:8050/dashboard/forgeworks-athena
 #      ok       http://127.0.0.1:8050/dashboard/getting-started
@@ -354,7 +354,7 @@ python samples/mock-aws/serve.py               # background; --port / --s3-port 
 #      s3://stratabi-mock/mock/sales_monthly.parquet  5,146 bytes
 #      ... revenue_by_region.parquet, orders.csv, kpis.parquet, sensor_1m.parquet (about 8.5 MB),
 #          notes.md, status.svg, report.html
-#    StrataBI Developer Edition 1.9.3 — preview (local mode, no AWS data plane)
+#    StrataBI Developer Edition 1.9.4 — preview (local mode, no AWS data plane)
 #      ok       http://127.0.0.1:8050/dashboard/mock_renderer_features
 #      ok       http://127.0.0.1:8050/dashboard/mock_sales_monitor
 #      serving on http://127.0.0.1:8050  (Ctrl-C to stop)

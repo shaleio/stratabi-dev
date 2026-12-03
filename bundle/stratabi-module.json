@@ -1,6 +1,6 @@
 {
   "module_id": "stratabi_dev",
-  "version": "1.9.3",
+  "version": "1.9.4",
   "entrypoint": "tofu",
   "state_key": "stratabi_dev/platform.tfstate",
   "delivery": "local",

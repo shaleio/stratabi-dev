@@ -2,7 +2,9 @@
 
 All notable changes. Versions follow `stratabi/__init__.py`.
 
-## [Unreleased]
+## [1.9.4] — 2026-12-03
+
+A security release: upgrade if any dashboard runs Athena SQL with `query.params`.
 
 **Security: SQL `:params` are replaced in one pass, after source macros.** An Athena tile's
 `query.params` values were substituted over the whole SQL one after another, values included, and
