@@ -150,6 +150,15 @@ def _result_s3_key(
     )
 
 def _prepare_sql(sql: str, params: dict | None, inputs: dict | None) -> str:
+    """The tile's SQL with its source macros resolved and its :params replaced by quoted literals.
+
+    Order matters (fixed in 1.9.4): source macros are resolved on the author's SQL first, never on a
+    viewer's values, and every :param is replaced in one pass over that SQL. Before, each param was
+    substituted over the whole text in turn, values included, so a value containing ':other' had the
+    other param's literal inserted inside its quotes (two values could break out of the literal), a
+    backslash in a value was read as a regex escape, and a '!parquet("s3://...")' typed into an input
+    was resolved as a macro (a Glue table created over that location)."""
+    values: dict = {}
     if params:
         raw_inputs = inputs or {}
         input_values = raw_inputs.get("inputs", raw_inputs)
@@ -170,14 +179,14 @@ def _prepare_sql(sql: str, params: dict | None, inputs: dict | None) -> str:
             if value is None:
                 raise ValueError(f"Missing input for SQL param: {sql_param}")
 
-            sql = _replace_sql_param(sql, sql_param, value)
+            values[sql_param] = value
 
     resolver = SourceMacroResolver(
         database=os.getenv("STRATABI_CATALOG_DATABASE", "stratabi")
     )
 
-    resolution = resolver.resolve(sql, ensure_tables=True)
-    return resolution.resolved_sql
+    resolved = resolver.resolve(sql, ensure_tables=True).resolved_sql
+    return _replace_sql_params(resolved, values)
 
 def _sql_literal(value):
     if value is None:
@@ -204,9 +213,21 @@ def _interval_bucket(tile: dict) -> int:
     interval_seconds = max(int(interval_ms / 1000), 1)
     return int(time.time() // interval_seconds)
 
+def _replace_sql_params(sql: str, values: dict) -> str:
+    """Replace every :name of `values` in one pass over `sql`. A value's literal is never scanned
+    again, so a value containing ':other' stays text, and it is returned by a function, so re.sub
+    never reads its backslashes as escapes. Longer names are tried first (':ab' is not ':a')."""
+    if not values:
+        return sql
+    names = sorted(values, key=len, reverse=True)
+    pattern = re.compile(":(" + "|".join(re.escape(n) for n in names) + r")\b")
+    literals = {name: _sql_literal(value) for name, value in values.items()}
+    return pattern.sub(lambda m: literals[m.group(1)], sql)
+
+
 def _replace_sql_param(sql: str, name: str, value) -> str:
-    pattern = rf":{re.escape(name)}\b"
-    return re.sub(pattern, _sql_literal(value), sql)
+    """One param (kept for callers and tests that use it); see _replace_sql_params."""
+    return _replace_sql_params(sql, {name: value})
 
 def _make_run_id(
     tile: dict,

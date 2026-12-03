@@ -2,6 +2,23 @@
 
 All notable changes. Versions follow `stratabi/__init__.py`.
 
+## [Unreleased]
+
+**Security: SQL `:params` are replaced in one pass, after source macros.** An Athena tile's
+`query.params` values were substituted over the whole SQL one after another, values included, and
+source macros were then resolved over the result. So:
+
+- a value containing another param's name (`:b`) had that param's quoted value inserted inside its
+  own quotes, and two values chosen together could end their quotes and add SQL;
+- backslashes in a value were read as regular-expression escapes (`C:\new\1` failed the tile,
+  `a\nb` became a line break);
+- `!parquet("s3://...")` typed into an input was resolved as a source macro, creating a Glue table
+  over that location.
+
+Source macros are now resolved on the dashboard's own SQL first, and every `:param` is replaced in
+one pass, so a value is never read again and is quoted exactly as before (`O'Brien` becomes
+`'O''Brien'`; lists, numbers and booleans are unchanged). Tests: `tests/test_sql_params.py`.
+
 ## [1.9.3] — 2026-12-02
 
 **Cards sit on the page surface**, as in StrataBI core. Dashboard schema 1.15.0 is unchanged.
