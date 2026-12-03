@@ -1,0 +1,12 @@
+{
+  "title": "Vibration Lab installation (demo, synthetic data)",
+  "fields": [
+    {
+      "key": "memory_mb",
+      "prompt": "Memory of the function in MB (it generates 51.2 M samples per run)",
+      "tfvar": "memory_mb",
+      "type": "int",
+      "default": 3008
+    }
+  ]
+}

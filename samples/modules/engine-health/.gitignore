@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+tofu/.terraform/
+tofu/.terraform.lock.hcl
+tofu/pkg/
+node_modules/
+tests/harness.html
+*.tfstate
+*.tfstate.*

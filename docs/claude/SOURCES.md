@@ -45,6 +45,7 @@ publicly in `stratabi-dev` already; "new" means written for this repo.
 | `performance.md`, "What heavy runs typically show" | new, from benchmark round 1 (task t5's measurements) | six patterns and their fixes, without numbers | n/a |
 | `modules.md` | `module_guide.txt` (in this repo); shaleio.com/docs/build-a-module, modules, module-templates | pointers; a table of the seams (tile to function, inputs, result columns, manifest, `llm_context.txt`); a local test loop against the mock | yes |
 | `modules.md`, "A custom block example: uPlot" | new, describing `samples/modules/uplot-blocks/` | what each file shows; preview from disk; use in a dashboard; install on AWS; when to choose it (the HTML rule) | n/a |
+| `scientific-apps.md` | new; written from `module_guide.txt` section 5b, `llm_contract.txt`, `dashboard_digest.txt` and `docs/result-layouts.md` (in this repo) and from the three sample modules below | the `html_app` bridge (`setParam`, `onParam`, `call`, declared params, `triggered_by`), sync against async tiles, prefix results, `downsample`, the native resampler, the HTML rule; what the local run cannot show | yes |
 | `license.md` | LICENSE.md (in this repo) | how to answer a license question (may, may not, must, with articles); the AI line (your own coding agent and module calls to AI services are allowed, an AI dashboard builder in StrataBI is an Enterprise Feature); git practice for Articles 8, 10 and 15; what to stop and check before acting | yes |
 | `benchmark/README.md` | new; method only from Shaleio's internal benchmark notes (score against independent checks, report scores only) | eight day-one tasks and a rubric; no text, results or model commentary from the internal notes | method only |
 | `benchmark/README.md`, task t9 and the updated rubric | new | a task where Markdown basic HTML is the right answer; the markdown and html checks follow the 2026-11-30 rules | n/a |
@@ -57,6 +58,7 @@ publicly in `stratabi-dev` already; "new" means written for this repo.
 | Path | Source | What was taken | Public? |
 |---|---|---|---|
 | `samples/modules/uplot-blocks/` | Shaleio's uPlot sample module (synthetic data; uPlot 1.6.32, MIT, with its notice and checksums) | the module as published, without its catalog publish workflow; three lines that referred to that workflow, the module's old location and internal design notes were removed | yes |
+| `samples/modules/engine-health/`, `reservoir-lab/`, `vibration-lab/` | Shaleio's demonstration modules (synthetic data; Three.js r170, MIT, with its notice) | the modules as built, with their physics and maths; deploy scripts, release-staging scripts, sandbox-expiry tofu variables and media removed; local runs added or adjusted (a stand-in page for reservoir-lab, 4.1 M samples by default for vibration-lab) | yes |
 
 ## Consulted, nothing taken
 

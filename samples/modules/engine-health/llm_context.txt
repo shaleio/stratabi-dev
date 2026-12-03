@@ -1,0 +1,18 @@
+engine_health: a demonstration module with synthetic data (a fictional turbofan fleet). It is an
+embedded app (module type html_app): a WebGL 3D engine the viewer colours by temperature, life used or
+health, and clicks to select a component. Not for real engines or real decisions.
+
+The page (Apps > Engine Health) sets two page inputs from the app: `component` (spinner, fan, nacelle,
+lpc, hpc, combustor, hpt, lpt, nozzle, lp_shaft, hp_shaft; empty = the whole engine) and `engine`
+(TF-884178, TF-884203, TF-885117, TF-886540, TF-887009, TF-887342). The tiles below the app list both
+in triggered_by and re-run when either changes: kpi_life, kpi_rul, kpi_sensor (lambda_index 2), trend
+(lambda_index 1) and fleet_table, parts_table (lambda_index 0).
+
+The model: per component, linear damage (Robinson/Miner) from creep (Larson-Miller), thermal fatigue
+(Coffin-Manson) and mechanical low-cycle fatigue (Basquin), at temperatures that move with the engine's
+severity and gas-path wear. Remaining useful life is a median with an 80% range. Trends are EGT margin and
+N1/N2 vibration with a polynomial fit and a 95% prediction band. The functions read no data store and
+make no network call; they are deterministic.
+
+To embed the app on another dashboard:
+  {"id": "engine", "block": {"type": "html_app", "config": {"module_id": "engine_health", "params": ["component", "engine"]}}}

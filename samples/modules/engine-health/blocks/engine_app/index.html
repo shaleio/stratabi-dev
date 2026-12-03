@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Engine Health</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl" aria-label="Turbofan engine, 3D view. Drag to rotate, scroll to zoom, click a part to select it."></canvas>
+  <div class="bar" role="toolbar" aria-label="View controls">
+    <label class="eng">Engine <select id="engine" aria-label="Engine"></select></label>
+    <span class="seg" role="group" aria-label="Colour by">
+      <button type="button" data-mode="material" aria-pressed="false">Material</button>
+      <button type="button" data-mode="temperature" aria-pressed="true">Temperature</button>
+      <button type="button" data-mode="life" aria-pressed="false">Life used</button>
+      <button type="button" data-mode="health" aria-pressed="false">Health</button>
+    </span>
+    <button type="button" id="btn-cut" aria-pressed="false">Cutaway</button>
+    <button type="button" id="btn-spin" aria-pressed="false">Spin rotors</button>
+    <button type="button" id="btn-reset">Reset view</button>
+    <span id="status" role="status" aria-live="polite"></span>
+  </div>
+  <div id="tip" hidden></div>
+  <div id="label" hidden></div>
+  <aside id="info" aria-live="polite">
+    <div class="ihead"><strong id="info-title">Engine</strong><span id="info-chip" class="chip" hidden></span></div>
+    <div id="info-sub" class="sub"></div>
+    <div id="info-body"></div>
+    <div id="split" hidden>
+      <div class="splitbar"><i id="split-creep"></i><i id="split-thermal"></i><i id="split-lcf"></i></div>
+      <div id="split-text" class="sub"></div>
+    </div>
+  </aside>
+  <div id="legend" hidden>
+    <div id="legend-title"></div>
+    <div id="legend-bar"></div>
+    <div class="lrow"><span id="legend-min"></span><span id="legend-max"></span></div>
+  </div>
+  <div id="note">Synthetic data. Fictional engine.</div>
+  <div id="msg" role="alert" hidden></div>
+</div>
+<script src="engine.js"></script>
+</body>
+</html>

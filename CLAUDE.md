@@ -53,7 +53,9 @@ and any AWS costs are the developer's. **When the developer asks about the licen
   browser), and say what you could not check.
 - More in `docs/claude/`: `workflow.md` (splitting work across subagents), `local-mocks.md` (Docker,
   Athena-style SQL run locally), `performance.md` (heavy dashboards), `modules.md` (module seams and
-  the uPlot custom-block example), `license.md` (the license in plain terms).
+  the uPlot custom-block example), `scientific-apps.md` (an `html_app` tied to native tiles, sync and
+  async tiles, big prefix results, `downsample`, the resampler: three runnable examples in
+  `samples/modules/`), `license.md` (the license in plain terms).
 
 ## 1. Install (from this checkout)
 

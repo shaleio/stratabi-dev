@@ -1,0 +1,514 @@
+{
+  "schema_version": "1.0",
+  "module_id": "engine_health",
+  "module_type": "html_app",
+  "ui": {
+    "card_style": "match"
+  },
+  "label": "Engine Health",
+  "description": "A fictional turbofan fleet with synthetic data: a WebGL 3D engine coloured by temperature, life used or health, and tiles that follow the part you click. Creep, thermal fatigue and LCF damage, EGT and vibration trends with fitted projections, remaining useful life with a range.",
+  "version": "1.9.0",
+  "service_dependencies": [
+    {
+      "service_type": "lambda",
+      "name": "engine_health.state, .analysis and .kpis",
+      "required": true
+    },
+    {
+      "service_type": "s3",
+      "name": "stratabi system bucket (tile results)",
+      "required": true
+    }
+  ],
+  "lambdas": [
+    {
+      "function_id": "state",
+      "handler": "handler.state_handler",
+      "runtime": "python3.13",
+      "memory_mb": 1769,
+      "timeout_seconds": 20,
+      "trigger": "dashboard_event",
+      "description": "The app operation engine_state (per-component state for the 3D colours), the fleet comparison table and the sub-parts table."
+    },
+    {
+      "function_id": "analysis",
+      "handler": "handler.analysis_handler",
+      "runtime": "python3.13",
+      "memory_mb": 1769,
+      "timeout_seconds": 20,
+      "trigger": "dashboard_event",
+      "description": "The sensor trend tile: history, a fitted projection and its 95% band, flights to the threshold."
+    },
+    {
+      "function_id": "kpis",
+      "handler": "handler.kpis_handler",
+      "runtime": "python3.13",
+      "memory_mb": 1769,
+      "timeout_seconds": 20,
+      "trigger": "dashboard_event",
+      "description": "The three KPI cards: life used, remaining useful life with its range, sensor and metal temperature."
+    }
+  ],
+  "app": {
+    "entry": "engine_app/index.html",
+    "operations": [
+      {
+        "op": "engine_state",
+        "function_id": "state",
+        "mode": "sync",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "engine": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^TF-[0-9]{6}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        }
+      }
+    ],
+    "layout": [
+      {
+        "id": "engine_app",
+        "position": {
+          "row": 0,
+          "order": 0,
+          "width": 12
+        },
+        "block": {
+          "type": "html_app",
+          "config": {
+            "params": [
+              "component",
+              "engine"
+            ],
+            "height": "640px"
+          }
+        },
+        "card": {
+          "show_header": false
+        }
+      },
+      {
+        "id": "kpi_life",
+        "title": "Life used",
+        "position": {
+          "row": 1,
+          "order": 0,
+          "width": 4
+        },
+        "card": {
+          "color": "warning",
+          "outline": true
+        },
+        "triggered_by": [
+          "component",
+          "engine"
+        ],
+        "load": {
+          "mode": "input"
+        },
+        "exec": {
+          "type": "lambda",
+          "module_id": "engine_health",
+          "lambda_index": 2,
+          "sync": true,
+          "timeout_seconds": 20,
+          "result_kind": "dataframe",
+          "result_format": "parquet",
+          "result_name": "result.parquet"
+        },
+        "block": {
+          "type": "markdown",
+          "config": {
+            "template": "### {life_used_pct:.0f}% used\n{name}, {status}. Creep {creep_pct:.0f}%, thermal fatigue {thermal_pct:.0f}%, LCF {lcf_pct:.0f}%.",
+            "content": "..."
+          }
+        }
+      },
+      {
+        "id": "kpi_rul",
+        "title": "Remaining useful life",
+        "position": {
+          "row": 1,
+          "order": 1,
+          "width": 4
+        },
+        "card": {
+          "color": "primary",
+          "outline": true
+        },
+        "triggered_by": [
+          "component",
+          "engine"
+        ],
+        "load": {
+          "mode": "input"
+        },
+        "exec": {
+          "type": "lambda",
+          "module_id": "engine_health",
+          "lambda_index": 2,
+          "sync": true,
+          "timeout_seconds": 20,
+          "result_kind": "dataframe",
+          "result_format": "parquet",
+          "result_name": "result.parquet"
+        },
+        "block": {
+          "type": "markdown",
+          "config": {
+            "template": "### {rul_flights:,} flights\n{name}: 80% range {rul_p10:,} to {rul_p90:,}. Engine {engine} has flown {flights:,}.",
+            "content": "..."
+          }
+        }
+      },
+      {
+        "id": "kpi_sensor",
+        "title": "Sensor and metal temperature",
+        "position": {
+          "row": 1,
+          "order": 2,
+          "width": 4
+        },
+        "card": {
+          "color": "info",
+          "outline": true
+        },
+        "triggered_by": [
+          "component",
+          "engine"
+        ],
+        "load": {
+          "mode": "input"
+        },
+        "exec": {
+          "type": "lambda",
+          "module_id": "engine_health",
+          "lambda_index": 2,
+          "sync": true,
+          "timeout_seconds": 20,
+          "result_kind": "dataframe",
+          "result_format": "parquet",
+          "result_name": "result.parquet"
+        },
+        "block": {
+          "type": "markdown",
+          "config": {
+            "template": "### {sensor_now:.1f} {sensor_unit}\n{sensor}: {sensor_to_threshold}. Metal {temp_c:.0f} °C, {temp_margin_c:.0f} °C under its limit.",
+            "content": "..."
+          }
+        }
+      },
+      {
+        "id": "trend",
+        "title": "Sensor trend, fitted projection and 95% band",
+        "position": {
+          "row": 2,
+          "order": 0,
+          "width": 6
+        },
+        "card": {
+          "color": "info",
+          "outline": true
+        },
+        "triggered_by": [
+          "component",
+          "engine"
+        ],
+        "load": {
+          "mode": "input"
+        },
+        "exec": {
+          "type": "lambda",
+          "module_id": "engine_health",
+          "lambda_index": 1,
+          "sync": true,
+          "timeout_seconds": 20,
+          "result_kind": "dataframe",
+          "result_format": "parquet",
+          "result_name": "result.parquet"
+        },
+        "block": {
+          "type": "plotly",
+          "config": {
+            "theme_colors": true,
+            "height": "340px",
+            "figure": {
+              "data": [
+                {
+                  "type": "scatter",
+                  "mode": "lines",
+                  "x": "@flight",
+                  "y": "@hi",
+                  "line": {
+                    "width": 0
+                  },
+                  "showlegend": false,
+                  "hoverinfo": "skip"
+                },
+                {
+                  "type": "scatter",
+                  "mode": "lines",
+                  "name": "95% band",
+                  "x": "@flight",
+                  "y": "@lo",
+                  "line": {
+                    "width": 0
+                  },
+                  "fill": "tonexty",
+                  "fillcolor": "rgba(74,163,255,0.20)",
+                  "hoverinfo": "skip"
+                },
+                {
+                  "type": "scatter",
+                  "mode": "markers",
+                  "name": "Sensor",
+                  "x": "@flight",
+                  "y": "@value",
+                  "marker": {
+                    "size": 3,
+                    "color": "#9fb3c8"
+                  },
+                  "hovertemplate": "Flight %{x}: %{y:.1f}<extra></extra>"
+                },
+                {
+                  "type": "scatter",
+                  "mode": "lines",
+                  "name": "Fit and projection",
+                  "x": "@flight",
+                  "y": "@fit",
+                  "line": {
+                    "color": "#4aa3ff",
+                    "width": 2.5
+                  },
+                  "hovertemplate": "Flight %{x}: %{y:.1f}<extra></extra>"
+                },
+                {
+                  "type": "scatter",
+                  "mode": "lines",
+                  "name": "Threshold",
+                  "x": "@flight",
+                  "y": "@threshold",
+                  "line": {
+                    "color": "#e5534b",
+                    "dash": "dash",
+                    "width": 1.5
+                  },
+                  "hovertemplate": "Threshold %{y:.1f}<extra></extra>"
+                }
+              ],
+              "layout": {
+                "margin": {
+                  "t": 10,
+                  "r": 14,
+                  "b": 44,
+                  "l": 52
+                },
+                "xaxis": {
+                  "title": "flight number"
+                },
+                "yaxis": {
+                  "title": "EGT margin (°C) or vibration (mm/s), by component"
+                },
+                "legend": {
+                  "orientation": "h",
+                  "y": 1.14
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "fleet_table",
+        "title": "The same component across the fleet",
+        "position": {
+          "row": 2,
+          "order": 1,
+          "width": 6
+        },
+        "card": {
+          "color": "secondary",
+          "outline": true
+        },
+        "triggered_by": [
+          "component",
+          "engine"
+        ],
+        "load": {
+          "mode": "input"
+        },
+        "exec": {
+          "type": "lambda",
+          "module_id": "engine_health",
+          "lambda_index": 0,
+          "sync": true,
+          "timeout_seconds": 20,
+          "result_kind": "dataframe",
+          "result_format": "parquet",
+          "result_name": "result.parquet"
+        },
+        "block": {
+          "type": "table",
+          "config": {
+            "page_size": 8,
+            "height": "340px",
+            "column_defs": [
+              {
+                "field": "engine",
+                "headerName": "Engine",
+                "pinned": "left",
+                "width": 110
+              },
+              {
+                "field": "life_used_pct",
+                "headerName": "Life used",
+                "format": "percent:0"
+              },
+              {
+                "field": "rul_flights",
+                "headerName": "Flights left",
+                "format": "integer",
+                "sort": "asc"
+              },
+              {
+                "field": "temp_margin_c",
+                "headerName": "Margin °C",
+                "format": "integer"
+              },
+              {
+                "field": "status",
+                "headerName": "Status",
+                "cellClassRules": {
+                  "text-danger fw-semibold": "params.value == 'Replace soon'",
+                  "text-warning fw-semibold": "params.value == 'Watch'",
+                  "text-success": "params.value == 'OK'"
+                }
+              },
+              {
+                "field": "selected",
+                "headerName": ""
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "parts_table",
+        "title": "Sub-parts of the selected component, or every component",
+        "position": {
+          "row": 3,
+          "order": 0,
+          "width": 12
+        },
+        "card": {
+          "color": "secondary",
+          "outline": true
+        },
+        "triggered_by": [
+          "component",
+          "engine"
+        ],
+        "load": {
+          "mode": "input"
+        },
+        "exec": {
+          "type": "lambda",
+          "module_id": "engine_health",
+          "lambda_index": 0,
+          "sync": true,
+          "timeout_seconds": 20,
+          "result_kind": "dataframe",
+          "result_format": "parquet",
+          "result_name": "result.parquet"
+        },
+        "block": {
+          "type": "table",
+          "config": {
+            "page_size": 12,
+            "height": "380px",
+            "column_defs": [
+              {
+                "field": "part",
+                "headerName": "Part",
+                "pinned": "left",
+                "width": 220
+              },
+              {
+                "field": "temp_c",
+                "headerName": "Metal °C",
+                "format": "integer"
+              },
+              {
+                "field": "temp_margin_c",
+                "headerName": "Margin °C",
+                "format": "integer"
+              },
+              {
+                "field": "life_used_pct",
+                "headerName": "Life used",
+                "format": "percent:0",
+                "sort": "desc"
+              },
+              {
+                "field": "creep_pct",
+                "headerName": "Creep",
+                "format": "percent:0"
+              },
+              {
+                "field": "thermal_pct",
+                "headerName": "Thermal fatigue",
+                "format": "percent:0"
+              },
+              {
+                "field": "lcf_pct",
+                "headerName": "LCF",
+                "format": "percent:0"
+              },
+              {
+                "field": "dominant",
+                "headerName": "Dominant"
+              },
+              {
+                "field": "rul_flights",
+                "headerName": "Flights left",
+                "format": "integer"
+              },
+              {
+                "field": "status",
+                "headerName": "Status",
+                "cellClassRules": {
+                  "text-danger fw-semibold": "params.value == 'Replace soon'",
+                  "text-warning fw-semibold": "params.value == 'Watch'",
+                  "text-success": "params.value == 'OK'"
+                }
+              }
+            ]
+          }
+        },
+        "artifact": {
+          "download": true
+        }
+      }
+    ]
+  },
+  "metadata": {
+    "author": "Shaleio",
+    "tags": [
+      "engineering",
+      "3d",
+      "reliability",
+      "demo",
+      "synthetic"
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+vibration_lab: a demonstration module with synthetic data (a gearbox shaft with a rolling-element bearing,
+one accelerometer at 51.2 kHz for 1,000 s = 51.2 million samples: run-up, steady run, coast-down). Not for
+real machines or real decisions.
+
+The page (Apps > Vibration Lab) has two native inputs, `condition` (healthy, outer, inner, imbalance,
+misalignment) and `speed` (1200, 1800, 2400, 3000 rpm). Every tile lists both in triggered_by and re-runs
+when either changes. All tiles use lambda_index 0 (function `vib`, 3,008 MB, arm64): waveform, waveform_slice,
+spectrum, envelope, waterfall, kpi_vel, kpi_wave, diagnosis.
+
+Tiles:
+  waveform        the raw waveform, all 51.2 M samples: a raw_html block with the uPlot extension
+                  (uplot_blocks/timeseries 1.0.0) and `downsample` (MinMaxLTTB by core); the result is a
+                  Parquet prefix (result_layout prefix) of three parts and a manifest.
+  waveform_slice  4.1 M samples (400-480 s) in core's plotly_resampler block; zoom re-resamples.
+  spectrum        Welch acceleration spectrum of the steady window (log axes), markers for 1x, 2x, gear mesh
+                  (23x) and the bearing frequencies (BPFO 3.585x, BPFI 5.415x, 2xBSF, FTF 0.398x shaft speed).
+  envelope        band-pass 4.8-8 kHz, Hilbert demodulation, spectrum of the envelope: a bearing fault stands
+                  out at its defect frequency and harmonics while RMS velocity stays in zone A or B.
+  waterfall       spectrogram of the whole run, 0-8 kHz (heatmap from long-format t, f_khz, db).
+  kpi_vel, kpi_wave, diagnosis   RMS velocity and its ISO 10816-1 class II zone; peak, crest factor, kurtosis;
+                  a diagnosis sentence from the envelope peaks and the 1x/2x velocities.
+
+The first tile to run for a (condition, speed) generates the run (about a minute) and caches it under
+analyst/modules/vibration_lab/cache/; the other tiles wait for it, so a page load runs one job. Later loads
+and the other tiles copy or read the cache and answer in seconds.

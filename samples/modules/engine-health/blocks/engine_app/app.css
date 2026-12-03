@@ -1,0 +1,54 @@
+/* Engine Health. Colours come from StrataBI's theme tokens (--sb-*), with dark fallbacks. */
+:root {
+  --text: var(--sb-text, #e6edf3);
+  --bg: var(--sb-background, #0d1117);
+  --border: var(--sb-border, rgba(127, 127, 127, .35));
+  --muted: var(--sb-muted, #8b949e);
+  --primary: var(--sb-primary, #4aa3ff);
+  --success: var(--sb-success, #3fb950);
+  --warning: var(--sb-warning, #d29922);
+  --danger: var(--sb-danger, #f85149);
+  --font: var(--sb-font, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  --panel: color-mix(in srgb, var(--bg) 82%, transparent);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: transparent; color: var(--text); font-family: var(--font); font-size: 13px; overflow: hidden; }
+[hidden] { display: none !important; }
+#stage { position: relative; width: 100%; height: 100vh; min-height: 360px; overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 35%, color-mix(in srgb, var(--bg) 70%, #243349) 0%, var(--bg) 70%); }
+#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; outline: none; }
+#gl:active { cursor: grabbing; }
+.bar { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; pointer-events: none; }
+.bar > * { pointer-events: auto; }
+button, select { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+button:hover, select:hover { border-color: var(--primary); }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+button[aria-pressed=true] { background: color-mix(in srgb, var(--primary) 30%, var(--bg)); border-color: var(--primary); }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; margin-left: -1px; }
+.seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+.seg button:last-child { border-radius: 0 6px 6px 0; }
+.eng { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.eng select { color: var(--text); }
+#status { color: var(--muted); font-size: 12px; }
+#tip, #label { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 3px 8px; font-size: 12px; white-space: nowrap; }
+#label { transform: translateX(-50%); border-color: var(--primary); font-weight: 600; }
+#info { position: absolute; right: 10px; bottom: 34px; width: 250px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; backdrop-filter: blur(4px); }
+.ihead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.sub { color: var(--muted); font-size: 12px; margin: 2px 0 6px; }
+.kv { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; border-top: 1px solid color-mix(in srgb, var(--border) 50%, transparent); }
+.kv span:first-child { color: var(--muted); }
+.kv span:last-child { text-align: right; }
+.chip { font-size: 11px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--border); }
+.chip[data-status=ok] { color: var(--success); border-color: var(--success); }
+.chip[data-status=watch] { color: var(--warning); border-color: var(--warning); }
+.chip[data-status=replacesoon] { color: var(--danger); border-color: var(--danger); }
+.splitbar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin-top: 8px; background: color-mix(in srgb, var(--text) 10%, transparent); }
+.splitbar i { display: block; height: 100%; }
+#split-creep { background: #e0715a; } #split-thermal { background: #e0b84a; } #split-lcf { background: #5aa0e0; }
+#legend { position: absolute; left: 10px; bottom: 34px; width: 210px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+#legend-bar { height: 10px; border-radius: 5px; margin: 6px 0 3px; }
+.lrow { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; }
+#note { position: absolute; left: 10px; bottom: 8px; color: var(--muted); font-size: 11px; }
+#msg { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); max-width: 80%; background: var(--panel); border: 1px solid var(--danger); color: var(--text); border-radius: 6px; padding: 6px 10px; }
+@media (max-width: 640px) { #info { width: calc(100% - 20px); bottom: 60px; } #legend { bottom: 8px; left: auto; right: 10px; width: 160px; } #note { display: none; } }

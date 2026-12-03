@@ -1,0 +1,115 @@
+# Interactive and big-data modules: three worked examples
+
+Read this when your task is a module that is more than a Lambda behind a table: an embedded
+application, tiles that follow it, long series, or results too big for one object. Three runnable
+examples in `samples/modules/` are the references. All of them use synthetic data and run on the
+local mock with no AWS (`python run_local.py --check` in each folder; `pip install "moto[server]>=5"`
+first). Each README says exactly what the local run does and does not show.
+
+| Example | Read it for |
+|---|---|
+| `engine-health/` | an `html_app` tied to native tiles: `setParam`, `triggered_by`, `call` |
+| `reservoir-lab/` | native inputs driving sync Lambda tiles, with no HTML extension |
+| `vibration-lab/` | async tiles, a shared cache, a prefix result, an extension with `downsample`, `plotly_resampler` |
+
+The module contract itself (Lambda event, result keys, manifest, install) is `stratabi design module`
+and `docs/claude/modules.md`. This guide only adds how the examples use it.
+
+## Choose the pattern first
+
+Start with the native blocks. The HTML rule from `CLAUDE.md` applies to everything below:
+
+> Use an HTML extension when the existing blocks cannot reach parity, when it adds a view or
+> interaction they cannot offer and the reader gains from it, or when the developer explicitly
+> overrides the choice. Never use one to restyle or rebuild what a native block already does. Say
+> which reason applies.
+
+`engine-health` uses an app because clicking a part of a 3D model is an interaction Plotly does not
+offer. `vibration-lab` uses the uPlot block for its waveform to show the extension path, and says so;
+for an ordinary long line, `plotly_resampler` already reaches parity (it draws the slice tile). Say
+which reason applies in your reply, as the rule asks.
+
+## html_app and the app bridge
+
+An `html_app` module has `"module_type": "html_app"` and an `app` section in `module.json`:
+`entry` (the front end), `operations` (the only calls the app may make), and an optional `layout`
+that puts native tiles on the app's own page. The front end is a packaged block (`"kind": "app"` in
+`block.json`) with its scripts bundled: the frame has no network. Its only way out is
+`window.StrataApp`.
+
+| Call | Use |
+|---|---|
+| `StrataApp.setParam(name, value)` | set a page input. `engine-health/app-src/main.js` calls it with the clicked component |
+| `StrataApp.onParam(name, fn)` | read a page input, including changes made elsewhere on the page |
+| `StrataApp.call(op, args)` | run a declared operation. A sync op resolves to its JSON result; an async op returns a handle for `watch` |
+| `StrataApp.watch(handle, onUpdate)` | wait for an async operation |
+| `StrataApp.theme(fn)` | theme colours, so the app matches the page |
+
+How the pieces fit, using `engine-health/build.py` as the reference:
+
+1. **Declare the params.** The app tile lists the inputs it sets: `{"type": "html_app", "config":
+   {"params": ["component", "engine"]}}`. A param the app sets but the tile does not list is not a
+   page input.
+2. **Wire the tiles.** Each native tile that should follow the app lists those names in
+   `triggered_by` and uses `"load": {"mode": "input"}`. When the app calls `setParam`, they re-run;
+   the Lambda reads the values from the tile event's `inputs`.
+3. **Declare operations.** Each `app.operations` entry has `op`, `function_id`, `mode` (`sync` or
+   `async`) and an `input_schema` (a JSON Schema for `args`, checked before your Lambda runs; still
+   validate what you act on). `engine_state` returns the colours the app paints.
+4. **Handle the op.** The Lambda receives the ordinary tile event plus `"app": {"op", "args"}`.
+   Dispatch on `app.op`, write JSON to `status_context.result_s3_key`, return
+   `{"status": "SUCCEEDED"}`. A sync result is at most 1 MB.
+5. **Keep it self-contained.** Bundle three.js or any library into the entry (`build_app.sh`); never
+   fetch from a CDN. Keep a notice for each library (`THIRD_PARTY_NOTICES.md`).
+
+Local limit: the Developer Edition has no host bridge and renders no `html_app` block. You can test the
+Lambdas and tiles (`run_local.py --check`) and open the app against a stub bridge
+(`engine-health/tests/harness.py`), but `setParam`, the re-run and `call` end to end need an AWS
+data plane (`CLAUDE.md` section 7). Say that in your reply instead of claiming it works.
+
+## Sync and async Lambda tiles
+
+- **Sync** (`"sync": true` in the tile's `exec`): the dashboard waits for the response. Use it for work
+  that answers in seconds. `engine-health` and `reservoir-lab` set it on every tile, with
+  `"timeout_seconds": 20`. Mind the account's Lambda concurrency: a page of many slow sync tiles
+  can be throttled; keep them fast.
+- **Async** (the default for a Lambda tile): the tile starts a run, shows a building badge and polls.
+  The function reports progress and the result through `status_context` (a status writer; see the
+  module guide). Use it when the work takes more than a few seconds. `vibration-lab` runs the 51.2 M
+  sample generation this way.
+- Several tiles that need the same expensive result should not each compute it. `vibration-lab`
+  writes the run to S3 once under a lock created with a conditional put (`If-None-Match`); the other
+  tiles wait for it and read the cache. Copy that pattern, not the constants.
+
+## Big prefix results
+
+When a result is millions of rows, do not write one object. Set `"result_layout": "prefix"` on the
+tile's `exec`: the function writes Parquet parts under the result key and a `_manifest.json` last
+(rows, parts, bytes). StrataBI reads parts in parallel and only the columns the tile binds. The
+manifest records truncation, and an estimate of memory is made before a big load. Details:
+`docs/result-layouts.md`. In the example, `run_local.py` reads the manifest and the parts back with
+pyarrow and checks the row count.
+
+## External block extensions and `downsample`
+
+A custom block (`raw_html` with `config.extension`) draws what the page sends it, so never send it
+millions of rows. Set `config.downsample` on the tile:
+`{"x": "t", "y": ["a"], "max_points": 40000}`. StrataBI reduces the series (a min/max-preserving
+downsample) before it reaches the block, and the reduction is for drawing only; the full result stays in
+S3. See `samples/modules/uplot-blocks/` for the block itself and `docs/claude/modules.md` for how a
+block is installed. In this edition a block renders only once installed in an AWS data plane.
+
+## The native resampler
+
+`plotly_resampler` is a native block: a `scatter` line trace with `"x": "@t", "y": "@a"` and
+`max_points`. It draws a reduced series and, as the reader zooms, re-samples the visible window from
+the full series StrataBI holds locally. It renders in this edition (`stratabi preview`, the mock),
+which makes it the first choice for a long line. Plain `plotly` lines over 200,000 points are
+downsampled automatically.
+
+## Finishing
+
+Run `stratabi validate` and `stratabi lint` on the dashboards, and `run_local.py --check` for a
+module. The `local-pages/` stand-ins show lint warnings that the real module does not have
+(inputs that "drive no tile", because the cached stand-ins do not take inputs); do not "fix" the real
+page to quiet them. Report what the local run could not show.

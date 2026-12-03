@@ -1,0 +1,12 @@
+{
+  "title": "Engine Health installation (demo, synthetic data)",
+  "fields": [
+    {
+      "key": "memory_mb",
+      "prompt": "Memory of each function in MB (the account may cap it)",
+      "tfvar": "memory_mb",
+      "type": "int",
+      "default": 1769
+    }
+  ]
+}

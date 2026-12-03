@@ -1,0 +1,24 @@
+reservoir_lab: a demonstration module with synthetic data (one fictional oil reservoir). Module type app: a
+single page of native input tiles, KPI cards, charts and a table. Not for real fields or real decisions.
+
+Page inputs (input_id): rate (select: 500, 1000, 1500, 2000, 2500, 3000 STB/d; the selected scenario),
+price ($/bbl, 20-150), discount (% per year, 0-25), opex_var ($/bbl, 0-40), opex_fixed ($k per month,
+20-300). Every tile lists all five in triggered_by and re-runs when one changes.
+
+Functions (lambda_index) and tiles:
+  0 scenarios  rate_profiles (long: scenario, rate, year, q, pressure, cum_mmstb, rf_pct, selected),
+               npv_curve (rate 300-3,500 step 100: npv_musd, npv_scn, npv_best, npv_sel, eur_mmstb, rf_pct,
+               capex_musd, irr_pct), scenario_table (six rows: plateau_years, eur_mmstb, rf_pct, life_years,
+               capex_musd, npv_musd, irr_pct, payback_years)
+  1 selected   dca_fit (year, observed, model, fit_hyp, fit_exp, fit_har, labels, qi, di_pct, b, r2),
+               cashflow (year, net_musd, capex_musd, cum_musd, cum_disc_musd)
+  2 kpis       one row for kpi_best, kpi_npv, kpi_eur, kpi_rf
+
+The model (field units, deterministic): a tank (material balance) model of one undersaturated reservoir,
+50 MMSTB OOIP, 4,500 psi initial, 3,000 psi bubble point, deliverability q = J (p - p_wf). The well holds the
+target rate (plateau) while deliverable, then declines at 500 psi flowing pressure. Below the bubble point
+gas drive adds compressibility and J falls with pressure. Bo = 1, no water. Monthly steps for 30 years;
+production stops at the economic limit (fixed opex over the monthly margin). Economics: 20% royalty and
+taxes, capex = well + facility growing faster than the rate, monthly discounting. Decline curves: Arps
+exponential, hyperbolic (b in 0 to 1) and harmonic, least squares on five years of the decline segment of a
+noisy history. The functions read no data store and make no network call.

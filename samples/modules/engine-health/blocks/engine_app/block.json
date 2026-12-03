@@ -1,0 +1,10 @@
+{
+  "contract": 1,
+  "kind": "app",
+  "block": "engine_app",
+  "version": "1.9.0",
+  "name": "Engine Health",
+  "description": "A fictional turbofan in WebGL. Click a part to drive the tiles beside it. Synthetic data. Reaches the module only through StrataBI's host bridge.",
+  "entry": "index.html",
+  "assets": ["app.css", "engine.js"]
+}
