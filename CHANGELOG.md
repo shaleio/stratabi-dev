@@ -2,6 +2,53 @@
 
 All notable changes. Versions follow `stratabi/__init__.py`.
 
+## [1.9.5] — 2026-12-03
+
+**Big results straight from S3, and the design pieces this edition was missing** — dashboard schema
+**1.16.0**, as in StrataBI core. Deployed data planes: apply the infrastructure again (`stratactl dev install`,
+or `tofu apply` in `infra/`) for the status writer's new fields and the multipart-upload cleanup.
+
+### Added
+- **Two result layouts.** A module's dataframe result is one object at `result_s3_key` (`"single"`, the default,
+  unchanged), or Parquet parts in a folder of the execution that wrote them, `STEM/<execution_id>/`, plus a
+  manifest written last (`"prefix"`, which a tile may ask for with `exec.result_layout`). The manifest is the
+  whole result: StrataBI never lists the prefix. A missing manifest or counts that do not add up show "Result
+  not finished"; a part outside the execution's folder, a repeated part or another run's key show "Result
+  refused", and nothing is read. The status writer keeps `result_layout` and `result_manifest_key`.
+- **Reading with pyarrow.** Both layouts, and a single Parquet object of 64 MB or more, are read with pyarrow's
+  dataset reader: only the columns the tile binds, row groups in parallel, and a chart's filter applied while
+  reading when every trace shares it. pandas is built column by column and Arrow returns freed memory at once.
+- **The memory check.** Before a big load StrataBI estimates the memory it needs (from the manifest and the
+  Parquet footers) and compares it with what is free: the machine's memory, or a container's limit. A load that
+  does not fit shows "Too large to load: ..." with the numbers and what to change, instead of running out of
+  memory. Worker processes share their reservations through a small ledger file on Linux.
+- **Tables page from S3.** A table whose result has more rows than its `max_rows` (100,000) is no longer cut to
+  its first rows: AG Grid asks for rows as the reader pages, and only the row groups holding them are read.
+  Sorting and filtering are off for such a table; the note above it says so.
+- **External blocks:** `raw_html` `config.downsample {x, y, max_points}` sends a long series to the block
+  downsampled (MinMaxLTTB) and reads only x and y.
+- **Downloads** of a prefix result: its manifest and a link per part, straight from S3.
+- **A result the module cut is shown as cut.** When a module marks its result truncated (in the manifest, a
+  Parquet footer's metadata, the status row, or as a fallback the object's S3 metadata), the tile draws a notice
+  above the block, for example "Showing the first 50,000 rows: ... cut the result at its row limit (max_rows)".
+- The settings are environment variables (`STRATABI_TABLE_MAX_ROWS`, `STRATABI_RESULT_MEMORY_MB`, ...):
+  `docs/result-layouts.md`, with `docs/module-lambda-contract.md` for the function's side.
+- `card.badge` (schema 1.13.0) is drawn: a short pill at the right of a tile's header, its `detail` on hover. The
+  schema accepted it before, but this edition did not draw it.
+- A tile's content slides in as it appears (motion reduced when the system asks for it).
+- Infrastructure: the system bucket aborts a multipart upload left incomplete for a day.
+
+### Fixed
+- A dropdown no longer opens underneath the tiles after it: page and tile animations fill backwards only, so
+  they leave no stacking context behind.
+
+### Changed
+- The packaged AI context (schema, LLM contract, module guide, digest) is in step with core again;
+  `ai_context.lock.json` records it.
+- Tests: `tests/test_big_results.py` (needs the real numpy, pandas and pyarrow: in the unit suite it skips
+  itself, so run it on its own; its two shared-ledger tests run only on Linux), `tests/test_result_layouts.py`,
+  `tests/test_card_badge.py`, and the dropdown and slide-in cases in `tests/test_page_fade.py`.
+
 ## [1.9.4] — 2026-12-03
 
 A security release: upgrade if any dashboard runs Athena SQL with `query.params`.

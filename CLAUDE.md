@@ -10,7 +10,7 @@ output is shown so you can tell whether a step worked.
 
 StrataBI is a business-intelligence runtime you own and run. Dashboards are **declarative JSON**
 validated against a published JSON Schema (`stratabi/data/schemas/dashboard.schema.json`,
-schema 1.15.0) and rendered with Dash/Plotly. In a full install, tiles get their data from
+schema 1.16.0) and rendered with Dash/Plotly. In a full install, tiles get their data from
 **Athena** queries, **Lambda** modules, or **S3** objects in the customer's own AWS account.
 
 The **Developer Edition** in this repo is the free local runtime: a Python process on
@@ -66,7 +66,7 @@ Install this checkout rather than the PyPI release, so the CLI matches the code 
 ```bash
 python3 -m venv .venv                      # Windows: py -3 -m venv .venv
 .venv/bin/python -m pip install -e ".[dev]"   # Windows: .venv/Scripts/python -m pip install -e ".[dev]"
-.venv/bin/stratabi --version               # -> stratabi 1.9.4
+.venv/bin/stratabi --version               # -> stratabi 1.9.5
 ```
 
 The install downloads Dash, Plotly, pandas, pyarrow and boto3 and takes a few minutes (about 5 on
@@ -79,10 +79,11 @@ Check the install (about 15 s):
 
 ```bash
 python -m pytest -q
-# -> about 1,400 passed, a few skipped, 0 failed (1425 passed, 7 skipped on Windows with Node.js)
+# -> about 1,500 passed, a few skipped, 0 failed (1493 passed, 8 skipped on Windows with Node.js)
 #    Skips are tests that need something optional: the real numpy/pandas (the unit suite stubs
-#    them; Shaleio runs those files in the app image), Hypothesis, Playwright, or Node.js on the
-#    PATH (browser-side scripts). Any count with 0 failed is a pass.
+#    them; run such a file on its own: python -m pytest -q tests/test_big_results.py),
+#    Hypothesis, Playwright, or Node.js on the PATH (browser-side scripts). Any count with 0
+#    failed is a pass.
 stratabi --help
 # -> lists: demo, dashboards, validate, preview, lint, design
 ```
@@ -119,7 +120,7 @@ reload the browser.
 
 ```bash
 stratabi preview samples/dashboards          # background
-# -> StrataBI Developer Edition 1.9.4 — preview (local mode, no AWS data plane)
+# -> StrataBI Developer Edition 1.9.5 — preview (local mode, no AWS data plane)
 #      folder: .../samples/dashboards
 #      ok       http://127.0.0.1:8050/dashboard/forgeworks-athena
 #      ok       http://127.0.0.1:8050/dashboard/getting-started
@@ -135,7 +136,7 @@ The three checks to run on every dashboard you write, in this order:
 ```bash
 stratabi validate my-dashboards/            # JSON Schema: every error, with its path
 # -> ok       my-dashboards/hello.json
-#    dashboard schema 1.15.0: 1 valid, 0 invalid          (exit 0; exit 1 if any are invalid)
+#    dashboard schema 1.16.0: 1 valid, 0 invalid          (exit 0; exit 1 if any are invalid)
 #    an error reads:  invalid  my-dashboards/bad.json
 #                              layout/0/block/type: 'markdwn' is not one of: plotly, plotly_resampler, ...
 #                              layout/0/position/width: 14 is greater than the maximum of 12
@@ -216,9 +217,6 @@ Rules the guides do not spell out:
 - **Series the reader must tell apart.** With `theme_colors`, the default dark theme's first two
   series colors (teal, then blue) look alike. For a pair that must read at a glance (opened against
   closed, actual against target), draw one as bars and one as a line, or set one trace's color.
-
-`card.badge` (a pill in the card header) is in the schema and the guides, but this edition does not
-draw it yet: put what a badge would say ("slow, about 20 s") in the tile's title or a note.
 
 The digest mentions a PERMITTED EXECUTION list: deployments that generate dashboards for their users
 append one (the modules, workgroups and S3 locations allowed). This CLI prints none. Here a tile may
@@ -322,7 +320,7 @@ account), **AWS** = section 7.
 | Feature | JSON | See it |
 |---|---|---|
 | Grid layout, stacks (one column of tiles), portrait overrides, `hide_on` | `position.row/order/width/stack/portrait/hide_on` | static |
-| Cards: color, outline, no header, invisible card, border, "Updated" timestamp | `card.color/outline/show_header/visible/border/timestamp` | static, mock |
+| Cards: color, outline, no header, invisible card, border, "Updated" timestamp, a header badge ("Slow · ~20 s", why on hover) | `card.color/outline/show_header/visible/border/timestamp/badge` | static, mock |
 | `markdown`: literal content, or a **template** filled from the first row of the tile's data | `config.content`, `config.template: "### {revenue:,.0f}"` | static, mock |
 | Markdown basic HTML: columns, callouts, badges, `<details>`, merged-cell tables (sanitized, nothing executes) | `config.html: "basic"`, the `md-*` classes | static, mock |
 | `plotly`: any Plotly figure; `"@col"` binds a column, `"@col[0]"` one value | `config.figure`, `theme_colors: true` | static, mock |
@@ -337,6 +335,15 @@ account), **AWS** = section 7.
 | Inputs that re-run tiles: Athena SQL `:params`, Lambda `inputs`, `triggered_by`, `keep_previous` | `query.params`, `load.mode: "input"` | AWS |
 | Data sources | `exec.type: cache` (S3 object), `athena` (SQL), `lambda` (module) | cache: mock; athena, lambda: AWS |
 | Async runs with a building badge and polling | `exec.async: true` (Athena), Lambda default | AWS |
+
+**Big results.** Results are read straight from S3 with pyarrow, only the columns a tile binds. A
+table whose result has more rows than its `max_rows` (100,000 by default) is paged from S3 as the
+reader scrolls (sort and filter in the query: the grid cannot sort rows it does not hold), and a long
+line series is downsampled. Before a big load StrataBI estimates its memory and, if it would not fit,
+the tile says `Too large to load: ...` with the numbers instead of loading it: bind fewer columns,
+or filter or aggregate in the query. A module can write its result as Parquet parts plus a manifest
+(`exec.result_layout: "prefix"`). Details: `docs/result-layouts.md`; the module contract:
+`docs/module-lambda-contract.md`.
 
 ## 6. Data-bound tiles without an AWS account (mock S3)
 
@@ -354,7 +361,7 @@ python samples/mock-aws/serve.py               # background; --port / --s3-port 
 #      s3://stratabi-mock/mock/sales_monthly.parquet  5,146 bytes
 #      ... revenue_by_region.parquet, orders.csv, kpis.parquet, sensor_1m.parquet (about 8.5 MB),
 #          notes.md, status.svg, report.html
-#    StrataBI Developer Edition 1.9.4 — preview (local mode, no AWS data plane)
+#    StrataBI Developer Edition 1.9.5 — preview (local mode, no AWS data plane)
 #      ok       http://127.0.0.1:8050/dashboard/mock_renderer_features
 #      ok       http://127.0.0.1:8050/dashboard/mock_sales_monitor
 #      serving on http://127.0.0.1:8050  (Ctrl-C to stop)

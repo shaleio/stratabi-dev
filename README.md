@@ -228,6 +228,11 @@ infra. Build one from the templates, deploy its Lambda, upload its `module.json`
 the `analyst/modules/` prefix in the system bucket, and register it in the
 `*_module_registry` DynamoDB table. Full contract + examples: https://shaleio.com/docs.
 
+Big results: a module may write its dataframe result as Parquet parts plus a manifest
+(`exec.result_layout: "prefix"`). StrataBI reads it straight from S3, pages long tables, downsamples
+long series and checks memory before a big load (`docs/result-layouts.md`; the function's contract:
+`docs/module-lambda-contract.md`).
+
 ## Building the data-plane bundle (maintainers)
 
 ```bash
