@@ -72,7 +72,16 @@ def _normalize_status_item(item: dict[str, Any]) -> dict[str, Any]:
         "message": item.get("message", ""),
         "traceback": item.get("traceback", ""),
         "query_execution_id": item.get("query_execution_id", ""),
+        "execution_id": item.get("execution_id", ""),
+        # A result the module cut (as a connector module reports it: truncated, truncated_reason, rows).
+        "truncated": item.get("truncated", False),
+        "truncated_reason": item.get("truncated_reason", ""),
         "result_s3_key": item.get("result_s3_key", ""),
+        # Where the result is: "single" (one object at result_s3_key; also when absent) or "prefix"
+        # (Parquet parts and the manifest at result_manifest_key). docs/result-layouts.md
+        "result_layout": item.get("result_layout", ""),
+        "result_manifest_key": item.get("result_manifest_key", ""),
+        "system_bucket": item.get("system_bucket", ""),
         "bytes_scanned": item.get("bytes_scanned", ""),
     }
 

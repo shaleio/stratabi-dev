@@ -78,7 +78,7 @@ class World:
             raise answer
         return answer if "payload" in answer else {"payload": answer, "function_error": None}
 
-    def _load(self, status, columns=None):
+    def _load(self, status, columns=None, **_):
         if self.load_fails:
             raise RuntimeError("NoSuchKey")
         return f"result of {status['run_id'][:8]} ({status['message']})"

@@ -385,6 +385,20 @@ resource "aws_s3_bucket_lifecycle_configuration" "stratabi_system_lifecycle" {
       days = 2
     }
   }
+
+  # A multipart upload that was never completed (a connector streaming a big result, cut off by
+  # its Lambda timeout or a crash) is not an object: no expiration rule removes it, and its parts
+  # are billed until aborted. No upload runs longer than a day (Lambda stops at 15 minutes).
+  rule {
+    id     = "abort-incomplete-multipart-uploads-after-1-day"
+    status = "Enabled"
+
+    filter {}
+
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 1
+    }
+  }
 }
 
 resource "aws_s3_object" "awswrangler_layer_zip" {

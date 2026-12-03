@@ -42,8 +42,13 @@ def columns_for_block(block: Any) -> list[str] | None:
     if not isinstance(block, dict):
         return None
     config = block.get("config") or {}
-    if not isinstance(config, dict) or isinstance(config.get("extension"), dict):
-        return None  # an external block draws whatever it was given
+    if isinstance(config, dict) and isinstance(config.get("extension"), dict):
+        # An external block draws whatever it was given - unless the tile downsamples its rows
+        # (config.downsample, schema 1.16.0): then it is given x and the y columns only.
+        spec = downsample_spec(block)
+        return [spec["x"], *[c for c in spec["y"] if c != spec["x"]]] if spec else None
+    if not isinstance(config, dict):
+        return None
     btype = block.get("type")
     if btype in _FIGURE_BLOCKS:
         return _figure_columns(config)
@@ -96,6 +101,90 @@ def _collect_refs(obj: Any, names: set[str]) -> None:
     elif isinstance(obj, (list, tuple)):
         for item in obj:
             _collect_refs(item, names)
+
+
+def figure_filters(block: Any) -> list[list[dict]] | None:
+    """What a chart's filters let the loader skip (core/big_results.filter_expression): per trace,
+    the filter transforms it applies before anything else changes its rows (a sort or a split does
+    not change which rows pass a filter; an aggregate does), each with the trace's own "@column"
+    attributes so a target like "x" resolves as the binder resolves it. None when nothing may be
+    skipped: not a chart, a trace without such a filter (it draws every row), or a column bound
+    outside the traces (a layout "@col[0]" reads the unfiltered rows)."""
+    if not isinstance(block, dict) or block.get("type") not in _FIGURE_BLOCKS:
+        return None
+    config = block.get("config") or {}
+    figure = config.get("figure") if isinstance(config, dict) else None
+    if not isinstance(figure, dict) or not isinstance(figure.get("data"), list) or not figure["data"]:
+        return None
+    outside: set[str] = set()
+    for spec in ({k: v for k, v in figure.items() if k != "data"}, config.get("template"), config.get("theme")):
+        _collect_refs(spec, outside)
+    if outside:
+        return None
+    out = []
+    for trace in figure["data"]:
+        if not isinstance(trace, dict) or not isinstance(trace.get("transforms") or [], list):
+            return None
+        attrs = {k: v[1:] for k, v in trace.items() if isinstance(v, str) and v.startswith("@")}
+        filters = []
+        for t in trace.get("transforms") or []:
+            if not isinstance(t, dict) or t.get("enabled") is False:
+                continue
+            if t.get("type") == "filter":
+                filters.append({"target": t.get("target", "x"), "operation": t.get("operation", "="),
+                                "value": t.get("value"), "attrs": attrs})
+            elif t.get("type") not in ("sort", "groupby"):
+                break
+        if not filters:
+            return None
+        out.append(filters)
+    return out
+
+
+def downsample_spec(block: Any) -> dict | None:
+    """An external block tile's `config.downsample` (dashboard schema 1.16.0), checked: {x, y,
+    max_points}; None without one."""
+    config = (block or {}).get("config") if isinstance(block, dict) else None
+    spec = config.get("downsample") if isinstance(config, dict) else None
+    if not isinstance(spec, dict) or not isinstance(spec.get("x"), str) or not spec["x"]:
+        return None
+    ys = spec.get("y")
+    ys = [ys] if isinstance(ys, str) else ys
+    if not isinstance(ys, list) or not ys or not all(isinstance(c, str) and c for c in ys):
+        return None
+    try:
+        max_points = int(spec.get("max_points") or DEFAULT_EXTERNAL_MAX_POINTS)
+    except (TypeError, ValueError):
+        max_points = DEFAULT_EXTERNAL_MAX_POINTS
+    return {"x": spec["x"], "y": list(dict.fromkeys(ys)), "max_points": max(100, max_points)}
+
+
+DEFAULT_EXTERNAL_MAX_POINTS = 20_000
+
+
+def table_page_rows(block: Any) -> int | None:
+    """A table's row limit (config.max_rows, else STRATABI_TABLE_MAX_ROWS, 100,000): a result with
+    more rows is paged from S3 instead of loaded. None for other blocks and for "no limit" (0)."""
+    import os
+
+    if not isinstance(block, dict) or block.get("type") != "table":
+        return None
+    config = block.get("config") or {}
+    raw = config.get("max_rows") if isinstance(config, dict) else None
+    if raw is None:
+        raw = os.getenv("STRATABI_TABLE_MAX_ROWS", "100000")
+    try:
+        rows = max(0, int(raw))
+    except (TypeError, ValueError):
+        rows = 100_000
+    return rows or None
+
+
+def load_options(block: Any) -> dict:
+    """How to load a result for `block`: the columns it reads, the rows a table takes at once
+    (beyond that it pages), and the filters a chart applies to every trace."""
+    return {"columns": columns_for_block(block), "page_rows": table_page_rows(block),
+            "trace_filters": figure_filters(block)}
 
 
 def _plain(value: Any) -> bool:

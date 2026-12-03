@@ -78,7 +78,8 @@ def test_a_long_line_keeps_its_extremes_in_max_points():
     assert len(y) <= 2000 and y.max() == 1e6 and y.min() == -1e6            # spikes survive
     x = fig["data"][0]["x"]
     assert x.dtype.kind == "M" and np.all(x[1:] > x[:-1])
-    assert series[0]["n"] == 1_000_000 and series[0]["kind"] == "datetime"
+    # counted in the time column's own unit (whole seconds here): a view of the bound array, no copy
+    assert series[0]["n"] == 1_000_000 and series[0]["kind"] == "datetime:s"
 
 
 def test_what_is_left_alone():

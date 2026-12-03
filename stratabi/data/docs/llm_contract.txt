@@ -59,6 +59,9 @@ Runtime artifact rules:
 * Core normalizes artifacts.
 * Blocks render normalized results.
 * Dataframe artifacts are usually parquet.
+* Big dataframe results may come in parts: a module reports result_layout "prefix" and core reads the Parquet parts listed in <result_s3_key without extension>/<execution_id>/_manifest.json (docs/result-layouts.md). Tiles do not change: the same exec, the same @column bindings.
+* A table whose result has more rows than max_rows (default 100000) pages from S3 as the viewer scrolls; sorting and filtering are off for it, so sort and filter in the query.
+* An external block (raw_html + extension) drawing a long series sets config.downsample {"x", "y": [...], "max_points"} so it gets the rows that keep the shape, not millions.
 * Source data stays where it lives.
 * Runtime query results are materialized into StrataBI runtime/results.
 

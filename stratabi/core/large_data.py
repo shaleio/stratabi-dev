@@ -12,7 +12,8 @@ the browser then received 205 MB. Here:
     A zoom whose files have expired keeps the overview it has.
 
 Settings: STRATABI_RESAMPLE_DIR (default <tmp>/stratabi-resample), STRATABI_RESAMPLE_MAX_MB
-(2048), STRATABI_RESAMPLE_TTL_SECONDS (7200), STRATABI_PLOTLY_AUTO_RESAMPLE (200000: the plain
+(2048), STRATABI_RESAMPLE_TTL_SECONDS (7200), STRATABI_RESAMPLE_SYNC_MB (64: a larger spill is
+written in the background), STRATABI_PLOTLY_AUTO_RESAMPLE (200000: the plain
 plotly block downsamples a line trace longer than this).
 """
 from __future__ import annotations
@@ -24,6 +25,7 @@ import re
 import secrets
 import shutil
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -64,15 +66,23 @@ def _as_array(values):
     return None
 
 
+_DT_UNITS = ("s", "ms", "us", "ns")
+
+
 def _x_numeric(x, n: int):
-    """(numeric x for the downsampler, kind) - or None when x is categorical."""
+    """(numeric x for the downsampler, kind) - or None when x is categorical. Timestamps are counted
+    in their own unit, a view and no copy ("datetime" is nanoseconds; "datetime:s", "datetime:ms" and
+    "datetime:us" the others): the binder hands a time column over at its coarsest unit."""
     if x is None:
         return np.arange(n, dtype=np.int64), "index"
     arr = _as_array(x)
     if arr is None or arr.ndim != 1 or len(arr) != n:
         return None
     if arr.dtype.kind == "M":
-        return arr.astype("datetime64[ns]").view(np.int64), "datetime"
+        unit = np.datetime_data(arr.dtype)[0]
+        if unit not in _DT_UNITS:
+            arr, unit = arr.astype("datetime64[ns]"), "ns"
+        return arr.view(np.int64), "datetime" if unit == "ns" else f"datetime:{unit}"
     if arr.dtype.kind in "biuf":
         return arr.astype(np.float64 if arr.dtype.kind == "f" else np.int64, copy=False), "number"
     return None
@@ -101,6 +111,9 @@ def downsample_figure(figure: dict, max_points: int, threshold: int | None = Non
     x-sorted data per downsampled trace, for zooms; empty when nothing was downsampled."""
     threshold = max_points if threshold is None else threshold
     series = []
+    # Traces drawn against the same x array (every series against one time column: the binder hands
+    # them one array) share its numeric form, its sort order and, when spilled, its file.
+    shared: dict[int, tuple] = {}
     for index, trace in enumerate(figure.get("data") or []):
         if not isinstance(trace, dict) or (lines_only and not _is_line(trace)):
             continue
@@ -109,14 +122,24 @@ def downsample_figure(figure: dict, max_points: int, threshold: int | None = Non
         y = _as_array(trace.get("y"))
         if y is None or y.ndim != 1 or y.dtype.kind not in "biuf" or len(y) <= threshold:
             continue
-        xs = _x_numeric(trace.get("x"), len(y))
-        if xs is None:
-            continue
-        x_num, kind = xs
+        x_raw = trace.get("x")
+        hit = shared.get(id(x_raw)) if isinstance(x_raw, np.ndarray) else None
+        if hit is not None and hit[0] is x_raw and len(hit[1]) == len(y):
+            _, x_num, kind, order = hit
+        else:
+            xs = _x_numeric(x_raw, len(y))
+            if xs is None:
+                continue
+            x_num, kind = xs
+            order = None
+            if len(x_num) > 1 and not np.all(x_num[1:] >= x_num[:-1]):
+                order = np.argsort(x_num, kind="stable")
+                x_num = x_num[order]
+            if isinstance(x_raw, np.ndarray):
+                shared[id(x_raw)] = (x_raw, x_num, kind, order)
         y = y.astype(np.float64, copy=False)
-        if len(x_num) > 1 and not np.all(x_num[1:] >= x_num[:-1]):
-            order = np.argsort(x_num, kind="stable")
-            x_num, y = x_num[order], y[order]
+        if order is not None:
+            y = y[order]
         idx = downsample_indices(x_num, y, max_points)
         trace["x"] = _x_out(x_num[idx], kind)
         trace["y"] = y[idx]
@@ -125,37 +148,105 @@ def downsample_figure(figure: dict, max_points: int, threshold: int | None = Non
     return figure, series
 
 
+def downsample_rows(df, x: str, ys: list[str], max_points: int):
+    """The rows of `df` an x/y line chart drawn in the browser needs (an external block such as uPlot,
+    whose tile sets config.downsample): for each y column, the at most `max_points` rows MinMaxLTTB
+    picks against x, all kept together so every row stays whole (a row picked for one series carries
+    the others' values too). Ordered by x. `df` itself when it is short enough, or when x or no y
+    column is numeric or time (nothing to downsample against)."""
+    import pandas as pd
+    from stratabi.core.binder import column_values
+
+    n = len(df)
+    if n <= max_points or x not in df.columns:
+        return df
+    xs = _x_numeric(column_values(df[x]), n)
+    if xs is None:
+        return df
+    x_num = xs[0]
+    order = None
+    if n > 1 and not np.all(x_num[1:] >= x_num[:-1]):
+        order = np.argsort(x_num, kind="stable")
+        x_num = x_num[order]
+    keep = None
+    for y in ys:
+        if y == x or y not in df.columns:
+            continue
+        values = df[y]
+        if not (pd.api.types.is_numeric_dtype(values) and not pd.api.types.is_bool_dtype(values)):
+            continue
+        yv = values.to_numpy(dtype="float64", na_value=np.nan)
+        if order is not None:
+            yv = yv[order]
+        idx = downsample_indices(x_num, yv, max_points)
+        keep = idx if keep is None else np.union1d(keep, idx)
+    if keep is None:
+        return df
+    rows = order[keep] if order is not None else keep
+    return df.iloc[np.sort(rows) if order is None else rows]
+
+
+def _dt_unit(kind: str) -> str | None:
+    """The unit of a datetime kind ("datetime" -> "ns", "datetime:s" -> "s"); None for other kinds."""
+    if not isinstance(kind, str) or not kind.startswith("datetime"):
+        return None
+    unit = kind.partition(":")[2] or "ns"
+    return unit if unit in _DT_UNITS else "ns"
+
+
 def _x_out(x_num: np.ndarray, kind: str):
-    if kind == "datetime":
+    unit = _dt_unit(kind)
+    if unit:
         from stratabi.core.binder import coarsest_datetimes
-        return coarsest_datetimes(np.ascontiguousarray(x_num).view("datetime64[ns]"))
+        return coarsest_datetimes(np.ascontiguousarray(x_num).view(f"datetime64[{unit}]"))
     return x_num
 
 
 # ---------------------------------------------------------------------- the zoom: spill + load --
-def spill(series: list[dict], owner: str, max_points: int) -> str | None:
+def spill(series: list[dict], owner: str, max_points: int, background: bool | None = None) -> str | None:
     """Keep the full-resolution series for zooms: one directory of .npy files per render, written
-    atomically, readable (memory-mapped) by every worker of this task."""
+    atomically, readable (memory-mapped) by every worker of this task.
+
+    A spill larger than STRATABI_RESAMPLE_SYNC_MB (64) is written in the background: the chart is drawn
+    at once, and a zoom that comes before the files are in place keeps the overview (as on a task
+    without them). Writing 50M points of two series (1.2 GB) took 18 s of the first render otherwise."""
     if not series:
         return None
     root = spill_dir()
     token = secrets.token_urlsafe(18)
+    if background is None:
+        size = sum(int(s["y"].nbytes) for s in series) + sum({id(s["x"]): int(s["x"].nbytes) for s in series}.values())
+        background = size > _env_int("STRATABI_RESAMPLE_SYNC_MB", 64) * 2**20
+    if background:
+        threading.Thread(target=_write_spill, args=(root, token, series, owner, max_points),
+                         name=f"sbi-spill-{token[:6]}", daemon=True).start()
+        return token
+    return token if _write_spill(root, token, series, owner, max_points) else None
+
+
+def _write_spill(root: Path, token: str, series: list[dict], owner: str, max_points: int) -> bool:
     tmp = root / f".{token}.tmp"
     try:
         tmp.mkdir(parents=True, exist_ok=False)
         meta = {"owner": owner or "", "created": time.time_ns(), "max_points": int(max_points), "traces": []}
+        written: list = []          # x arrays already saved: traces sharing one x share its file
         for i, s in enumerate(series):
-            np.save(tmp / f"x{i}.npy", s["x"], allow_pickle=False)
+            x_slot = next((j for j, x in written if x is s["x"]), None)
+            if x_slot is None:
+                np.save(tmp / f"x{i}.npy", s["x"], allow_pickle=False)
+                written.append((i, s["x"]))
+                x_slot = i
             np.save(tmp / f"y{i}.npy", s["y"], allow_pickle=False)
-            meta["traces"].append({"slot": i, "index": s["index"], "kind": s["kind"], "xaxis": s["xaxis"], "n": s["n"]})
+            meta["traces"].append({"slot": i, "x_slot": x_slot, "index": s["index"], "kind": s["kind"],
+                                   "xaxis": s["xaxis"], "n": s["n"]})
         (tmp / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
         os.replace(tmp, root / token)
     except OSError as exc:
         log.warning("could not keep the full-resolution series for zooming: %s", exc)
         shutil.rmtree(tmp, ignore_errors=True)
-        return None
+        return False
     prune(keep=token)
-    return token
+    return True
 
 
 def _created_ns(d: Path) -> int:
@@ -177,7 +268,17 @@ def prune(now: float | None = None, keep: str | None = None) -> None:
     cap = _env_int("STRATABI_RESAMPLE_MAX_MB", 2048) * 2**20
     entries = []
     for d in root.iterdir():
-        if not d.is_dir() or d.name.startswith("."):
+        if not d.is_dir():
+            continue
+        if d.name.startswith("."):
+            # A spill being written (.<token>.tmp). One left by a worker killed mid-write is never
+            # renamed: dropped once older than any write takes (an hour, or the TTL if shorter).
+            try:
+                stale = d.name.endswith(".tmp") and now - d.stat().st_mtime > min(3600, ttl)
+            except OSError:
+                stale = False
+            if stale:
+                shutil.rmtree(d, ignore_errors=True)
             continue
         try:
             created = _created_ns(d)
@@ -205,7 +306,7 @@ def load(token: str):
     d = spill_dir() / token
     try:
         meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
-        arrays = [(np.load(d / f"x{t['slot']}.npy", mmap_mode="r", allow_pickle=False),
+        arrays = [(np.load(d / f"x{t.get('x_slot', t['slot'])}.npy", mmap_mode="r", allow_pickle=False),
                    np.load(d / f"y{t['slot']}.npy", mmap_mode="r", allow_pickle=False)) for t in meta["traces"]]
     except (OSError, ValueError, KeyError):
         return None
@@ -217,8 +318,10 @@ def _axis_key(xaxis: str) -> str:
 
 
 def _to_num(value, kind: str):
-    if kind == "datetime":
-        return np.datetime64(str(value).strip().replace(" ", "T"), "ns").view(np.int64)
+    unit = _dt_unit(kind)
+    if unit:
+        ns = np.datetime64(str(value).strip().replace(" ", "T"), "ns")
+        return (ns if unit == "ns" else ns.astype(f"datetime64[{unit}]")).view(np.int64)
     return float(value)
 
 

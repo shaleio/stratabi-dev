@@ -146,11 +146,35 @@
      remounts on a change and not on a refresh - timers and results never flicker);
    - a route change fades the whole page in;
    - an interim tile message (.sbi-transient) stays invisible for 0.6 s and shows only if the
-     state lasts that long - a genuine problem still shows, a passing one never does. */
+     state lasts that long - a genuine problem still shows, a passing one never does.
+
+   Every animation here fills BACKWARDS only, never forwards or both. An animation of opacity or
+   transform that goes on filling after it ends keeps its element a stacking context for good, and
+   then anything that opens out of a tile (a dropdown's list, a date picker) is painted underneath
+   the tiles that follow it. Each animation ends where the element naturally is, so nothing is
+   needed after the end; backwards keeps the starting state during a delay. */
 @keyframes sbi-fade-in { from { opacity: 0; } to { opacity: 1; } }
-.sbi-grid, #_pages_content > * { animation: sbi-fade-in .2s ease-out both; }
-.sbi-transient { animation: sbi-fade-in .2s ease-out .6s both; }
+.sbi-grid, #_pages_content > * { animation: sbi-fade-in .2s ease-out backwards; }
+.sbi-transient { animation: sbi-fade-in .2s ease-out .6s backwards; }
 @media (prefers-reduced-motion: reduce) {
   .sbi-grid, #_pages_content > * { animation: none; }
-  .sbi-transient { animation: sbi-fade-in 0s linear .6s both; }   /* still hidden while brief; no fade */
+  .sbi-transient { animation: sbi-fade-in 0s linear .6s backwards; }   /* still hidden while brief; no fade */
 }
+
+/* A tile's content slides in from the right as it appears, as AG Grid's rows do: static tiles with
+   the page, a tile that runs when its result lands. Opacity and transform only (the compositor's
+   work, no layout), ending at transform: none. A result that updates in place - a control changed,
+   a refresh - keeps its element and does not move again; placeholders and "Building..." never do. */
+@keyframes sbi-tile-in { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+[id*='"tile-content"'] > :not(.sbi-building):not(.stratabi-placeholder):not(.sbi-transient) {
+  animation: sbi-tile-in .32s cubic-bezier(.2, .7, .3, 1) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  [id*='"tile-content"'] > * { animation: none; }
+}
+
+/* tile.card.badge (schema 1.13.0): a short pill at the right of a tile's header. */
+.sbi-card-header-badged { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.sbi-card-badge { font-size: .68rem; font-weight: 600; white-space: nowrap; cursor: default; }
+.sbi-badge-row { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.sbi-badge-row-end { justify-content: flex-end; margin-bottom: .25rem; }

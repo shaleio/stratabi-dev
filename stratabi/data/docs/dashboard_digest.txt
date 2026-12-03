@@ -1,4 +1,4 @@
-DASHBOARD CONTRACT (schema 1.15.0 — emit JSON conforming to this)
+DASHBOARD CONTRACT (schema 1.16.0 — emit JSON conforming to this)
 
 Dashboard: {"name": str, "description"?: str, "settings"?: {...}, "layout": [tile, ...]}.
 settings: {"interval_enabled": bool, "interval_ms": 1000..3600000}.
@@ -32,7 +32,8 @@ block: {"type": plotly|plotly_resampler|table|markdown|image|raw_html|input_sele
   plotly_resampler  as plotly, for very long series (each line drawn from max_points; zoom for detail)
   table         config.column_defs [{"field", "headerName", "format"?: integer|number[:n]|currency[:n]|
                 percent[:n]|ratio[:n]|compact|date|datetime, "sort"?, "width"?, "flex"?, "pinned"?}],
-                page_size, height, max_rows
+                page_size, height, max_rows (a result with more rows is paged from S3 as the viewer
+                scrolls; sorting and filtering are off for it: sort and filter in the query)
   markdown      config.content (string or array of lines), config.template — filled from the first
                 row of the tile's result: "### {revenue_ytd:,.0f}\n{yoy_pct:+.1f}% vs last year"
                 (Python format specs; the way to make a live KPI card or a note quoting live numbers);
@@ -45,6 +46,8 @@ block: {"type": plotly|plotly_resampler|table|markdown|image|raw_html|input_sele
   image         config.src (authorized s3:// or https url), width
   raw_html      config.html, height, sandbox — or config.extension {module_id, block, version?} +
                 options: an installed external block (governed). Prefer native blocks.
+                config.downsample {x, y: [cols], max_points?: 20000}: with extension, a long x/y series
+                reaches the block as the rows MinMaxLTTB keeps per y column (uPlot over millions of rows)
   html_app      config.module_id (an installed html_app module), height, params [names the app sets as
                 page inputs]: an embedded application, no exec/query. Only for a real application.
   input_select  config.input_id, options [{"label","value"}], component(dropdown|radio|checklist), value, multi,
@@ -56,7 +59,7 @@ exec (how a tile gets data; OMIT exec entirely for static markdown/image/raw_htm
   {"type": athena, workgroup?, database?, async?, result_kind?, result_format?}
      + tile "query": {"sql": str|[lines], "params"?: {"name": "<input_id>"}}  (:name in the SQL)
   {"type": cache,  cache_s3_uri (permitted locations only)}
-  {"type": lambda, module_id, lambda_index, sync?: bool, timeout_seconds?: >=1 (sync: at most 120, default the install's 25; async: no default, no maximum)}
+  {"type": lambda, module_id, lambda_index, sync?: bool, timeout_seconds?: >=1 (sync: at most 120, default the install's 25; async: no default, no maximum), result_layout?: single|prefix (asks the module; omit to let it choose)}
 Tiles driven by inputs: "triggered_by": ["<input tile id>"], "load": {"mode": "input", "keep_previous": true}.
 
 RULES: tile ids are unique; use only the modules / workgroups / locations listed under PERMITTED

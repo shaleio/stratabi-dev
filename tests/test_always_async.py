@@ -71,7 +71,7 @@ def runs(monkeypatch):
     table, invoked = StatusTable(), []
     monkeypatch.setattr(r, "_get_status_table", lambda: table)
     monkeypatch.setattr(r, "invoke_lambda_async", lambda arn, payload: invoked.append(payload["run_id"]) or {})
-    monkeypatch.setattr(r, "load_result_from_status", lambda status, columns=None: "result of " + status["run_id"][:6])
+    monkeypatch.setattr(r, "load_result_from_status", lambda status, columns=None, **_: "result of " + status["run_id"][:6])
     monkeypatch.setattr(r, "resolve_module_for_execution",
                         lambda mid, idx: {"module_id": mid, "lambda_index": idx, "lambda_arn": "arn:x"})
     monkeypatch.setenv("STRATABI_ATHENA_ASYNC_LAMBDA_ARN", "arn:athena-async")

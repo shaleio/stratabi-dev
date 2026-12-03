@@ -16,7 +16,7 @@ _INDEXED = re.compile(r"^(?P<col>.+)\[(?P<idx>-?\d+)\]$")
 MAX_SPLIT_GROUPS = 60
 
 
-def bind_dataframe(obj, df: pd.DataFrame):
+def bind_dataframe(obj, df: pd.DataFrame, _memo: dict | None = None):
     """
     Recursively bind @column references in a Plotly figure spec
     to values from a pandas DataFrame.
@@ -28,28 +28,31 @@ def bind_dataframe(obj, df: pd.DataFrame):
 
     "@column[i]" binds one value (row i; -1 is the last row) as a plain number / string - what a
     KPI's indicator `value`, a delta `reference` or an annotation needs.
+
+    _memo (bind_figure): columns already converted in this bind, so traces sharing a column (every
+    series against one time column) share one array instead of converting it again each.
     """
 
     if isinstance(obj, str):
         if obj.startswith("@"):
-            return _bind_ref(obj[1:], df)
+            return _bind_ref(obj[1:], df, _memo)
         return obj
 
     elif isinstance(obj, dict):
         return {
-            key: bind_dataframe(value, df)
+            key: bind_dataframe(value, df, _memo)
             for key, value in obj.items()
         }
 
     elif isinstance(obj, list):
         return [
-            bind_dataframe(item, df)
+            bind_dataframe(item, df, _memo)
             for item in obj
         ]
 
     elif isinstance(obj, tuple):
         return tuple(
-            bind_dataframe(item, df)
+            bind_dataframe(item, df, _memo)
             for item in obj
         )
 
@@ -58,9 +61,16 @@ def bind_dataframe(obj, df: pd.DataFrame):
         return obj
 
 
-def _bind_ref(name: str, df: pd.DataFrame):
+def _bind_ref(name: str, df: pd.DataFrame, memo: dict | None = None):
     if name in df.columns:
-        return column_values(df[name])
+        if memo is None:
+            return column_values(df[name])
+        hit = memo.get((id(df), name))
+        if hit is not None and hit[0] is df:
+            return hit[1]
+        values = column_values(df[name])
+        memo[(id(df), name)] = (df, values)
+        return values
     m = _INDEXED.match(name)
     if m and m.group("col") in df.columns:
         col, idx = m.group("col"), int(m.group("idx"))
@@ -98,11 +108,12 @@ def bind_figure(spec, df: pd.DataFrame):
     column takes that column's last value."""
     if not isinstance(spec, dict) or not isinstance(spec.get("data"), list):
         return bind_dataframe(spec, df)
-    bound = bind_dataframe({k: v for k, v in spec.items() if k != "data"}, df)
+    memo: dict = {}
+    bound = bind_dataframe({k: v for k, v in spec.items() if k != "data"}, df, memo)
     traces = []
     for trace in spec["data"]:
         for trace_spec, trace_df in _expand_trace(trace, df):
-            traces.append(_scale_bubbles(_scalarize_indicator(bind_dataframe(trace_spec, trace_df))))
+            traces.append(_scale_bubbles(_scalarize_indicator(bind_dataframe(trace_spec, trace_df, memo))))
     bound["data"] = traces
     return bound
 
@@ -281,7 +292,12 @@ def column_values(series: pd.Series):
     if isinstance(series.dtype, pd.DatetimeTZDtype):
         series = series.dt.tz_localize(None)            # wall time, as the old string binding showed
     if pd.api.types.is_datetime64_any_dtype(series):
-        return coarsest_datetimes(series.to_numpy(dtype="datetime64[ns]"))
+        # At the unit the column has (pandas keeps Arrow's datetime64[us]): no copy before the
+        # coarsening, which makes the one copy a long time column needs.
+        values = series.to_numpy()
+        if not (isinstance(values, np.ndarray) and values.dtype.kind == "M"):
+            values = series.to_numpy(dtype="datetime64[ns]")
+        return coarsest_datetimes(values)
     if pd.api.types.is_bool_dtype(series) and not series.hasnans:
         return series.to_numpy(dtype=bool)
     if pd.api.types.is_numeric_dtype(series):
@@ -295,9 +311,27 @@ def coarsest_datetimes(values: np.ndarray) -> np.ndarray:
     """Timestamps at the coarsest unit that loses nothing (whole seconds -> seconds, ...). Plotly
     writes a datetime64 array at its own unit, so nanosecond timestamps would cost nine extra
     characters per point ("...:00.000000000") for nothing."""
-    ns = values.astype("datetime64[ns]")
-    ticks = ns.view(np.int64)[~np.isnat(ns)]
-    for unit, step in (("s", 1_000_000_000), ("ms", 1_000_000), ("us", 1_000)):
-        if not len(ticks) or not (ticks % step).any():
-            return ns.astype(f"datetime64[{unit}]")
-    return ns
+    unit = np.datetime_data(values.dtype)[0]
+    if unit not in _UNITS:
+        values, unit = values.astype("datetime64[ns]"), "ns"
+    ticks = values.view(np.int64)
+    missing = np.isnat(values)
+    if missing.any():
+        ticks = ticks[~missing]
+    have = _UNITS.index(unit)
+    for i, coarser in enumerate(_UNITS[:have]):
+        if not _any_remainder(ticks, 1000 ** (have - i)):
+            return values.astype(f"datetime64[{coarser}]")
+    return values
+
+
+_UNITS = ("s", "ms", "us", "ns")      # coarse to fine, each 1,000 times the next
+
+
+def _any_remainder(ticks: np.ndarray, step: int, chunk: int = 1 << 20) -> bool:
+    """Whether any tick is not a multiple of `step`; a million at a time, so a long column needs no
+    full-length temporary and a fine-grained one stops at its first chunk."""
+    for lo in range(0, len(ticks), chunk):
+        if (ticks[lo:lo + chunk] % step).any():
+            return True
+    return False

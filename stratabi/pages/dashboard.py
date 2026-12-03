@@ -26,7 +26,7 @@ import time
 import zlib
 from datetime import date
 from copy import deepcopy
-from urllib.parse import parse_qsl, unquote
+from urllib.parse import parse_qsl, quote, unquote
 from stratabi.core.source_resolver import SourceResolver
 
 
@@ -159,8 +159,77 @@ def get_tile_artifact_presigned_url(tile, dashboard_key, runtime_session_id):
         tile_id=tile.get("id"),
     )
     if status and str(status.get("status", "")).upper() == "SUCCEEDED":
+        if str(status.get("result_layout") or "").strip().lower() == "prefix":
+            return presign_prefix_result(status)
         return presign_artifact_url(status, filename=artifact_cfg.get("filename"))
     return None
+
+
+MAX_PART_LINKS = 200
+
+
+def attachment_disposition(name: str) -> str:
+    """Content-Disposition for a download named `name` (a part's file name, from a module's
+    manifest): an ASCII fallback with nothing that could end the quoted value or the header
+    (quotes, backslashes, ;, control characters), and the exact name UTF-8 encoded (RFC 6266/5987)."""
+    name = str(name or "download")[:200]
+    plain = "".join(ch if (ch.isascii() and (ch.isalnum() or ch in "._-")) else "_" for ch in name) or "download"
+    return f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(name, safe='')}"
+
+
+def presign_prefix_result(status: dict, expires_in: int = 3600) -> dict | str:
+    """A prefix-layout result (Parquet parts and a manifest, core/big_results.py) is downloaded as it
+    is: a presigned link per part, straight from S3, so nothing is read into the task. The manifest
+    is checked first (the run's own folder, complete) exactly as for showing the result; a result
+    that is not finished or is refused gives its message instead (a str)."""
+    from stratabi.core import big_results
+
+    try:
+        source = big_results.prefix_source(status, s3)
+    except big_results.BigResultError as e:
+        return str(e)
+    manifest = source.manifest
+
+    def link(key: str) -> str:
+        return s3.generate_presigned_url(
+            "get_object",
+            Params={"Bucket": source.bucket, "Key": key,
+                    "ResponseContentDisposition": attachment_disposition(os.path.basename(key))},
+            ExpiresIn=expires_in)
+
+    return {
+        "manifest": link(manifest.key),
+        "rows": manifest.rows,
+        "bytes": manifest.size,
+        "parts": [{"name": os.path.basename(p.key), "rows": p.rows, "bytes": p.size, "url": link(p.key)}
+                  for p in manifest.parts[:MAX_PART_LINKS]],
+        "more": max(0, len(manifest.parts) - MAX_PART_LINKS),
+    }
+
+
+def _size_text(n: int) -> str:
+    for unit, step in (("GB", 2**30), ("MB", 2**20), ("KB", 2**10)):
+        if n >= step:
+            return f"{n / step:.1f} {unit}"
+    return f"{n} bytes"
+
+
+def prefix_download_panel(links: dict, label: str):
+    """The download dialog for a result in parts: the manifest, then one link per part."""
+    parts = links.get("parts") or []
+    items = [html.Li(html.A(f"{p['name']} · {p['rows']:,} rows · {_size_text(p['bytes'])}", href=p["url"],
+                            target="_blank")) for p in parts]
+    if links.get("more"):
+        items.append(html.Li(f"… and {links['more']:,} more parts: the manifest lists every one.",
+                             className="text-muted"))
+    return html.Div([
+        html.P(f"{label}: {links['rows']:,} rows in {len(parts) + links.get('more', 0):,} Parquet parts "
+               f"({_size_text(links['bytes'])}). Each part downloads straight from S3; read them together as "
+               "one dataset (pyarrow.dataset, DuckDB read_parquet, pandas).", className="mb-2"),
+        html.A("Manifest (_manifest.json)", href=links["manifest"], target="_blank",
+               className="btn btn-primary btn-sm mb-2"),
+        html.Ul(items, className="small mb-0", style={"maxHeight": "40vh", "overflowY": "auto"}),
+    ])
 
 
 def get_tile_by_id(config, tile_id):
@@ -715,6 +784,19 @@ def _reserved_height(tile: dict) -> str | None:
     return _DEFAULT_BLOCK_HEIGHT.get(btype)
 
 
+_BADGE_LEVELS = {"info", "warning", "danger", "success"}
+
+
+def _card_badge(cfg):
+    """tile.card.badge -> a small pill (None when absent or malformed: a bad badge never breaks a tile)."""
+    if not isinstance(cfg, dict) or not str(cfg.get("text") or "").strip():
+        return None
+    level = cfg.get("level") if cfg.get("level") in _BADGE_LEVELS else "warning"
+    detail = str(cfg.get("detail") or "").strip()[:300]
+    return html.Span(str(cfg["text"]).strip()[:40], className=f"badge rounded-pill text-bg-{level} sbi-card-badge",
+                     title=detail or None, **({"aria-label": f"{cfg['text']}: {detail}"} if detail else {}))
+
+
 def render_tile_card(tile, polling_enabled=False, dashboard_key=None, url_search=None, stacked=False, config=None):
     tile_id = tile.get("id")
 
@@ -725,7 +807,13 @@ def render_tile_card(tile, polling_enabled=False, dashboard_key=None, url_search
     # card.visible = false (schema 1.8.0): no card at all — the tile sits directly on the page.
     plain = card_cfg.get("visible") is False
     show_title = bool(tile.get("title")) and card_cfg.get("show_header", True)
-    header = dbc.CardHeader(tile["title"]) if show_title and not plain else None
+    # card.badge (schema 1.13.0): a short pill in the header — e.g. "Slow · ~20 s", with why on hover.
+    badge = _card_badge(card_cfg.get("badge"))
+    if show_title and not plain:
+        header = dbc.CardHeader([html.Span(tile["title"]), badge], className="sbi-card-header-badged") if badge \
+            else dbc.CardHeader(tile["title"])
+    else:
+        header = None
 
     indicator = load_indicator(tile, dashboard_polling_enabled=polling_enabled)
 
@@ -878,8 +966,12 @@ def render_tile_card(tile, polling_enabled=False, dashboard_key=None, url_search
         border = card_cfg.get("border")
         classes = "sbi-plain" + (f" sbi-plain-bordered sbi-border-{border}" if border in _PLAIN_BORDERS else "")
         title = html.Div(tile["title"], className="sbi-plain-title") if show_title else None
+        if badge is not None:
+            title = html.Div([title or html.Span(), badge], className="sbi-badge-row")
         return dbc.Container([title, *body_children], fluid=True, className=classes)
 
+    if badge is not None and header is None:
+        body_children.insert(0, html.Div(badge, className="sbi-badge-row sbi-badge-row-end"))
     return dbc.Card(
         [
             header,
@@ -1556,6 +1648,21 @@ def _run_status(result):
     return status if status in _RUN_STATUSES else None
 
 
+def with_cut_notice(tile: dict, result, rendered):
+    """`rendered` with a notice above it when the module cut the result (truncated: in the manifest,
+    the Parquet footer, the object's metadata or the status row): "Showing the first 50,000 rows:
+    postgresql_connector cut the result at its row limit (max_rows)." The tile still renders; the
+    module's own message, when known, is the notice's tooltip."""
+    from stratabi.core import big_results
+    cut = big_results.cut_of(result)
+    if cut is None:
+        return rendered
+    extra = {"title": cut.message} if cut.message else {}
+    notice = html.Div(cut.text(), className=status_text_class(tile, "warning") + " small mb-1 sbi-result-cut",
+                      **extra)
+    return html.Div([notice, rendered], className="sbi-result-cut-wrap")
+
+
 def _empty_result_note(tile: dict, block: dict, result):
     """A successful run with nothing to show says so, instead of rendering a blank card."""
     btype = (block or {}).get("type")
@@ -1833,12 +1940,11 @@ def _last_success_result(tile: dict, dashboard_key, runtime_session_id):
     if local_mode():
         return None
     try:
-        from stratabi.core.projection import columns_for_block
-        from stratabi.core.s3_loader import load_result_from_status
+        from stratabi.core.runner import load_for_block
         from stratabi.core.status_store import last_succeeded_for_tile
         item = last_succeeded_for_tile(dashboard_key=dashboard_key, runtime_session_id=runtime_session_id,
                                        tile_id=tile.get("id"))
-        return load_result_from_status(item, columns=columns_for_block(tile.get("block"))) if item else None
+        return load_for_block(item, tile.get("block")) if item else None
     except Exception:  # noqa: BLE001 — no fallback is fine; the placeholder shows
         return None
 
@@ -2023,7 +2129,7 @@ def _update_tile_impl(config, _refresh, _tick, trigger_data, run_data, inputs, a
         return empty_note, ("SUCCEEDED" if tile_is_async(tile) else dash.no_update)
 
     try:
-        rendered = render_block(block, result, tile_id=tile.get("id"))
+        rendered = with_cut_notice(tile, result, render_block(block, result, tile_id=tile.get("id")))
 
         if keep:
             return rendered, keep[0], keep[1]
@@ -2442,6 +2548,11 @@ def download_tile_artifact(n_clicks_list, ids, config, active_dashboard, runtime
         )
 
     label = (tile.get("artifact") or {}).get("label", "Download artifact")
+
+    if isinstance(url, dict):        # a result in parts (result_layout "prefix")
+        return True, prefix_download_panel(url, label)
+    if isinstance(url, str) and not url.startswith(("https://", "http://")):
+        return True, html.Div(url, className="text-warning")   # a prefix result not finished / refused
 
     return True, html.A(
         label,

@@ -20,7 +20,9 @@ from stratabi.core.lambda_runner import (
     resolve_module_for_execution,
     tile_budget_seconds,
 )
-from stratabi.core.projection import columns_for_block
+from stratabi.core import big_results
+from stratabi.core.big_results import BigResultError, ResultTooLarge
+from stratabi.core.projection import load_options
 from stratabi.core.s3_loader import load_result_from_status, load_result_from_s3
 from stratabi.core.source_macros import SourceMacroResolver
 
@@ -95,6 +97,33 @@ BLOCK_RESULT_DEFAULTS = {
         "result_name": "result.json",
     },
 }
+
+# What a module reports about where its result is (module Lambda contract, docs/result-layouts.md):
+# "single" (one object at result_s3_key, the default) or "prefix" (Parquet parts and a manifest under
+# result_s3_key without its extension). A sync answer's are copied to the status row, as the status
+# writer stores an async report's.
+RESULT_LAYOUT_FIELDS = ("result_layout", "result_manifest_key")
+RESULT_CUT_FIELDS = ("truncated", "truncated_reason", "rows")     # a sync answer's cut marker, kept in its row
+
+
+def _load_kwargs(block) -> dict:
+    """The loader's arguments for a tile's block: the columns it reads, and - only when they apply
+    - the rows a table takes before it pages and the filters every trace of a chart applies."""
+    opts = load_options(block)
+    kwargs = {"columns": opts["columns"]}
+    for name in ("page_rows", "trace_filters"):
+        if opts[name]:
+            kwargs[name] = opts[name]
+    return kwargs
+
+
+def load_for_block(status: dict, block):
+    """A finished run's result, loaded for `block` (s3_loader.load_result_from_status). A result the
+    module cut (truncated: in its manifest or footer, read by the loader, or in the status row) carries
+    that for the tile's notice (big_results.cut_of)."""
+    result = load_result_from_status(status, **_load_kwargs(block))
+    return big_results.mark_cut(result, big_results.cut_from_status(status))
+
 
 def _ttl_epoch() -> int:
     ttl_seconds = int(os.getenv("STRATABI_STATUS_TTL_SECONDS", "86400"))
@@ -547,15 +576,28 @@ def _sync_cached(runtime_tile_key: str, run_id: str, inputs: dict, block: dict |
     if "actor" in row and row.get("actor") != _actor_fields().get("actor"):
         return None
     try:
-        return row, load_result_from_status(row, columns=columns_for_block(block))
-    except Exception:  # noqa: BLE001 - e.g. the artifact expired: call the Lambda again
+        return row, load_for_block(row, block)
+    except ResultTooLarge as e:   # calling the Lambda again would make the same result
+        return row, {"status": "FAILED", "message": str(e)}
+    except Exception:  # noqa: BLE001 - e.g. the artifact or its manifest expired: call the Lambda again
+        # A SUCCEEDED row whose manifest is missing is an expired result (or a module that reported before
+        # writing it): each execution writes its own folder (STEM/<execution_id>/), so another viewer's run
+        # never removes or rewrites this row's parts, and a new call writes a folder of its own.
         return None
 
 
-def _record_sync(status_context: dict, status: str, message: str) -> dict:
+def _record_sync(status_context: dict, status: str, message: str, answer: dict | None = None) -> dict:
     """Write a sync call's outcome to the status table (lineage, artifact download, the cache). Best-effort:
-    never fails the tile."""
+    never fails the tile. answer: the module's reply, whose result_layout / result_manifest_key are kept."""
     record = dict(status_context)
+    for name in RESULT_LAYOUT_FIELDS:
+        value = (answer or {}).get(name)
+        if isinstance(value, str) and value.strip():
+            record[name] = value.strip().lower() if name == "result_layout" else value.strip()
+    for name in RESULT_CUT_FIELDS:
+        value = (answer or {}).get(name)
+        if isinstance(value, bool) or (isinstance(value, int) and value >= 0) or                 (isinstance(value, str) and 0 < len(value.strip()) <= 60):
+            record[name] = value.strip() if isinstance(value, str) else value
     record.update(status=status, updated_at=_now_iso(), invocation="sync", message=message, traceback="")
     try:
         _get_status_table().put_item(Item=record)
@@ -665,8 +707,11 @@ def _run_lambda_sync(tile: dict, exec_cfg: dict, inputs: dict, dashboard_key: st
         # never written to S3, the status table or logs, so nothing can replay or download it.
         return body["inline_html"]
 
-    record = _record_sync(status_context, "SUCCEEDED", body.get("message") or "Completed (sync).")
-    return load_result_from_status(record, columns=columns_for_block(tile.get("block")))
+    record = _record_sync(status_context, "SUCCEEDED", body.get("message") or "Completed (sync).", answer=body)
+    try:
+        return load_for_block(record, tile.get("block"))
+    except BigResultError as e:
+        return {"status": "FAILED", "message": str(e)}
 
 
 _RUN_ID = re.compile(r"^[0-9a-f]{64}$")
@@ -708,7 +753,9 @@ def _handle_status_result(status: dict, block: dict | None = None):
 
     if current_status == "SUCCEEDED":
         try:
-            return load_result_from_status(status, columns=columns_for_block(block))
+            return load_for_block(status, block)
+        except BigResultError as e:   # its own message: "Too large to load: ...", "Result not finished: ..."
+            return {"status": "FAILED", "message": str(e)}
         except Exception as e:
             return {
                 "status": "FAILED",
@@ -819,7 +866,10 @@ def execute_tile(
     # 1) CACHE ONLY / PRECOMPUTED RESULT
     # ---------------------------------------
     if exec_type == "cache":
-        return load_result_from_s3(exec_cfg["cache_s3_uri"], columns=columns_for_block(tile.get("block")))
+        try:
+            return load_result_from_s3(exec_cfg["cache_s3_uri"], **_load_kwargs(tile.get("block")))
+        except BigResultError as e:
+            return {"status": "FAILED", "message": str(e)}
 
     # ---------------------------------------
     # 2) ATHENA

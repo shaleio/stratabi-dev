@@ -518,6 +518,14 @@
           "type": "integer",
           "minimum": 1,
           "description": "Lambda only. How long the call may take, in seconds; the module is told its deadline (budget_ms, deadline_epoch_ms). Sync tiles: replaces the install's default (sync_lambda_timeout_seconds, 25 unless the operator changed it), at most 120 (a larger value is treated as 120); StrataBI waits that long plus 5 s, then fails the tile as timed out. Async tiles: optional and without a maximum; when set, a run not finished by its deadline plus a grace period (60 s) is failed as timed out, and when not set StrataBI never fails an async run for the time it takes. A single connector query is bounded by Lambda's 15 minutes; longer work belongs in a module's own async logic (S3 caching, a job service)."
+        },
+        "result_layout": {
+          "type": "string",
+          "enum": [
+            "single",
+            "prefix"
+          ],
+          "description": "Lambda only. The result layout this tile asks the module for: single (one object at status_context.result_s3_key) or prefix (Parquet parts under result_s3_key without its extension, and _manifest.json written last). Omitted: the module chooses (connectors: their install setting, auto by default). A request, not a guarantee: StrataBI reads whichever layout the module reports (result_layout in its answer or status) and reads both from S3 the same way. See docs/result-layouts.md."
         }
       },
       "allOf": [
@@ -972,6 +980,39 @@
               "type": "string",
               "default": "allow-scripts allow-popups",
               "description": "Inline HTML only: the frame's sandbox flags, space separated (default \"allow-scripts allow-popups\"). A dashboard may ask for allow-scripts, allow-popups, allow-popups-to-escape-sandbox, allow-forms, allow-modals, allow-downloads, allow-pointer-lock, allow-presentation, allow-orientation-lock and allow-same-origin; any other flag is dropped, and allow-same-origin is dropped whenever allow-scripts is set (the frame's scripts would otherwise run as StrataBI itself). An empty string is the strictest sandbox. Ignored with `extension`: an installed block's sandbox is fixed (allow-scripts only)."
+            },
+            "downsample": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "x",
+                "y"
+              ],
+              "description": "With `extension`: hand the block a long x/y series as the rows that keep its shape. For each y column, MinMaxLTTB keeps at most max_points rows against x (every peak and trough survives); the rows picked for any series are kept whole and in x order. A result shorter than max_points is passed as it is. The tile then reads only the x and y columns of its result. Use for line charts of millions of rows (uPlot); the block receives at most a few hundred thousand rows, within STRATABI_EXTERNAL_BLOCK_MAX_DATA_BYTES.",
+              "properties": {
+                "x": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The x column: numbers or timestamps."
+                },
+                "y": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 24,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "The numeric columns the block draws against x."
+                },
+                "max_points": {
+                  "type": "integer",
+                  "minimum": 100,
+                  "maximum": 1000000,
+                  "default": 20000,
+                  "description": "Rows kept per y column at most (the union over the y columns is sent)."
+                }
+              }
             },
             "extension": {
               "type": "object",
@@ -1594,7 +1635,7 @@
       }
     }
   },
-  "x-schema-version": "1.15.0",
+  "x-schema-version": "1.16.0",
   "x-schema-changelog": [
     "1.1.0: add input_text block (free-text / textarea); fix input_range & input_select default/value oneOf->anyOf numeric ambiguity.",
     "1.2.0: add optional layout_position.portrait overrides + layout_position.hide_on (orientation visibility), mobile-responsive & additive; graph_config.displayModeBar already supported.",
@@ -1611,6 +1652,7 @@
     "1.13.0: add optional tile.card.badge (a short status pill in the tile's header: text, level, detail on hover), additive.",
     "1.14.0: add optional markdown config.html (none | basic): basic keeps a sanitized, non-executable subset of HTML and the md-* class vocabulary; dangerously_allow_html is marked deprecated (it was never honoured). Additive.",
     "1.14.0 (html_app): add block html_app (an embedded application module shown as one tile: config.module_id, height, params; no exec or query); raw_html config.sandbox is now in the schema (the runtime already read it); table config.className no longer claims a fixed default (it follows the app theme). Additive.",
-    "1.15.0: exec.timeout_seconds has no fixed default or maximum. Sync Lambda tiles: the install's sync_lambda_timeout_seconds (25 by default) unless the tile sets one; a sync tile waits at most 120 s (a larger value is treated as 120). Async Lambda tiles: optional; only a tile that sets it gets a deadline (budget_ms, deadline_epoch_ms in the event) and is failed as timed out past it. Additive."
+    "1.15.0: exec.timeout_seconds has no fixed default or maximum. Sync Lambda tiles: the install's sync_lambda_timeout_seconds (25 by default) unless the tile sets one; a sync tile waits at most 120 s (a larger value is treated as 120). Async Lambda tiles: optional; only a tile that sets it gets a deadline (budget_ms, deadline_epoch_ms in the event) and is failed as timed out past it. Additive.",
+    "1.16.0: exec.result_layout (single | prefix; Lambda tiles ask the module for a layout; omitted = the module chooses). raw_html config.downsample ({x, y, max_points}: with `extension`, a long x/y series reaches the block as the rows MinMaxLTTB keeps per y column). Tables: a result with more rows than max_rows is paged from S3 as the viewer scrolls (sorting and filtering off for it) instead of showing the first max_rows. Additive."
   ]
 }

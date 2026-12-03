@@ -199,6 +199,25 @@ def _normalize_status(raw: dict[str, Any]) -> str:
     )
 
 
+def _normalize_result_layout(item: dict[str, Any]) -> None:
+    """result_layout / result_manifest_key, as a module reports them (module Lambda contract): where its
+    dataframe result is. "single" (one object at result_s3_key, also when absent) or "prefix" (Parquet parts
+    under result_s3_key without its extension, and the manifest STEM/_manifest.json). Stored as given, the
+    layout lower-cased; anything that is not a short string is dropped. Core checks both when it loads the
+    result (a manifest key or part outside the run's own result folder is refused there), so a bad value
+    fails the tile with a message rather than the report."""
+    layout = item.get("result_layout")
+    if isinstance(layout, str) and layout.strip() and len(layout) <= 32:
+        item["result_layout"] = layout.strip().lower()
+    else:
+        item.pop("result_layout", None)
+    manifest = item.get("result_manifest_key")
+    if isinstance(manifest, str) and manifest.strip() and len(manifest) <= 1024:
+        item["result_manifest_key"] = manifest.strip()
+    else:
+        item.pop("result_manifest_key", None)
+
+
 def _build_item(raw: dict[str, Any]) -> dict[str, Any]:
     """
     New preferred payload:
@@ -266,6 +285,8 @@ def _build_item(raw: dict[str, Any]) -> dict[str, Any]:
 
     # Keep empty traceback valid but default it.
     item.setdefault("traceback", "")
+
+    _normalize_result_layout(item)
 
     # Optional convenience: construct full result URI for humans/debugging.
     system_bucket = item.get("system_bucket")

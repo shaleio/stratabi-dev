@@ -3,6 +3,7 @@ import os
 
 import dash_ag_grid as dag
 from dash import html
+from stratabi.core import table_pages  # noqa: F401 - registers the paged table's row callback
 from stratabi.core.base import Block
 
 
@@ -127,6 +128,10 @@ class TableBlock(Block):
         if df is None:
             return html.Div("Table block has no result.", className="text-muted")
 
+        from stratabi.core.big_results import PagedResult
+        if isinstance(df, PagedResult):
+            return self._render_paged(df)
+
         if not hasattr(df, "to_dict"):
             raise ValueError(f"Table block expected a dataframe result.")
 
@@ -195,3 +200,59 @@ class TableBlock(Block):
                      className="text-muted small mb-1 sbi-table-cap"),
             grid,
         ])
+
+    def _render_paged(self, paged):
+        """A result with more rows than max_rows, kept in S3: AG Grid's infinite row model asks for the
+        rows it shows as the viewer pages, and core/table_pages.py reads only those from the result.
+        Sorting and filtering would need every row, so they are off; the note says so."""
+        column_defs = self.config.get("column_defs")
+        if column_defs:
+            column_defs = apply_formats(column_defs)
+        else:
+            column_defs = [{"field": col, "resizable": True} for col in paged.names]
+        # Not sortable or filterable: either would need every row.
+        column_defs = [{**d, "sortable": False, "filter": False, "floatingFilter": False}
+                       if isinstance(d, dict) else d for d in column_defs]
+        page_size = int(self.config.get("page_size", 25) or 25)
+        note = html.Div(f"{paged.rows:,} rows, read from the result as you page. Sorting and filtering are off "
+                        "for a table this long: sort and filter in the query.",
+                        className="text-muted small mb-1 sbi-table-paged")
+        if not self.tile_id:       # nothing to address the pages to: the first rows, as a capped table
+            first = table_pages.rows_for_grid(paged.read_rows(0, _max_rows(self.config.get("max_rows")) or 1000),
+                                              self.config.get("column_defs"))
+            return html.Div([note, dag.AgGrid(id=f"grid-{id(self)}", rowData=first, columnDefs=column_defs,
+                                              dashGridOptions={"theme": "legacy", "pagination": True,
+                                                               "paginationPageSize": page_size},
+                                              className=self.config.get("className", _default_aggrid_theme()),
+                                              style={"height": self.config.get("height", "500px"), "width": "100%",
+                                                     **self.config.get("style", {})})])
+        # The first page now: a result the task cannot read ("Result unreadable: ... compressed with LZO") fails
+        # here with its message instead of an empty grid, and the grid's first request finds the rows cached.
+        paged.read_rows(0, min(page_size, paged.rows))
+        options = {k: v for k, v in (self.config.get("dash_grid_options") or {}).items()
+                   if k not in ("rowModelType", "rowData")}
+        grid = dag.AgGrid(
+            id=table_pages.grid_id(self.tile_id, paged.source.run_id),
+            rowModelType="infinite",
+            columnDefs=column_defs,
+            defaultColDef={"resizable": True, **self.config.get("default_col_def", {}),
+                           "sortable": False, "filter": False},
+            dashGridOptions={
+                "theme": "legacy",
+                "pagination": self.config.get("pagination", True),
+                "paginationPageSize": page_size,
+                "cacheBlockSize": min(1000, max(100, page_size)),
+                "maxBlocksInCache": 20,
+                "infiniteInitialRowCount": 1,
+                "rowBuffer": 0,
+                "animateRows": False,
+                **options,
+            },
+            className=self.config.get("className", _default_aggrid_theme()),
+            style={
+                "height": self.config.get("height", "500px"),
+                "width": "100%",
+                **self.config.get("style", {}),
+            },
+        )
+        return html.Div([note, grid])

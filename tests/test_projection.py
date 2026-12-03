@@ -79,7 +79,7 @@ def test_other_blocks_and_external_blocks_read_everything():
 
 def test_cache_tiles_load_only_bound_columns(monkeypatch):
     seen = {}
-    monkeypatch.setattr(r, "load_result_from_s3", lambda uri, columns=None: seen.update(uri=uri, columns=columns))
+    monkeypatch.setattr(r, "load_result_from_s3", lambda uri, columns=None, **_: seen.update(uri=uri, columns=columns))
     tile = {"id": "t", "exec": {"type": "cache", "cache_s3_uri": "s3://b/k.parquet"}, "block": figure_block(LINE)}
     r.execute_tile(tile)
     assert seen == {"uri": "s3://b/k.parquet", "columns": ["depth", "ts", "value", "well"]}
@@ -87,7 +87,7 @@ def test_cache_tiles_load_only_bound_columns(monkeypatch):
 
 def test_finished_runs_load_only_bound_columns(monkeypatch):
     seen = {}
-    monkeypatch.setattr(r, "load_result_from_status", lambda status, columns=None: seen.update(columns=columns))
+    monkeypatch.setattr(r, "load_result_from_status", lambda status, columns=None, **_: seen.update(columns=columns))
     r._handle_status_result({"status": "SUCCEEDED"}, figure_block(LINE))
     assert seen["columns"] == ["depth", "ts", "value", "well"]
     r._handle_status_result({"status": "SUCCEEDED"}, {"type": "table", "config": {}})
@@ -95,5 +95,5 @@ def test_finished_runs_load_only_bound_columns(monkeypatch):
 
 
 def test_running_runs_do_not_work_out_columns(monkeypatch):
-    monkeypatch.setattr(r, "columns_for_block", lambda block: (_ for _ in ()).throw(AssertionError("called")))
+    monkeypatch.setattr(r, "load_options", lambda block: (_ for _ in ()).throw(AssertionError("called")))
     assert r._handle_status_result({"status": "RUNNING", "run_id": "x"}, figure_block(LINE))["status"] == "RUNNING"

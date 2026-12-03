@@ -74,6 +74,28 @@ MODULE GUIDE — building a StrataBI module: Python Lambdas, OpenTofu, pages, HT
   Results: a dataframe as Parquet (pandas/pyarrow: df.to_parquet(buf, index=False)), Markdown
   as text/markdown, JSON for a raw_html/external block. Column names are what tiles bind
   ("@revenue", template "{revenue:,.0f}") — name them deliberately and keep them stable.
+  Big dataframe results (millions of rows): Parquet with row groups of 128Ki-1Mi rows, statistics on
+  (the pyarrow default), zstd or snappy. Either one object at result_s3_key (stream it with a
+  multipart upload), or the prefix layout: parts at STEM/<execution_id>/part-00000.parquet...
+  (STEM = result_s3_key without its extension; execution_id = status_context.execution_id, new on
+  every call; parts directly in that folder, 64-256 MiB each, one schema), then LAST the manifest
+  STEM/<execution_id>/_manifest.json:
+    {"layout_version": 1, "format": "parquet", "rows": N, "bytes": B,
+     "parts": [{"key": "<full key>", "rows": n, "bytes": <exact object size>}],
+     "schema": [{"name", "type": str(arrow type)}], "source": "<module_id>"}
+  and report {"status": "SUCCEEDED", "result_layout": "prefix", "result_manifest_key": STEM + "/" +
+  execution_id + "/_manifest.json"} (the key is optional; if sent it must be that one). Core never
+  lists the prefix: no manifest, or counts that do not add up, and the tile says the result is not
+  finished; a part outside that folder, or a manifest whose rows or columns differ from the parts'
+  footers, is refused. A rerun has a new execution_id, so a new folder: never change a part once its
+  manifest is written. Core reads only the columns a tile binds, row groups in parallel, and checks the task's
+  memory first ("Too large to load: ..."). A result you cut short is never silent: mark it
+  ("truncated": true, "truncated_reason" in the manifest; strata.truncated / strata.truncated_reason
+  in a Parquet footer's key-value metadata; "truncated": true, "rows" in your answer) and core shows
+  "Showing the first N rows: <module> cut the result ... (<reason>)" above the tile, which still renders.
+  A tile may ask for a layout with exec.result_layout
+  ("single" | "prefix", in event["tile"]["exec"]); honour it when you can. Core reads whichever layout you
+  report. docs/result-layouts.md.
   Handler shape:
     _s3 = boto3.client("s3")                    # clients at module scope (reused across calls)
     def build(inputs, ctx) -> DataFrame | str:  # pure logic, unit-testable

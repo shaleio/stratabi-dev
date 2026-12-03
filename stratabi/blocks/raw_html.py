@@ -80,12 +80,22 @@ class RawHTMLBlock(Block):
 
     def _render_extension(self):
         from stratabi.core import external_blocks
+        from stratabi.core.projection import downsample_spec
+
+        result = self.result
+        spec = downsample_spec({"config": self.config})
+        if spec and hasattr(result, "iloc") and hasattr(result, "columns"):
+            # config.downsample (schema 1.16.0): a long series reaches the block as the rows MinMaxLTTB
+            # keeps per y column (core/large_data.py), so a uPlot chart of millions of rows gets its
+            # shape, peaks and troughs in a payload the frame can take.
+            from stratabi.core import large_data
+            result = large_data.downsample_rows(result, spec["x"], spec["y"], spec["max_points"])
 
         info = {}
         document, default_height = external_blocks.render_document(
             self.config["extension"],
             options=self.config.get("options"),
-            result=self.result,
+            result=result,
             tile_id=self.tile_id,
             info=info,
         )

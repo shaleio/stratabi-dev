@@ -142,34 +142,112 @@ def load_bytes_from_s3(location: str, bucket: str | None = None) -> bytes:
     return obj["Body"].read()
 
 
-def load_dataframe_from_s3(location: str, bucket: str | None = None, columns: list[str] | None = None):
+def load_dataframe_from_s3(location: str, bucket: str | None = None, columns: list[str] | None = None, *,
+                           page_rows: int | None = None, trace_filters=None, status: dict | None = None):
     """A CSV or parquet result as a DataFrame.
 
     columns: the columns the caller reads (core/projection.py). From a parquet result only those
     are downloaded and loaded; the rest are skipped. CSV is always read whole (every byte has to
     be parsed to find the columns). STRATABI_COLUMN_PROJECTION=0 reads every column.
+
+    A parquet object of STRATABI_BIG_RESULT_MB (64) or more is read through pyarrow's dataset
+    reader after a memory check (core/big_results.py); trace_filters (projection.figure_filters)
+    then skip the rows a chart's filters rule out. page_rows (a table): a parquet result with more
+    rows than that comes back as a big_results.PagedResult, nothing loaded, for the grid to page.
+    A result read whole is checked against the task's free memory first, by its size.
     """
+    from stratabi.core import big_results
+
     resolved_bucket, key = parse_s3_location(location, bucket)
     lower_key = key.lower()
+    projection = column_projection_enabled()
 
-    if columns and lower_key.endswith(".parquet") and column_projection_enabled():
+    if lower_key.endswith(".parquet") and ((columns and projection) or page_rows):
         try:
-            df = read_parquet_columns(s3, resolved_bucket, key, columns)
-            if df is not None:
-                return df
+            return _read_parquet_result(resolved_bucket, key, columns if projection else None,
+                                        page_rows=page_rows, trace_filters=trace_filters, status=status)
+        except big_results.BigResultError:
+            raise
+        except _WholeRead:
+            pass
         except Exception as e:  # noqa: BLE001 — the whole-object read below still works
             logger.warning("Column read of %s failed (%s: %s); reading the whole object",
                            s3_uri(resolved_bucket, key), type(e).__name__, e)
 
     obj = s3.get_object(Bucket=resolved_bucket, Key=key)
+    size = obj.get("ContentLength")
+    size = size if isinstance(size, int) and not isinstance(size, bool) else 0
 
-    if lower_key.endswith(".csv"):
-        return pd.read_csv(StringIO(obj["Body"].read().decode("utf-8")))
+    if lower_key.endswith(".parquet") and projection and size >= big_results.big_result_bytes():
+        _close(obj)
+        return big_results.load_single(resolved_bucket, key, size, None, trace_filters=trace_filters)
 
-    if lower_key.endswith(".parquet"):
-        return pd.read_parquet(BytesIO(obj["Body"].read()))
+    if not lower_key.endswith((".csv", ".parquet")):
+        _close(obj)
+        raise ValueError(f"Unsupported dataframe format for S3 location: {s3_uri(resolved_bucket, key)}")
+    est = big_results.whole_read_estimate(size, "csv" if lower_key.endswith(".csv") else "parquet")
+    # A module that cut the result says so in a Parquet footer (strata.truncated, with the reason) and in
+    # its status row (runner.load_for_block); an object written in one PUT may also carry S3 user metadata
+    # (x-amz-meta-strata-truncated), read here as a fallback. The tile shows the cut.
+    cut = big_results.cut_from_metadata(obj.get("Metadata"))
+    try:
+        with big_results.check_and_reserve(est):   # held until the frame exists: parsing is the peak
+            if lower_key.endswith(".csv"):
+                return big_results.mark_cut(pd.read_csv(StringIO(obj["Body"].read().decode("utf-8"))), cut)
+            body = obj["Body"].read()
+            return big_results.mark_cut(pd.read_parquet(BytesIO(body)), _footer_cut(body) or cut)
+    except big_results.ResultTooLarge:              # refused before a byte of the body was read
+        _close(obj)
+        raise
 
-    raise ValueError(f"Unsupported dataframe format for S3 location: {s3_uri(resolved_bucket, key)}")
+
+def _footer_cut(body: bytes):
+    """The cut marker in a Parquet object's footer key-value metadata, or None."""
+    from stratabi.core import big_results
+    try:
+        import pyarrow.parquet as pq
+        return big_results.cut_from_metadata(pq.ParquetFile(BytesIO(body)).metadata.metadata)
+    except Exception:  # noqa: BLE001 - no readable footer here: the frame already loaded
+        return None
+
+
+class _WholeRead(Exception):
+    """No column of the request is in the object: read it whole, as before."""
+
+
+def _close(obj) -> None:
+    try:
+        obj["Body"].close()
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _read_parquet_result(bucket: str, key: str, columns, *, page_rows=None, trace_filters=None,
+                         status: dict | None = None):
+    """A parquet object read by its footer first (the first GET, its last MiB): a PagedResult for a
+    table with more rows than it sends, the dataset reader for a big object, else only the bound
+    columns' bytes (read_parquet_columns). Raises _WholeRead when the object has none of them."""
+    import pyarrow.parquet as pq
+    from stratabi.core import big_results
+
+    source = S3RangeFile(s3, bucket, key)
+    parquet_file = pq.ParquetFile(source)
+    meta, schema = parquet_file.metadata, parquet_file.schema_arrow
+    cut = big_results.cut_from_metadata(meta.metadata)       # the module's marker, in the footer
+    if page_rows and meta.num_rows > page_rows:
+        keep = big_results.projected(schema.names, columns)
+        return big_results.mark_cut(big_results.PagedResult(
+            big_results.single_source(bucket, key, source.size, meta.num_rows, schema.names, status,
+                                      etag=source.etag), keep), cut)
+    if source.size >= big_results.big_result_bytes():
+        return big_results.load_single(bucket, key, source.size, columns, trace_filters=trace_filters,
+                                       metadata=meta, schema=schema)
+    if not columns:
+        raise _WholeRead()
+    df = _read_columns(source, parquet_file, bucket, key, columns)
+    if df is None:
+        raise _WholeRead()
+    return big_results.mark_cut(df, cut)
 
 
 # ---------------------------------------------------------------------
@@ -205,6 +283,7 @@ class S3RangeFile(io.RawIOBase):
         # A store that ignores Range answers with the whole object and no Content-Range.
         self.size = int(content_range.rsplit("/", 1)[1]) if "/" in content_range else len(body)
         self._etag = resp.get("ETag")
+        self.etag = str(self._etag or "")
         self._tail_start = self.size - len(body)
         self._segments: list[tuple[int, bytes]] = [(self._tail_start, body)]  # sorted, disjoint
         self._pos = 0
@@ -343,7 +422,10 @@ def read_parquet_columns(client, bucket: str, key: str, columns) -> pd.DataFrame
     import pyarrow.parquet as pq
 
     source = S3RangeFile(client, bucket, key)
-    parquet_file = pq.ParquetFile(source)
+    return _read_columns(source, pq.ParquetFile(source), bucket, key, columns)
+
+
+def _read_columns(source: "S3RangeFile", parquet_file, bucket: str, key: str, columns) -> pd.DataFrame | None:
     wanted = set(columns)
     keep = [name for name in parquet_file.schema_arrow.names if name in wanted]
     if not keep:
@@ -393,15 +475,19 @@ def load_image_data_uri_from_s3(location: str, bucket: str | None = None) -> str
 # Main Result Loader
 # ---------------------------------------------------------------------
 
-def load_result_from_status(status: dict, columns: list[str] | None = None):
-    """columns: for a dataframe result, the columns the block reads (load_dataframe_from_s3)."""
+def load_result_from_status(status: dict, columns: list[str] | None = None, *, page_rows: int | None = None,
+                            trace_filters=None):
+    """columns: for a dataframe result, the columns the block reads (load_dataframe_from_s3).
+
+    result_layout "prefix" (module Lambda contract): the result is the Parquet parts its manifest
+    lists, read as one dataset (core/big_results.py). page_rows / trace_filters: see
+    load_dataframe_from_s3."""
+    from stratabi.core import big_results
+
     result_kind = status.get("result_kind")
     result_format = status.get("result_format")
     result_s3_key = status.get("result_s3_key")
-
-    # For status-driven runtime artifacts, default bucket should come from
-    # status_context/system_bucket first, then environment system bucket.
-    result_bucket = status.get("system_bucket") or get_system_bucket()
+    layout = big_results.layout_of(status)
 
     if not result_s3_key:
         return {
@@ -409,8 +495,21 @@ def load_result_from_status(status: dict, columns: list[str] | None = None):
             "message": "Status is missing result_s3_key.",
         }
 
+    if layout == big_results.LAYOUT_PREFIX:
+        if result_kind != "dataframe":
+            raise big_results.ResultRefused(
+                f"Result refused: the prefix layout holds rows (result_kind dataframe); this tile's result is "
+                f"{result_kind or 'not rows'}.")
+        return big_results.readable(big_results.load_prefix, status, columns, page_rows=page_rows,
+                                    trace_filters=trace_filters)
+
+    # For status-driven runtime artifacts, default bucket should come from
+    # status_context/system_bucket first, then environment system bucket.
+    result_bucket = status.get("system_bucket") or get_system_bucket()
+
     if result_kind == "dataframe":
-        return load_dataframe_from_s3(result_s3_key, bucket=result_bucket, columns=columns)
+        return big_results.readable(load_dataframe_from_s3, result_s3_key, bucket=result_bucket, columns=columns,
+                                    page_rows=page_rows, trace_filters=trace_filters, status=status)
 
     if result_format == "json":
         return load_json_from_s3(result_s3_key, bucket=result_bucket)
@@ -440,7 +539,8 @@ def load_result_from_status(status: dict, columns: list[str] | None = None):
     }
 
 
-def load_result_from_s3(result_s3_location: str, bucket: str | None = None, columns: list[str] | None = None):
+def load_result_from_s3(result_s3_location: str, bucket: str | None = None, columns: list[str] | None = None, *,
+                        page_rows: int | None = None, trace_filters=None):
     """
     Direct cache loader.
 
@@ -449,6 +549,7 @@ def load_result_from_s3(result_s3_location: str, bucket: str | None = None, colu
       - runtime/test/file.parquet, defaulting to system bucket
 
     columns: for a dataframe result, the columns the block reads (load_dataframe_from_s3).
+    page_rows / trace_filters: see load_dataframe_from_s3.
     """
 
     resolved_bucket, key = parse_s3_location(result_s3_location, bucket)
@@ -456,7 +557,9 @@ def load_result_from_s3(result_s3_location: str, bucket: str | None = None, colu
     resolved_location = s3_uri(resolved_bucket, key)
 
     if lower_key.endswith((".parquet", ".csv")):
-        return load_dataframe_from_s3(key, bucket=resolved_bucket, columns=columns)
+        from stratabi.core import big_results
+        return big_results.readable(load_dataframe_from_s3, key, bucket=resolved_bucket, columns=columns,
+                                    page_rows=page_rows, trace_filters=trace_filters)
 
     if lower_key.endswith(".json"):
         return load_json_from_s3(key, bucket=resolved_bucket)

@@ -48,9 +48,39 @@ def test_the_css_is_a_fade_only_with_reduced_motion_respected():
     css = open(CSS, encoding="utf-8").read()
     assert re.search(r"@keyframes sbi-fade-in \{ from \{ opacity: 0; \} to \{ opacity: 1; \} \}", css)
     assert re.search(r"\.sbi-grid, #_pages_content > \* \{ animation: sbi-fade-in \.2s", css)
-    assert re.search(r"\.sbi-transient \{ animation: sbi-fade-in \.2s ease-out \.6s both; \}", css)
+    assert re.search(r"\.sbi-transient \{ animation: sbi-fade-in \.2s ease-out \.6s backwards; \}", css)
     reduced = css[css.index("@media (prefers-reduced-motion: reduce) {\n  .sbi-grid"):]
     assert "animation: none" in reduced and ".sbi-transient { animation: sbi-fade-in 0s" in reduced
+
+
+def test_tile_content_slides_in_once_and_placeholders_never_do():
+    css = open(CSS, encoding="utf-8").read()
+    # Compositor-only (opacity, transform), ending at no transform so nothing is left on the element.
+    assert re.search(r"@keyframes sbi-tile-in \{ from \{ opacity: 0; transform: translateX\(14px\); \} "
+                     r"to \{ opacity: 1; transform: none; \} \}", css)
+    rule = re.search(r"\[id\*='\"tile-content\"'\] > ([^{]+)\{\s*animation: sbi-tile-in ([^;]+);", css)
+    assert rule, "the tile content rule"
+    for spared in (".sbi-building", ".stratabi-placeholder", ".sbi-transient"):
+        assert f":not({spared})" in rule.group(1)
+    assert rule.group(2).endswith("backwards") and "infinite" not in rule.group(2)
+    reduced = css[css.index("@keyframes sbi-tile-in"):]
+    assert re.search(r"@media \(prefers-reduced-motion: reduce\) \{\s*\[id\*='\"tile-content\"'\] > \* \{ animation: none; \}", reduced)
+
+
+def test_no_animation_goes_on_filling_after_it_ends():
+    """A dropdown in one tile opened underneath the tiles after it (2026-11-28). The tile-in animation
+    filled `both`: an animation of opacity or transform that still applies after it ends keeps its
+    element a stacking context, so the dropdown's list (z-index 500 inside that tile) was painted under
+    every later tile. Seen and fixed in a browser with Dash's own dropdown; this keeps it fixed."""
+    css = re.sub(r"/\*.*?\*/", "", open(CSS, encoding="utf-8").read(), flags=re.S)
+    declarations = re.findall(r"animation:\s*([^;}]+)", css)
+    assert len(declarations) >= 6
+    for value in declarations:
+        words = value.split()
+        assert "both" not in words and "forwards" not in words, value
+    # Each one ends where the element naturally is, so nothing has to be held after the end.
+    assert re.search(r"@keyframes sbi-fade-in \{ from \{ opacity: 0; \} to \{ opacity: 1; \} \}", css)
+    assert "to { opacity: 1; transform: none; }" in css
 
 
 if __name__ == "__main__":

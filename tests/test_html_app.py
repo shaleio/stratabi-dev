@@ -116,7 +116,7 @@ def test_the_op_reaches_the_lambda_with_the_tile_event_plus_app(dev, monkeypatch
     monkeypatch.setattr(runner, "invoke_lambda_sync", lambda arn, payload, timeout: sent.append(payload)
                         or {"payload": {"status": "SUCCEEDED"}})
     monkeypatch.setattr(runner, "_get_status_table", lambda: type("T", (), {"put_item": lambda self, **k: None})())
-    monkeypatch.setattr(runner, "load_result_from_status", lambda record, columns=None: {"format": record["result_format"]})
+    monkeypatch.setattr(runner, "load_result_from_status", lambda record, columns=None, **_: {"format": record["result_format"]})
     assert send(body(op="do", args={"manager": "lists"}))[1]["value"] == {"format": "json"}
     payload = sent[0]
     assert payload["app"] == {"op": "do", "args": {"manager": "lists"}} and payload["tile"]["id"] == "mail"
