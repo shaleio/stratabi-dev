@@ -1,4 +1,4 @@
-# Reservoir Lab: native input tiles driving sync Lambda tiles
+# Example module: Reservoir Lab, native input tiles driving sync Lambda tiles
 
 A StrataBI module with **synthetic data only**: a one-well oil reservoir (tank model) produced at
 six target rates, Arps decline curve analysis and economics (NPV, IRR, payback). The lesson is
@@ -31,7 +31,9 @@ Limit: locally the tiles read stand-in cache objects for the default inputs. Cha
 the served page does not re-run the Lambdas (that is `triggered_by` plus a deployed function, which
 needs AWS). Use `--rate` to see another selection.
 
-## Install
+## Deploy with OpenTofu (your own AWS account)
 
-As for the other modules here: `scripts/build.sh`, then `tofu/` and `stratabi-module.json`; see
-`docs/claude/modules.md` and `CLAUDE.md` section 7. Confirm the AWS account first.
+As in `../engine-health/README.md`: `bash scripts/build.sh`, then `tofu init`, `plan` and `apply` in
+`tofu/` against a Developer Edition data plane (`name_prefix`, `pandas_layer_arn` and the other
+variables are documented in `tofu/variables.tf`). Offline checks: `tofu init -backend=false && tofu validate && tofu test`.
+Confirm the AWS account first; this creates billable resources.

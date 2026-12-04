@@ -7,3 +7,4 @@ node_modules/
 tests/harness.html
 *.tfstate
 *.tfstate.*
+tests/app-pages/

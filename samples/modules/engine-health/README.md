@@ -1,4 +1,4 @@
-# Engine Health: an `html_app` tied to native tiles
+# Example module: Engine Health, an `html_app` tied to native tiles
 
 A StrataBI module with **synthetic data only**: a fictional turbofan fleet (six engines, eleven
 components). It is the example for tying an embedded application to the rest of the platform.
@@ -33,23 +33,46 @@ llm_context.txt             how a dashboard or agent uses the module
 pip install "moto[server]>=5"          # from the repository root, with the venv active
 cd samples/modules/engine-health
 python run_local.py --check            # runs the tiles and the engine_state op, renders each tile
-python run_local.py                    # serves the tiles at http://127.0.0.1:8052/dashboard/engine_health
-python tests/harness.py                # writes tests/harness.html: open it in a browser
+python run_local.py --app              # the real app: http://127.0.0.1:8052/dashboard/engine_health_app
+python run_local.py                    # only the six tiles, over the default selection
+python tests/harness.py                # tests/harness.html: the app with a stub bridge, no server
 ```
 
-What the local run does and does not show: the Developer Edition renders no `html_app` block and has
-no host bridge, so the 3D app is not on the served page. The page shows the six tiles over the
-default selection (`local-pages/`). `tests/harness.html` opens the real app against a stub bridge
-with the same synthetic data: clicking a part works, but nothing re-runs the tiles. The live
-`setParam`, `triggered_by` re-run and `call` path needs the module installed in an AWS data plane
-(`CLAUDE.md` section 7).
+`--app` renders the actual `html_app` with the Developer Edition's real host bridge: the 3D view
+is coloured by `StrataApp.call("engine_state")`, and clicking a part runs `setParam("component", id)`
+so the six tiles re-run through the real tile runner. The Developer Edition always had the renderer
+and the bridge route; what a local run lacks is an installed module. `run_local.py --app` supplies
+that against the mock (`install_app_locally()`), in the three steps an install performs:
 
-## Install
+1. the module's `module.json` in the system bucket, and its row in the module registry table;
+2. the app package (`blocks/engine_app`) in S3 and its row in the external block registry. StrataBI
+   checks every file against the SHA-256 in that row when it renders;
+3. a stand-in for Lambda: each function's handler is called in this process with the same event
+   (`runner.invoke_lambda_sync` is replaced). AWS Lambda is the one thing the mock does not provide.
 
-Needs your own AWS account. Assemble the Lambda package with `scripts/build.sh`, then register and
-install the module as `docs/claude/modules.md` describes for modules (`tofu/` holds the resources,
-`stratabi-module.json` the permissions the installer asks for). Confirm account, region and profile
-before running anything.
+Read `install_app_locally()` next to `tofu/` to see what a real install does with IAM and Lambda.
+
+## Deploy with OpenTofu (your own AWS account)
+
+Needs OpenTofu 1.6+ and a Developer Edition data plane (`infra/`, `CLAUDE.md` section 7): the tofu
+here plugs into its system bucket, module registry, external block registry and awswrangler layer.
+Confirm account, region and profile first; this creates billable resources.
+
+```bash
+bash scripts/build.sh                  # assembles tofu/pkg/engine (the three functions)
+cd tofu
+tofu init -backend-config="bucket=<state bucket>" -backend-config="key=engine_health/module.tfstate" \
+          -backend-config="region=<region>"
+tofu plan  -var name_prefix=<your StrataBI name prefix>
+tofu apply -var name_prefix=<your StrataBI name prefix>
+# then publish the app package (immutable, versioned) and its registry row:
+stratactl blocks publish ../blocks --bucket <system bucket> --table <name_prefix>_external_blocks
+```
+
+`tofu/variables.tf` documents each input (name prefix, region, system bucket and tables, a
+`pandas_layer_arn` for your own numpy/pandas/pyarrow layer, memory, a permissions boundary). Each
+function's role may write its own logs and tile results under `runtime/results/` and nothing else.
+Offline checks: `tofu init -backend=false && tofu validate && tofu test` (mocked providers, no AWS).
 
 ## Third-party code
 

@@ -1,4 +1,4 @@
-# Vibration Lab: big results, async tiles, an extension and the native resampler
+# Example module: Vibration Lab, big results, async tiles, an extension and the native resampler
 
 A StrataBI module with **synthetic data only**: one accelerometer on a gearbox shaft with a
 rolling-element bearing, 51.2 kHz for 1,000 s = **51.2 million samples** through a run-up, steady
@@ -45,13 +45,13 @@ It runs each tile's Lambda as a sync call on moto, checks the manifest and reads
 pyarrow, then renders the stand-in page. A shorter run squeezes the same profile (run-up, steady,
 coast-down) into fewer chunks, so the shapes match but spectral detail is coarser.
 
-Limits: the stand-in page does not draw the uPlot tile (custom blocks render only when installed in an
-AWS data plane; install `uplot_blocks` first), inputs do not re-run tiles, and in AWS the tiles run
+Limits: the stand-in page does not draw the uPlot tile (a custom block renders once it is registered; `engine-health/run_local.py --app`
+shows how to register one against the mock, which this example does not do), inputs do not re-run tiles, and in AWS the tiles run
 async while `run_local.py` calls them sync.
 
-## Install
+## Deploy with OpenTofu (your own AWS account)
 
-The module depends on `uplot_blocks` (`samples/modules/uplot-blocks/`): install that first. Then
-`scripts/build.sh`, `tofu/` and `stratabi-module.json`, as in `docs/claude/modules.md`. Memory is the
-Lambda's `memory_mb` (3,008 by default, the full run needs it; your account may cap it).
-Confirm the AWS account first.
+As in `../engine-health/README.md`: `bash scripts/build.sh`, then `tofu init`, `plan` and `apply` in
+`tofu/` against a Developer Edition data plane (`name_prefix`, `pandas_layer_arn` and the other
+variables are documented in `tofu/variables.tf`); install `uplot_blocks` first (`../uplot-blocks/`), and the Lambda's `memory_mb` defaults to 3,008 for the full run (your account may cap it). Offline checks: `tofu init -backend=false && tofu validate && tofu test`.
+Confirm the AWS account first; this creates billable resources.

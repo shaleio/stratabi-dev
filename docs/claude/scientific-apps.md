@@ -1,10 +1,11 @@
-# Interactive and big-data modules: three worked examples
+# Example modules: interactive apps and big-data results
 
 Read this when your task is a module that is more than a Lambda behind a table: an embedded
-application, tiles that follow it, long series, or results too big for one object. Three runnable
-examples in `samples/modules/` are the references. All of them use synthetic data and run on the
-local mock with no AWS (`python run_local.py --check` in each folder; `pip install "moto[server]>=5"`
-first). Each README says exactly what the local run does and does not show.
+application, tiles that follow it, long series, or results too big for one object. Three example
+modules in `samples/modules/` are the references. All of them use synthetic data, run on the
+local mock with no AWS, and ship the OpenTofu that deploys them properly (`tofu/`: Lambdas, least-privilege
+IAM, module and block registration; `tofu test` runs offline). Run one with `python run_local.py --check`
+in its folder (`pip install "moto[server]>=5"` first). Each README says exactly what the local run does and does not show.
 
 | Example | Read it for |
 |---|---|
@@ -62,10 +63,13 @@ How the pieces fit, using `engine-health/build.py` as the reference:
 5. **Keep it self-contained.** Bundle three.js or any library into the entry (`build_app.sh`); never
    fetch from a CDN. Keep a notice for each library (`THIRD_PARTY_NOTICES.md`).
 
-Local limit: the Developer Edition has no host bridge and renders no `html_app` block. You can test the
-Lambdas and tiles (`run_local.py --check`) and open the app against a stub bridge
-(`engine-health/tests/harness.py`), but `setParam`, the re-run and `call` end to end need an AWS
-data plane (`CLAUDE.md` section 7). Say that in your reply instead of claiming it works.
+Locally: the Developer Edition has the renderer and the bridge route; what a local run lacks is an
+installed module. `engine-health/run_local.py --app` supplies one against the mock (module row and
+`module.json`, the app package with its checksums in the external block registry, handlers called in
+process in place of AWS Lambda) and serves the real app with the real bridge: `setParam` re-runs the
+tiles and `call` returns the colours. Copy `install_app_locally()` to test your own app. It is a
+stand-in for the install, so a real deployment still needs `tofu/` (IAM, Lambdas, registration) in an
+AWS data plane (`CLAUDE.md` section 7); say that in your reply.
 
 ## Sync and async Lambda tiles
 

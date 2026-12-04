@@ -53,9 +53,9 @@ and any AWS costs are the developer's. **When the developer asks about the licen
   browser), and say what you could not check.
 - More in `docs/claude/`: `workflow.md` (splitting work across subagents), `local-mocks.md` (Docker,
   Athena-style SQL run locally), `performance.md` (heavy dashboards), `modules.md` (module seams and
-  the uPlot custom-block example), `scientific-apps.md` (an `html_app` tied to native tiles, sync and
-  async tiles, big prefix results, `downsample`, the resampler: three runnable examples in
-  `samples/modules/`), `license.md` (the license in plain terms).
+  the uPlot custom-block example), `scientific-apps.md` (Example modules: an `html_app` tied to native tiles,
+  sync and async tiles, big prefix results, `downsample`, the resampler; three examples in
+  `samples/modules/` with OpenTofu), `license.md` (the license in plain terms).
 
 ## 1. Install (from this checkout)
 
@@ -188,7 +188,8 @@ For formatting, Markdown basic HTML comes before `raw_html`; once the same `raw_
 make it a custom block. Whenever the choice is not native, say which pattern and why, in one line, in
 your reply to the developer. In this edition: Markdown basic HTML and inline `raw_html` (always in a
 sandboxed frame; there are no permissions here) render locally; custom blocks and `html_app` modules
-are installed in the AWS data plane, so they need section 7.
+render once the module is installed: in the AWS data plane (section 7), or registered against the
+mock as `samples/modules/engine-health/run_local.py --app` does (`docs/claude/scientific-apps.md`).
 
 A complete custom block to read and copy ships in `samples/modules/uplot-blocks/`: a uPlot
 time-series chart packaged as a module, showing that a developer can bring a charting library other

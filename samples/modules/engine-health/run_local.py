@@ -3,6 +3,8 @@ sync event, then the local page checked (--check) or served.
 
   python run_local.py --check [--component hpt] [--engine TF-884203]    run every tile, render it headless
   python run_local.py                                                   serve http://127.0.0.1:8052/dashboard/engine_health
+  python run_local.py --app                                             serve the real app: 3D view, bridge, the six tiles
+                                                                        at http://127.0.0.1:8052/dashboard/engine_health_app
 """
 import json
 import os
@@ -15,7 +17,9 @@ for var in ("AWS_PROFILE", "AWS_DEFAULT_PROFILE", "AWS_SESSION_TOKEN", "AWS_SECU
     os.environ.pop(var, None)
 os.environ.update({"AWS_ACCESS_KEY_ID": "testing", "AWS_SECRET_ACCESS_KEY": "testing", "AWS_REGION": "us-east-1",
                    "AWS_DEFAULT_REGION": "us-east-1", "AWS_ENDPOINT_URL": f"http://127.0.0.1:{S3_PORT}",
-                   "STRATABI_SYSTEM_BUCKET": BUCKET})
+                   "STRATABI_SYSTEM_BUCKET": BUCKET,
+                   "STRATABI_MODULE_REGISTRY_TABLE": "local_module_registry",
+                   "STRATABI_EXTERNAL_BLOCKS_TABLE": "local_external_blocks"})
 
 import boto3  # noqa: E402
 from moto.server import ThreadedMotoServer  # noqa: E402
@@ -31,7 +35,67 @@ module = build.build()
 server = ThreadedMotoServer(ip_address="127.0.0.1", port=S3_PORT, verbose=False)
 server.start()
 boto3.client("s3", region_name="us-east-1").create_bucket(Bucket=BUCKET)
+
+
+def install_app_locally():
+    """What `stratactl install` plus the module's tofu do in a data plane, against the mock: the module's
+    registry row and module.json, the app package in the external-block registry (files hash-checked by
+    StrataBI when it renders), and the Lambdas called in-process instead of through AWS Lambda."""
+    import hashlib
+    ddb = boto3.client("dynamodb", region_name="us-east-1")
+    s3 = boto3.client("s3", region_name="us-east-1")
+    ddb.create_table(TableName="local_module_registry", BillingMode="PAY_PER_REQUEST",
+                     AttributeDefinitions=[{"AttributeName": "module_id", "AttributeType": "S"}],
+                     KeySchema=[{"AttributeName": "module_id", "KeyType": "HASH"}])
+    ddb.create_table(TableName="local_external_blocks", BillingMode="PAY_PER_REQUEST",
+                     AttributeDefinitions=[{"AttributeName": "module_id", "AttributeType": "S"},
+                                           {"AttributeName": "block_version", "AttributeType": "S"}],
+                     KeySchema=[{"AttributeName": "module_id", "KeyType": "HASH"},
+                                {"AttributeName": "block_version", "KeyType": "RANGE"}])
+    fids = [f["function_id"] for f in module["lambdas"]]
+    s3.put_object(Bucket=BUCKET, Key=f"analyst/modules/{MODULE_ID}/module.json", Body=json.dumps(module).encode())
+    ddb.put_item(TableName="local_module_registry", Item={
+        "module_id": {"S": MODULE_ID}, "status": {"S": "active"}, "version": {"S": module["version"]},
+        "module_type": {"S": module["module_type"]},
+        "lambda_function_names": {"L": [{"S": f"local-{f}"} for f in fids]},
+        "lambda_arns": {"L": [{"S": f"arn:aws:lambda:us-east-1:local:function:local-{f}"} for f in fids]}})
+    src = HERE / "blocks" / "engine_app"
+    manifest = json.loads((src / "block.json").read_text(encoding="utf-8"))
+    block, version = manifest["block"], manifest["version"]
+    prefix = f"external-blocks/{MODULE_ID}/{block}/{version}/"
+    files = []
+    for name in ["block.json", manifest["entry"], *manifest["assets"]]:
+        body = (src / name).read_bytes()
+        s3.put_object(Bucket=BUCKET, Key=prefix + name, Body=body)
+        files.append({"M": {"path": {"S": name}, "sha256": {"S": hashlib.sha256(body).hexdigest()}}})
+    ddb.put_item(TableName="local_external_blocks", Item={
+        "module_id": {"S": MODULE_ID}, "block_version": {"S": f"{block}#{version}"}, "block_id": {"S": block},
+        "version": {"S": version}, "status": {"S": "active"}, "contract": {"N": "1"},
+        "s3_bucket": {"S": BUCKET}, "s3_prefix": {"S": prefix}, "files": {"L": files}})
+    # AWS Lambda is not available here: call each function's handler in this process, with the same event.
+    from stratabi.core import lambda_runner, runner
+    by_name = {f"local-{f['function_id']}": getattr(handler, f["handler"].split(".", 1)[1]) for f in module["lambdas"]}
+
+    def invoke_in_process(arn, payload, timeout_seconds=None):
+        return {"payload": by_name[arn.rsplit(":", 1)[1]](json.loads(json.dumps(payload, default=str))), "function_error": None}
+    runner.invoke_lambda_sync = lambda_runner.invoke_lambda_sync = invoke_in_process
+    # the module's own page: its app tile (named by module id) over the real lambda tiles
+    page = {"name": "engine_health_app", "description": module["description"], "layout": json.loads(json.dumps(module["app"]["layout"]))}
+    for t in page["layout"]:
+        if t["block"]["type"] == "html_app":
+            t["block"]["config"]["module_id"] = MODULE_ID
+    out = HERE / "tests" / "app-pages"
+    out.mkdir(exist_ok=True)
+    (out / "engine_health_app.json").write_text(json.dumps(page, indent=2), encoding="utf-8")
+    return out
+
+
 try:
+    if "--app" in sys.argv:
+        os.environ["STRATABI_MODE"] = "local"
+        pages = install_app_locally()
+        from stratabi.cli import main as stratabi_main
+        sys.exit(stratabi_main(["preview", str(pages), "--host", "127.0.0.1", "--port", APP_PORT]))
     for t in module["app"]["layout"]:
         ex = t.get("exec")
         if not ex:
