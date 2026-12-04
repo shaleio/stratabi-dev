@@ -2,6 +2,30 @@
 
 All notable changes. Versions follow `stratabi/__init__.py`.
 
+## [1.9.6] — 2026-12-04
+
+**Example modules**: three complete modules in `samples/modules/` that go beyond dashboards, each with a
+local runner and OpenTofu. No runtime change. Publishing the engine-health app package needs stratactl 1.9.0 or
+later (`stratactl blocks publish`, app packages).
+
+### Added
+- `samples/modules/engine-health`: a Three.js `html_app` (three.js r170 vendored, MIT notice included) whose
+  part clicks set a page input through the app bridge (`StrataApp.setParam`) and re-run six native Lambda tiles;
+  the colours come from an app operation (`StrataApp.call`). Creep, thermal-fatigue and cycle-fatigue life
+  models, remaining life with an 80% range, a trend fit with a 95% band. `run_local.py --app` renders the real
+  app and bridge locally on a mocked data plane.
+- `samples/modules/vibration-lab`: a synthetic gearbox vibration signal (4.1 M samples locally, 51.2 M with
+  `VIB_CHUNKS=50`) written as a prefix result; the full waveform in the uPlot extension with `downsample`, a
+  slice in the native resampler block, and the spectrum, envelope spectrum and spectrogram computed from every
+  sample. Async tiles.
+- `samples/modules/reservoir-lab`: native inputs driving sync Lambda tiles: a tank-model reservoir, Arps
+  decline-curve fits and NPV at six extraction rates.
+- Each example ships OpenTofu for its Lambdas, one least-privilege role per function, log groups and the module
+  registration, with offline `tofu test` runs on mocked providers. All data is synthetic.
+- `docs/claude/scientific-apps.md`: steering for coding agents on tying an `html_app` to native tiles, sync and
+  async tiles, big prefix results, external block extensions and the resampler. `CLAUDE.md` now sends agents
+  there when a developer wants more than a dashboard.
+
 ## [1.9.5] — 2026-12-03
 
 **Big results straight from S3, and the design pieces this edition was missing** — dashboard schema

@@ -51,6 +51,12 @@ and any AWS costs are the developer's. **When the developer asks about the licen
 - Before writing a dashboard, read the packaged guides (section 3). Finish every dashboard with
   `validate` (no errors), `lint` (no warnings) and a rendered check (section 6 `--check`, or a
   browser), and say what you could not check.
+- **When the developer wants more than a dashboard,** read `docs/claude/scientific-apps.md` before
+  designing anything. That covers an interactive app, a 3D view, clicks that drive other tiles,
+  millions of points, or real computation (simulation, signal processing, model fitting) in a
+  module's Lambdas. Start from the Example modules in `samples/modules/` (engine-health,
+  vibration-lab, reservoir-lab): each runs locally and ships with OpenTofu. Use an `html_app` only
+  where native blocks cannot do the job, and say which reason applies (the HTML rule in that file).
 - More in `docs/claude/`: `workflow.md` (splitting work across subagents), `local-mocks.md` (Docker,
   Athena-style SQL run locally), `performance.md` (heavy dashboards), `modules.md` (module seams and
   the uPlot custom-block example), `scientific-apps.md` (Example modules: an `html_app` tied to native tiles,
@@ -68,7 +74,7 @@ Install this checkout rather than the PyPI release, so the CLI matches the code 
 ```bash
 python3 -m venv .venv                      # Windows: py -3 -m venv .venv
 .venv/bin/python -m pip install -e ".[dev]"   # Windows: .venv/Scripts/python -m pip install -e ".[dev]"
-.venv/bin/stratabi --version               # -> stratabi 1.9.5
+.venv/bin/stratabi --version               # -> stratabi 1.9.6
 ```
 
 The install downloads Dash, Plotly, pandas, pyarrow and boto3 and takes a few minutes (about 5 on
@@ -122,7 +128,7 @@ reload the browser.
 
 ```bash
 stratabi preview samples/dashboards          # background
-# -> StrataBI Developer Edition 1.9.5 — preview (local mode, no AWS data plane)
+# -> StrataBI Developer Edition 1.9.6 — preview (local mode, no AWS data plane)
 #      folder: .../samples/dashboards
 #      ok       http://127.0.0.1:8050/dashboard/forgeworks-athena
 #      ok       http://127.0.0.1:8050/dashboard/getting-started
@@ -364,7 +370,7 @@ python samples/mock-aws/serve.py               # background; --port / --s3-port 
 #      s3://stratabi-mock/mock/sales_monthly.parquet  5,146 bytes
 #      ... revenue_by_region.parquet, orders.csv, kpis.parquet, sensor_1m.parquet (about 8.5 MB),
 #          notes.md, status.svg, report.html
-#    StrataBI Developer Edition 1.9.5 — preview (local mode, no AWS data plane)
+#    StrataBI Developer Edition 1.9.6 — preview (local mode, no AWS data plane)
 #      ok       http://127.0.0.1:8050/dashboard/mock_renderer_features
 #      ok       http://127.0.0.1:8050/dashboard/mock_sales_monitor
 #      serving on http://127.0.0.1:8050  (Ctrl-C to stop)
