@@ -12,7 +12,7 @@ tiles it drives through the app bridge before you install anything.
   the html_app lint and prints `file:line  severity  rule  message`; exit 1 on an error (`--strict`: warnings too;
   `--all`: notes). Rules: app-package, param-undeclared, param-unwired, trigger-load-mode, op-undeclared,
   op-unknown-function, op-no-schema, op-not-handled, op-computed, network, licence, version, harness, theme.
-  Dashboard JSON is linted as before. Code: `stratabi/core/html_app_lint.py`.
+  The dashboards in the folder get the design lint too (vendored and build folders are skipped). Code: `stratabi/core/html_app_lint.py`.
 
 ### Changed
 - Agent steering (`CLAUDE.md`, `docs/claude/scientific-apps.md`) presents StrataBI as an application platform and a

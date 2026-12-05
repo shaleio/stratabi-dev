@@ -116,7 +116,8 @@ downsampled automatically.
 Before you install an `html_app` module, run `stratabi lint <module dir>` on its folder (the one with
 `module.json`). It reads the folder as it is, needs no AWS and runs nothing; it prints each finding as
 `file:line  severity  rule  message` and exits 1 when there is an error (`--strict` also fails on
-warnings, `--all` shows the notes). Every mistake it finds is silent until the module is installed.
+warnings, `--all` shows the notes). The dashboards in the folder get the design lint in the same run.
+Every mistake the html_app lint finds is silent until the module is installed.
 What the rules catch:
 
 | Rule | Catches |

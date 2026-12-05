@@ -421,3 +421,15 @@ def test_stratabi_lint_still_lints_a_dashboard_file(tmp_path):
     dash.write_text(json.dumps({"dashboard_id": "d", "title": "D", "layout": []}), encoding="utf-8")
     r = _lint_cli(str(dash))
     assert "design lint" in r.stdout and "html_app" not in r.stdout
+
+
+def test_stratabi_lint_on_a_module_folder_also_lints_its_dashboards(app):
+    pages = app / "dashboards"
+    pages.mkdir(exist_ok=True)
+    (pages / "overview.json").write_text(json.dumps({"dashboard_id": "o", "title": "O", "layout": []}), encoding="utf-8")
+    (app / "node_modules" / "lib").mkdir(parents=True, exist_ok=True)
+    (app / "node_modules" / "lib" / "bad.json").write_text("{not json", encoding="utf-8")
+    r = _lint_cli(str(app))
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "html_app lint: 0 error(s)" in r.stdout and "overview.json" in r.stdout and "design lint" in r.stdout
+    assert "bad.json" not in r.stdout, "vendored folders are not walked"

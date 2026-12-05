@@ -108,8 +108,8 @@ def _build_parser() -> argparse.ArgumentParser:
                       help="Check the folder and print the dashboard URLs, but don't start the server.")
 
     lint = sub.add_parser("lint", help="Design review of dashboard JSON: a score and the fix for each "
-                                       "finding. Given an html_app module folder, checks the app, its params, "
-                                       "operations, network use, licences and versions instead (no AWS needed).")
+                                       "finding. Given an html_app module folder, also checks the app, its params, "
+                                       "operations, network use, licences and versions (no AWS needed).")
     lint.add_argument("paths", nargs="+", help="Dashboard .json file(s), or a directory of them; or a module "
                                                "folder (module.json with an app package) to lint the html_app.")
     lint.add_argument("--all", action="store_true", help="Also show polish (info) findings and notes.")
@@ -344,7 +344,8 @@ def _lint(args) -> int:
     """StrataBI's design lint, the review its own tools apply to dashboards: what makes a dashboard
     look unfinished (rows that do not fill the grid, KPI numbers in tables, unformatted columns,
     controls spread across a row...) and the fix for each. Pure JSON in, no app import. A folder that
-    is an html_app module gets the html_app lint instead (core/html_app_lint.py)."""
+    is an html_app module gets the html_app lint (core/html_app_lint.py) as well as the design lint of
+    its dashboards."""
     import json
     from pathlib import Path
 
@@ -353,7 +354,7 @@ def _lint(args) -> int:
     from stratabi.core import html_app_lint
 
     files: list[Path] = []
-    errors = warnings = 0
+    errors = warnings = app_errors = app_warnings = 0
     modules = [Path(t) for t in args.paths if Path(t).is_dir() and html_app_lint.is_html_app_module(Path(t))]
     for module_dir in modules:
         found = html_app_lint.sort_findings(html_app_lint.lint(module_dir) or [])
@@ -366,15 +367,16 @@ def _lint(args) -> int:
         w = sum(1 for f in found if f["severity"] == "warning")
         n = len(found) - e - w
         print(f"html_app lint: {e} error(s), {w} warning(s), {n} note(s)" + ("" if args.all or not n else " (--all shows them)"))
-        errors += e
-        warnings += w
+        app_errors += e
+        app_warnings += w
     for target in args.paths:
         path = Path(target)
-        if path in modules:
+        if path in modules:      # its dashboards too, but not vendored or build folders
+            files += sorted(f for f in path.rglob("*.json")
+                            if not set(f.relative_to(path).parts[:-1]) & html_app_lint.SKIP_DIRS)
             continue
         files += sorted(path.rglob("*.json")) if path.is_dir() else [path]
-    if modules and not files:
-        return 1 if errors or (args.strict and warnings) else 0
+    linted = 0
     for path in files:
         try:
             doc = json.loads(path.read_text(encoding="utf-8"))
@@ -384,6 +386,7 @@ def _lint(args) -> int:
             continue
         if not (isinstance(doc, dict) and isinstance(doc.get("layout"), list)):
             continue
+        linted += 1
         result = design_lint.lint(doc)
         shown = [f for f in result["findings"] if args.all or f["severity"] != "info"]
         print(f"{result['score']:>3}/100  {path}")
@@ -391,7 +394,9 @@ def _lint(args) -> int:
             print("         " + line)
         errors += sum(1 for f in result["findings"] if f["severity"] == "error")
         warnings += sum(1 for f in result["findings"] if f["severity"] == "warning")
-    print(f"design lint {design_lint.LINT_VERSION}: {errors} error(s), {warnings} warning(s)")
+    if linted or not modules:
+        print(f"design lint {design_lint.LINT_VERSION}: {errors} error(s), {warnings} warning(s)")
+    errors, warnings = errors + app_errors, warnings + app_warnings
     return 1 if errors or (args.strict and warnings) else 0
 
 
