@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow `stratabi/__init__.py`.
 
-## [1.9.7] (unreleased)
+## [1.9.7] — 2026-12-05
 
 **`stratabi lint` checks html_app modules.** Run on a module folder, it reviews the embedded app and the
 tiles it drives through the app bridge before you install anything.

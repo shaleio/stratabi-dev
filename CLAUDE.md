@@ -81,7 +81,7 @@ Install this checkout rather than the PyPI release, so the CLI matches the code 
 ```bash
 python3 -m venv .venv                      # Windows: py -3 -m venv .venv
 .venv/bin/python -m pip install -e ".[dev]"   # Windows: .venv/Scripts/python -m pip install -e ".[dev]"
-.venv/bin/stratabi --version               # -> stratabi 1.9.6
+.venv/bin/stratabi --version               # -> stratabi 1.9.7
 ```
 
 The install downloads Dash, Plotly, pandas, pyarrow and boto3 and takes a few minutes (about 5 on
@@ -135,7 +135,7 @@ reload the browser.
 
 ```bash
 stratabi preview samples/dashboards          # background
-# -> StrataBI Developer Edition 1.9.6 — preview (local mode, no AWS data plane)
+# -> StrataBI Developer Edition 1.9.7 — preview (local mode, no AWS data plane)
 #      folder: .../samples/dashboards
 #      ok       http://127.0.0.1:8050/dashboard/forgeworks-athena
 #      ok       http://127.0.0.1:8050/dashboard/getting-started
@@ -377,7 +377,7 @@ python samples/mock-aws/serve.py               # background; --port / --s3-port 
 #      s3://stratabi-mock/mock/sales_monthly.parquet  5,146 bytes
 #      ... revenue_by_region.parquet, orders.csv, kpis.parquet, sensor_1m.parquet (about 8.5 MB),
 #          notes.md, status.svg, report.html
-#    StrataBI Developer Edition 1.9.6 — preview (local mode, no AWS data plane)
+#    StrataBI Developer Edition 1.9.7 — preview (local mode, no AWS data plane)
 #      ok       http://127.0.0.1:8050/dashboard/mock_renderer_features
 #      ok       http://127.0.0.1:8050/dashboard/mock_sales_monitor
 #      serving on http://127.0.0.1:8050  (Ctrl-C to stop)
