@@ -108,9 +108,11 @@ def _build_parser() -> argparse.ArgumentParser:
                       help="Check the folder and print the dashboard URLs, but don't start the server.")
 
     lint = sub.add_parser("lint", help="Design review of dashboard JSON: a score and the fix for each "
-                                       "finding (no AWS needed).")
-    lint.add_argument("paths", nargs="+", help="Dashboard .json file(s), or a directory of them.")
-    lint.add_argument("--all", action="store_true", help="Also show polish (info) findings.")
+                                       "finding. Given an html_app module folder, checks the app, its params, "
+                                       "operations, network use, licences and versions instead (no AWS needed).")
+    lint.add_argument("paths", nargs="+", help="Dashboard .json file(s), or a directory of them; or a module "
+                                               "folder (module.json with an app package) to lint the html_app.")
+    lint.add_argument("--all", action="store_true", help="Also show polish (info) findings and notes.")
     lint.add_argument("--strict", action="store_true", help="Exit 1 on warnings as well as errors.")
 
     design = sub.add_parser("design", help="Print the design guide, the compact dashboard contract, the module "
@@ -341,17 +343,38 @@ def _dashboards(args) -> int:
 def _lint(args) -> int:
     """StrataBI's design lint, the review its own tools apply to dashboards: what makes a dashboard
     look unfinished (rows that do not fill the grid, KPI numbers in tables, unformatted columns,
-    controls spread across a row...) and the fix for each. Pure JSON in, no app import."""
+    controls spread across a row...) and the fix for each. Pure JSON in, no app import. A folder that
+    is an html_app module gets the html_app lint instead (core/html_app_lint.py)."""
     import json
     from pathlib import Path
 
     from stratabi.core import design_lint
 
+    from stratabi.core import html_app_lint
+
     files: list[Path] = []
+    errors = warnings = 0
+    modules = [Path(t) for t in args.paths if Path(t).is_dir() and html_app_lint.is_html_app_module(Path(t))]
+    for module_dir in modules:
+        found = html_app_lint.sort_findings(html_app_lint.lint(module_dir) or [])
+        shown = [f for f in found if args.all or f["severity"] != "info"]
+        print(f"html_app lint  {module_dir}")
+        for f in shown:
+            where = f.where() or "module"
+            print(f"  {where}  {f['severity']}  {f['rule']}  {f['message']}")
+        e = sum(1 for f in found if f["severity"] == "error")
+        w = sum(1 for f in found if f["severity"] == "warning")
+        n = len(found) - e - w
+        print(f"html_app lint: {e} error(s), {w} warning(s), {n} note(s)" + ("" if args.all or not n else " (--all shows them)"))
+        errors += e
+        warnings += w
     for target in args.paths:
         path = Path(target)
+        if path in modules:
+            continue
         files += sorted(path.rglob("*.json")) if path.is_dir() else [path]
-    errors = warnings = 0
+    if modules and not files:
+        return 1 if errors or (args.strict and warnings) else 0
     for path in files:
         try:
             doc = json.loads(path.read_text(encoding="utf-8"))

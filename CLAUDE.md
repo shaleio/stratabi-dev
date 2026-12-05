@@ -8,10 +8,16 @@ output is shown so you can tell whether a step worked.
 
 ## What this is
 
-StrataBI is a business-intelligence runtime you own and run. Dashboards are **declarative JSON**
-validated against a published JSON Schema (`stratabi/data/schemas/dashboard.schema.json`,
-schema 1.16.0) and rendered with Dash/Plotly. In a full install, tiles get their data from
-**Athena** queries, **Lambda** modules, or **S3** objects in the customer's own AWS account.
+StrataBI is the analytical application platform for engineers, scientists and data professionals,
+and it is a business-intelligence runtime too. Treat it as both. As a BI runtime,
+dashboards are **declarative JSON** validated against a published JSON Schema
+(`stratabi/data/schemas/dashboard.schema.json`, schema 1.16.0) and rendered with Dash/Plotly. In a
+full install, tiles get their data from **Athena** queries, **Lambda** modules, or **S3** objects in
+the customer's own AWS account. As an application platform, a module adds its own Lambda functions,
+and an `html_app` block can put an interactive front end (a 3D view, a simulator) on a page, wired to
+native tiles through the app bridge: clicking in the app sets a page input and the tiles follow.
+The example modules in `samples/modules/` show both halves; reach for them when a dashboard alone
+will not do the job.
 
 The **Developer Edition** in this repo is the free local runtime: a Python process on
 `http://127.0.0.1:8050`, no hosting stack. It is **source-available under the Shaleio Guild
@@ -57,6 +63,7 @@ and any AWS costs are the developer's. **When the developer asks about the licen
   module's Lambdas. Start from the Example modules in `samples/modules/` (engine-health,
   vibration-lab, reservoir-lab): each runs locally and ships with OpenTofu. Use an `html_app` only
   where native blocks cannot do the job, and say which reason applies (the HTML rule in that file).
+  Run `stratabi lint <module dir>` on an `html_app` module before installing it.
 - More in `docs/claude/`: `workflow.md` (splitting work across subagents), `local-mocks.md` (Docker,
   Athena-style SQL run locally), `performance.md` (heavy dashboards), `modules.md` (module seams and
   the uPlot custom-block example), `scientific-apps.md` (Example modules: an `html_app` tied to native tiles,

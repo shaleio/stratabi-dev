@@ -111,6 +111,30 @@ the full series StrataBI holds locally. It renders in this edition (`stratabi pr
 which makes it the first choice for a long line. Plain `plotly` lines over 200,000 points are
 downsampled automatically.
 
+## Lint an html_app module
+
+Before you install an `html_app` module, run `stratabi lint <module dir>` on its folder (the one with
+`module.json`). It reads the folder as it is, needs no AWS and runs nothing; it prints each finding as
+`file:line  severity  rule  message` and exits 1 when there is an error (`--strict` also fails on
+warnings, `--all` shows the notes). Every mistake it finds is silent until the module is installed.
+What the rules catch:
+
+| Rule | Catches |
+|---|---|
+| `app-package` | `app.entry` names no package, or its `block.json` is not `"kind": "app"` with the same entry |
+| `param-undeclared` | the app sets a name no app tile lists in `config.params` and no input owns (an error once the module has a page with its app tile); listens to a name nothing declares |
+| `param-unwired` | a declared param no tile lists in `triggered_by`, so nothing re-runs |
+| `trigger-load-mode` | a tile that follows the app but is not `"load": {"mode": "input"}` |
+| `op-undeclared`, `op-unknown-function`, `op-no-schema`, `op-not-handled`, `op-computed` | `call(op)` for an op `app.operations` lacks; an op whose `function_id` is not in `lambdas`; no `input_schema`; no Lambda source names the op; an op computed at run time, which cannot be checked |
+| `network` | `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `sendBeacon`, dynamic `import()`, remote `src`, `href` or `url()`: the frame has no network. Links go through `StrataApp.openExternal` with the host in `app.open_external_hosts` |
+| `licence` | a vendored or bundled library with no notice in the project, or none that ships in the app package |
+| `version` | app files changed since a git release tag published the block version: the stratactl installer refuses changed content under a published block version, so raise `block.json`'s version and the module's |
+| `harness` | nothing renders the app locally with a bridge: copy the `engine-health` pattern (`run_local.py --app`) |
+| `theme` | the app never reads `StrataApp.theme` (a note) |
+
+Fix every error. Fix a warning or say why it stays. A lint pass does not show that the app works:
+still render it with the local run and say what the run could not show.
+
 ## Finishing
 
 Run `stratabi validate` and `stratabi lint` on the dashboards, and `run_local.py --check` for a

@@ -2,6 +2,22 @@
 
 All notable changes. Versions follow `stratabi/__init__.py`.
 
+## [1.9.7] (unreleased)
+
+**`stratabi lint` checks html_app modules.** Run on a module folder, it reviews the embedded app and the
+tiles it drives through the app bridge before you install anything.
+
+### Added
+- `stratabi lint <module dir>`: when the folder is an `html_app` module (module.json with an app package), runs
+  the html_app lint and prints `file:line  severity  rule  message`; exit 1 on an error (`--strict`: warnings too;
+  `--all`: notes). Rules: app-package, param-undeclared, param-unwired, trigger-load-mode, op-undeclared,
+  op-unknown-function, op-no-schema, op-not-handled, op-computed, network, licence, version, harness, theme.
+  Dashboard JSON is linted as before. Code: `stratabi/core/html_app_lint.py`.
+
+### Changed
+- Agent steering (`CLAUDE.md`, `docs/claude/scientific-apps.md`) presents StrataBI as an application platform and a
+  BI runtime, and sends agents to `stratabi lint <module dir>` before they install an `html_app` module.
+
 ## [1.9.6] — 2026-12-04
 
 **Example modules**: three complete modules in `samples/modules/` that go beyond dashboards, each with a
