@@ -57,7 +57,9 @@ in place of AWS Lambda. Controls, the app, Apply scenario and every tile then wo
 What the local run does not show: Lambda cold starts and run times on AWS (locally a cold tile that
 selects a SARIMA order takes about 0.5 to 1.3 s and a warm one about 25 ms; not measured on Lambda), and
 concurrency: a change of cost center runs eight sync tiles at once, so mind your account's Lambda
-concurrency quota.
+concurrency quota. The handler, `run_local.py`, the tests and the Lambda environment set
+`OPENBLAS_NUM_THREADS=1`: a multi-threaded BLAS makes the many small solves slower, not faster (on a 16-core
+machine a 174 x 174 solve took 6.5 ms threaded against 0.16 ms on one thread).
 
 ## How the models are checked
 

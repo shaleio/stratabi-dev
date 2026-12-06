@@ -13,19 +13,26 @@ on the page) and scenario (set by the scenario designer app: 16 numbers, the dri
 """
 from __future__ import annotations
 
-import io
-import json
-import math
-import time
-from functools import lru_cache
+import os
 
-import numpy as np
-import pandas as pd
+# The models solve many small systems (a direct call may send up to 600 values). A multi-threaded BLAS
+# spends longer starting threads than solving them, so use one thread; set before numpy is imported.
+for _var in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_var, "1")
 
-import decompose
-import ledger
-import regression
-import sarima
+import io  # noqa: E402
+import json  # noqa: E402
+import math  # noqa: E402
+import time  # noqa: E402
+from functools import lru_cache  # noqa: E402
+
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+
+import decompose  # noqa: E402
+import ledger  # noqa: E402
+import regression  # noqa: E402
+import sarima  # noqa: E402
 
 HORIZONS = (6, 12, 18, 24, 36)
 LEVELS = (80, 90, 95, 99)

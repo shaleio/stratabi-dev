@@ -113,7 +113,11 @@ resource "aws_lambda_function" "fn" {
   layers           = [local.pandas_layer]
 
   environment {
-    variables = { STRATABI_SYSTEM_BUCKET = local.system_bucket, STRATABI_FUNCTION_ID = each.key }
+    variables = {
+      STRATABI_SYSTEM_BUCKET = local.system_bucket
+      STRATABI_FUNCTION_ID   = each.key
+      OPENBLAS_NUM_THREADS   = "1" # many small solves: one BLAS thread is faster (see src/costfc/handler.py)
+    }
   }
 
   logging_config {

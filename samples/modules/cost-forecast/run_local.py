@@ -7,10 +7,14 @@ sync event, then the local page checked (--check) or served.
                                                                           http://127.0.0.1:8067/dashboard/cost_forecast_app
   python run_local.py                                                     only the tiles, over the default inputs
 """
-import json
 import os
-import sys
-from pathlib import Path
+
+for _var in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):   # before numpy (see handler.py)
+    os.environ.setdefault(_var, "1")
+
+import json  # noqa: E402
+import sys  # noqa: E402
+from pathlib import Path  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 MODULE_ID, BUCKET, S3_PORT, APP_PORT = "cost_forecast", "stratabi-mock", 5067, "8067"
