@@ -1,0 +1,1100 @@
+{
+  "name": "cost_forecast",
+  "description": "A fictional manufacturer's monthly cost ledger with synthetic data: SARIMA forecasts with prediction intervals, seasonal decomposition, a log-log regression of cost on headcount, production volume, CPI and energy price, driver scenarios you draw in an embedded app, and a holdout backtest. Every model runs in the module's Lambda functions.",
+  "layout": [
+    {
+      "id": "intro",
+      "position": {
+        "row": 0,
+        "order": 0,
+        "width": 12
+      },
+      "card": {
+        "show_header": false,
+        "visible": false
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "html": "basic",
+          "content": "<span class=\"md-badge md-badge-warn\">Synthetic ledger</span> **Cost Forecast.** A fictional manufacturer's monthly costs, January 2019 to November 2026, in four cost centers and six categories. Pick a ledger line and the model on the left; the tiles refit. Drag a driver's future path in the scenario designer, then Apply scenario: the forecast, the scenario card and the projection table follow. Pick Corporate, or the Labor or Maintenance category, and turn seasonality off: the holdout error grows two to four times. Every model is fitted live in the module's Lambda functions."
+        }
+      }
+    },
+    {
+      "id": "ctl_center",
+      "position": {
+        "row": 1,
+        "order": 0,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true,
+        "visible": false,
+        "border": "top"
+      },
+      "block": {
+        "type": "input_select",
+        "config": {
+          "input_id": "center",
+          "label": "Cost center",
+          "component": "dropdown",
+          "options": [
+            {
+              "label": "All cost centers",
+              "value": "ALL"
+            },
+            {
+              "label": "Manufacturing",
+              "value": "Manufacturing"
+            },
+            {
+              "label": "Logistics",
+              "value": "Logistics"
+            },
+            {
+              "label": "Facilities",
+              "value": "Facilities"
+            },
+            {
+              "label": "Corporate",
+              "value": "Corporate"
+            }
+          ],
+          "value": "ALL",
+          "clearable": false,
+          "label_position": "left",
+          "label_width": "6.5rem"
+        }
+      }
+    },
+    {
+      "id": "ctl_category",
+      "position": {
+        "row": 1,
+        "order": 1,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true,
+        "visible": false,
+        "border": "middle"
+      },
+      "block": {
+        "type": "input_select",
+        "config": {
+          "input_id": "category",
+          "label": "Category",
+          "component": "dropdown",
+          "options": [
+            {
+              "label": "All categories",
+              "value": "ALL"
+            },
+            {
+              "label": "Labor",
+              "value": "Labor"
+            },
+            {
+              "label": "Materials",
+              "value": "Materials"
+            },
+            {
+              "label": "Energy",
+              "value": "Energy"
+            },
+            {
+              "label": "Freight",
+              "value": "Freight"
+            },
+            {
+              "label": "Maintenance",
+              "value": "Maintenance"
+            },
+            {
+              "label": "Overhead",
+              "value": "Overhead"
+            }
+          ],
+          "value": "ALL",
+          "clearable": false,
+          "label_position": "left",
+          "label_width": "6.5rem"
+        }
+      }
+    },
+    {
+      "id": "ctl_horizon",
+      "position": {
+        "row": 1,
+        "order": 2,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true,
+        "visible": false,
+        "border": "middle"
+      },
+      "block": {
+        "type": "input_select",
+        "config": {
+          "input_id": "horizon",
+          "label": "Horizon",
+          "component": "dropdown",
+          "options": [
+            {
+              "label": "6 months",
+              "value": "6"
+            },
+            {
+              "label": "12 months",
+              "value": "12"
+            },
+            {
+              "label": "18 months",
+              "value": "18"
+            },
+            {
+              "label": "24 months",
+              "value": "24"
+            },
+            {
+              "label": "36 months",
+              "value": "36"
+            }
+          ],
+          "value": "12",
+          "clearable": false,
+          "label_position": "left",
+          "label_width": "6.5rem"
+        }
+      }
+    },
+    {
+      "id": "ctl_level",
+      "position": {
+        "row": 1,
+        "order": 3,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true,
+        "visible": false,
+        "border": "middle"
+      },
+      "block": {
+        "type": "input_select",
+        "config": {
+          "input_id": "level",
+          "label": "Interval",
+          "component": "dropdown",
+          "options": [
+            {
+              "label": "80%",
+              "value": "80"
+            },
+            {
+              "label": "90%",
+              "value": "90"
+            },
+            {
+              "label": "95%",
+              "value": "95"
+            },
+            {
+              "label": "99%",
+              "value": "99"
+            }
+          ],
+          "value": "95",
+          "clearable": false,
+          "label_position": "left",
+          "label_width": "6.5rem"
+        }
+      }
+    },
+    {
+      "id": "ctl_seasonal",
+      "position": {
+        "row": 1,
+        "order": 4,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true,
+        "visible": false,
+        "border": "middle"
+      },
+      "block": {
+        "type": "input_select",
+        "config": {
+          "input_id": "seasonal",
+          "label": "Seasonality",
+          "component": "radio",
+          "options": [
+            {
+              "label": "On",
+              "value": "on"
+            },
+            {
+              "label": "Off",
+              "value": "off"
+            }
+          ],
+          "value": "on",
+          "clearable": false,
+          "label_position": "left",
+          "label_width": "6.5rem"
+        }
+      }
+    },
+    {
+      "id": "ctl_order",
+      "position": {
+        "row": 1,
+        "order": 5,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true,
+        "visible": false,
+        "border": "bottom"
+      },
+      "block": {
+        "type": "input_select",
+        "config": {
+          "input_id": "order",
+          "label": "ARIMA order",
+          "component": "dropdown",
+          "options": [
+            {
+              "label": "Auto (AICc)",
+              "value": "auto"
+            },
+            {
+              "label": "(0,1,1)",
+              "value": "0,1,1"
+            },
+            {
+              "label": "(1,1,0)",
+              "value": "1,1,0"
+            },
+            {
+              "label": "(1,1,1)",
+              "value": "1,1,1"
+            },
+            {
+              "label": "(2,1,1)",
+              "value": "2,1,1"
+            },
+            {
+              "label": "(0,1,2)",
+              "value": "0,1,2"
+            }
+          ],
+          "value": "auto",
+          "clearable": false,
+          "label_position": "left",
+          "label_width": "6.5rem"
+        }
+      }
+    },
+    {
+      "id": "kpi_forecast",
+      "title": "Forecast total",
+      "position": {
+        "row": 1,
+        "order": 7,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "primary",
+        "outline": true
+      },
+      "triggered_by": [
+        "ctl_center",
+        "ctl_category",
+        "ctl_level",
+        "ctl_seasonal",
+        "ctl_order",
+        "ctl_horizon"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "controls": {
+        "run_button": false
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://stratabi-mock/modules/cost_forecast/kpi_forecast.parquet"
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "template": "### ${total_m:,.1f} M\nNext {horizon} months, {what}. {level_pct}% range ${lo_m:,.1f} M to ${hi_m:,.1f} M, {change_pct:+.1f}% on the last {horizon} months.",
+          "content": "..."
+        }
+      }
+    },
+    {
+      "id": "kpi_scenario",
+      "title": "Scenario effect, final month",
+      "position": {
+        "row": 1,
+        "order": 8,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "primary",
+        "outline": true
+      },
+      "triggered_by": [
+        "ctl_center",
+        "ctl_category",
+        "ctl_level",
+        "ctl_seasonal",
+        "ctl_order",
+        "ctl_horizon"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "controls": {
+        "run_button": false
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://stratabi-mock/modules/cost_forecast/kpi_scenario.parquet"
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "template": "### {impact_pct:+.1f}%\n{note}",
+          "content": "..."
+        }
+      }
+    },
+    {
+      "id": "kpi_accuracy",
+      "title": "Holdout accuracy",
+      "position": {
+        "row": 1,
+        "order": 9,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "primary",
+        "outline": true
+      },
+      "triggered_by": [
+        "ctl_center",
+        "ctl_category",
+        "ctl_level",
+        "ctl_seasonal",
+        "ctl_order"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "controls": {
+        "run_button": false
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://stratabi-mock/modules/cost_forecast/kpi_accuracy.parquet"
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "template": "### {mape:.1f}% MAPE\nLast {holdout} months held out: {model} {verdict} seasonal naive ({mape_naive:.1f}%). {inside} of {holdout} months inside the {level_pct}% band.",
+          "content": "..."
+        }
+      }
+    },
+    {
+      "id": "forecast_chart",
+      "title": "Monthly cost: actual, base forecast and scenario",
+      "position": {
+        "row": 1,
+        "order": 10,
+        "width": 9,
+        "stack": "main"
+      },
+      "card": {
+        "color": "info",
+        "outline": true
+      },
+      "triggered_by": [
+        "ctl_center",
+        "ctl_category",
+        "ctl_level",
+        "ctl_seasonal",
+        "ctl_order",
+        "ctl_horizon"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "controls": {
+        "run_button": false
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://stratabi-mock/modules/cost_forecast/forecast_chart.parquet"
+      },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "430px",
+          "figure": {
+            "data": [
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "x": "@month",
+                "y": "@hi",
+                "line": {
+                  "width": 0
+                },
+                "showlegend": false,
+                "hoverinfo": "skip"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "@band_label[0]",
+                "x": "@month",
+                "y": "@lo",
+                "line": {
+                  "width": 0
+                },
+                "fill": "tonexty",
+                "fillcolor": "rgba(74,163,255,0.18)",
+                "hoverinfo": "skip"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "Actual",
+                "x": "@month",
+                "y": "@actual",
+                "line": {
+                  "color": "#9fb3c8",
+                  "width": 2
+                },
+                "hovertemplate": "%{x|%b %Y}: $%{y:,.2f} M<extra>Actual</extra>"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "@base_label[0]",
+                "x": "@month",
+                "y": "@base",
+                "line": {
+                  "color": "#4aa3ff",
+                  "width": 2.5,
+                  "dash": "dash"
+                },
+                "hovertemplate": "%{x|%b %Y}: $%{y:,.2f} M<extra>Base</extra>"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "@scenario_label[0]",
+                "x": "@month",
+                "y": "@scenario",
+                "line": {
+                  "color": "#f2b84b",
+                  "width": 3
+                },
+                "hovertemplate": "%{x|%b %Y}: $%{y:,.2f} M<extra>Scenario</extra>"
+              }
+            ],
+            "layout": {
+              "margin": {
+                "t": 30,
+                "r": 14,
+                "b": 40,
+                "l": 60
+              },
+              "xaxis": {
+                "type": "date",
+                "rangeselector": {
+                  "buttons": [
+                    {
+                      "count": 3,
+                      "label": "3 yr",
+                      "step": "year",
+                      "stepmode": "backward"
+                    },
+                    {
+                      "step": "all",
+                      "label": "All"
+                    }
+                  ],
+                  "bgcolor": "rgba(128,128,128,0.2)",
+                  "activecolor": "rgba(128,128,128,0.5)",
+                  "x": 0,
+                  "y": 1.02
+                }
+              },
+              "yaxis": {
+                "title": "USD millions per month",
+                "tickformat": ",.1f"
+              },
+              "legend": {
+                "orientation": "h",
+                "y": -0.12
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "scenario_app",
+      "title": "Scenario designer (an html_app: run_local.py --app shows it)",
+      "position": {
+        "row": 1,
+        "order": 11,
+        "width": 9,
+        "stack": "main"
+      },
+      "card": {
+        "color": "info",
+        "outline": true
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "content": "### Drag the drivers, watch the cost\nIn the module's page this tile is the scenario designer, an embedded app. It draws four lanes: headcount, production volume, CPI and energy price, each with its last two years, its base path over the horizon (dashed) and a scenario path with four knots you drag up or down.\n\n- Presets: Base, Expansion, Recession, Energy shock, Hiring freeze.\n- Each lane shows the driver's elasticity for the selected ledger line and its effect on cost.\n- The effect is computed by the module's `drivers` Lambda (the app operation `scenario`), not in the browser.\n- Apply scenario sets the page input `scenario`: the forecast chart, the scenario card and the projection table re-run.\n\nHere (`run_local.py --check` or the plain serve) the tiles show the default inputs and no scenario. `python run_local.py --app` registers the module against the mock and serves the real page, app included."
+        }
+      }
+    },
+    {
+      "id": "decomposition",
+      "title": "Seasonal decomposition: trend, seasonal and residual",
+      "position": {
+        "row": 2,
+        "order": 0,
+        "width": 6
+      },
+      "card": {
+        "color": "info",
+        "outline": true
+      },
+      "triggered_by": [
+        "ctl_center",
+        "ctl_category"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "controls": {
+        "run_button": false
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://stratabi-mock/modules/cost_forecast/decomposition.parquet"
+      },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "420px",
+          "figure": {
+            "data": [
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "Observed",
+                "x": "@month",
+                "y": "@observed",
+                "line": {
+                  "color": "#9fb3c8",
+                  "width": 1.5
+                },
+                "hovertemplate": "%{x|%b %Y}: $%{y:,.2f} M<extra>Observed</extra>"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "Trend",
+                "x": "@month",
+                "y": "@trend",
+                "line": {
+                  "color": "#4aa3ff",
+                  "width": 2.5
+                },
+                "hovertemplate": "%{x|%b %Y}: $%{y:,.2f} M<extra>Trend</extra>"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "Seasonal",
+                "x": "@month",
+                "y": "@seasonal_pct",
+                "yaxis": "y2",
+                "line": {
+                  "color": "#f2b84b",
+                  "width": 1.8
+                },
+                "hovertemplate": "%{x|%b %Y}: %{y:+.1f}%<extra>Seasonal</extra>"
+              },
+              {
+                "type": "bar",
+                "name": "Residual",
+                "x": "@month",
+                "y": "@residual_pct",
+                "yaxis": "y3",
+                "marker": {
+                  "color": "#b48ef0"
+                },
+                "hovertemplate": "%{x|%b %Y}: %{y:+.1f}%<extra>Residual</extra>"
+              }
+            ],
+            "layout": {
+              "margin": {
+                "t": 10,
+                "r": 14,
+                "b": 36,
+                "l": 60
+              },
+              "showlegend": false,
+              "xaxis": {
+                "type": "date",
+                "anchor": "y3"
+              },
+              "yaxis": {
+                "title": "$M / month",
+                "domain": [
+                  0.52,
+                  1.0
+                ],
+                "tickformat": ",.1f"
+              },
+              "yaxis2": {
+                "title": "seasonal %",
+                "domain": [
+                  0.27,
+                  0.47
+                ],
+                "anchor": "x",
+                "ticksuffix": "%"
+              },
+              "yaxis3": {
+                "title": "residual %",
+                "domain": [
+                  0.0,
+                  0.22
+                ],
+                "anchor": "x",
+                "ticksuffix": "%"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "backtest_chart",
+      "title": "Holdout backtest: the last 12 months, forecast blind",
+      "position": {
+        "row": 2,
+        "order": 1,
+        "width": 6
+      },
+      "card": {
+        "color": "info",
+        "outline": true
+      },
+      "triggered_by": [
+        "ctl_center",
+        "ctl_category",
+        "ctl_level",
+        "ctl_seasonal",
+        "ctl_order"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "controls": {
+        "run_button": false
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://stratabi-mock/modules/cost_forecast/backtest_chart.parquet"
+      },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "420px",
+          "figure": {
+            "data": [
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "x": "@month",
+                "y": "@hi",
+                "line": {
+                  "width": 0
+                },
+                "showlegend": false,
+                "hoverinfo": "skip"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "Interval",
+                "x": "@month",
+                "y": "@lo",
+                "line": {
+                  "width": 0
+                },
+                "fill": "tonexty",
+                "fillcolor": "rgba(74,163,255,0.18)",
+                "hoverinfo": "skip"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines+markers",
+                "name": "Actual",
+                "x": "@month",
+                "y": "@actual",
+                "line": {
+                  "color": "#9fb3c8",
+                  "width": 2
+                },
+                "marker": {
+                  "size": 4
+                },
+                "hovertemplate": "%{x|%b %Y}: $%{y:,.2f} M<extra>Actual</extra>"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "@lab_model[0]",
+                "x": "@month",
+                "y": "@holdout_fc",
+                "line": {
+                  "color": "#4aa3ff",
+                  "width": 2.5,
+                  "dash": "dash"
+                },
+                "hovertemplate": "%{x|%b %Y}: $%{y:,.2f} M<extra>Model</extra>"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "@lab_naive[0]",
+                "x": "@month",
+                "y": "@naive",
+                "line": {
+                  "color": "#b48ef0",
+                  "width": 1.6,
+                  "dash": "dot"
+                },
+                "hovertemplate": "%{x|%b %Y}: $%{y:,.2f} M<extra>Seasonal naive</extra>"
+              }
+            ],
+            "layout": {
+              "margin": {
+                "t": 10,
+                "r": 14,
+                "b": 40,
+                "l": 60
+              },
+              "xaxis": {
+                "type": "date"
+              },
+              "yaxis": {
+                "title": "USD millions per month",
+                "tickformat": ",.1f"
+              },
+              "shapes": [
+                {
+                  "type": "line",
+                  "x0": "@month[24]",
+                  "x1": "@month[24]",
+                  "y0": 0,
+                  "y1": 1,
+                  "yref": "paper",
+                  "line": {
+                    "color": "rgba(128,128,128,0.6)",
+                    "dash": "dot",
+                    "width": 1
+                  }
+                }
+              ],
+              "annotations": [
+                {
+                  "x": "@month[24]",
+                  "y": 1,
+                  "yref": "paper",
+                  "text": "holdout starts",
+                  "showarrow": false,
+                  "xanchor": "left",
+                  "yanchor": "top",
+                  "font": {
+                    "size": 11,
+                    "color": "rgba(128,128,128,0.9)"
+                  }
+                }
+              ],
+              "legend": {
+                "orientation": "h",
+                "y": -0.14
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "elasticities",
+      "title": "Driver elasticities: % cost change per 1% driver change",
+      "position": {
+        "row": 3,
+        "order": 0,
+        "width": 4
+      },
+      "card": {
+        "color": "info",
+        "outline": true
+      },
+      "triggered_by": [
+        "ctl_center",
+        "ctl_category",
+        "ctl_level"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "controls": {
+        "run_button": false
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://stratabi-mock/modules/cost_forecast/elasticities.parquet"
+      },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "400px",
+          "figure": {
+            "data": [
+              {
+                "type": "scatter",
+                "mode": "markers",
+                "name": "@band_label[0]",
+                "x": "@elasticity",
+                "y": "@label",
+                "marker": {
+                  "size": 11,
+                  "color": "#4aa3ff"
+                },
+                "error_x": {
+                  "type": "data",
+                  "symmetric": false,
+                  "array": "@err_hi",
+                  "arrayminus": "@err_lo",
+                  "color": "#4aa3ff",
+                  "thickness": 2,
+                  "width": 6
+                },
+                "hovertemplate": "%{y}: %{x:.2f}<extra></extra>"
+              },
+              {
+                "type": "scatter",
+                "mode": "markers",
+                "name": "@gen_label[0]",
+                "x": "@generator",
+                "y": "@label",
+                "marker": {
+                  "size": 12,
+                  "symbol": "diamond-open",
+                  "color": "#f2b84b",
+                  "line": {
+                    "width": 2
+                  }
+                },
+                "hovertemplate": "Generator: %{x:.2f}<extra></extra>"
+              }
+            ],
+            "layout": {
+              "margin": {
+                "t": 10,
+                "r": 14,
+                "b": 44,
+                "l": 120
+              },
+              "xaxis": {
+                "title": "elasticity",
+                "zeroline": true
+              },
+              "yaxis": {
+                "automargin": true
+              },
+              "legend": {
+                "orientation": "h",
+                "y": -0.2
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "projection_table",
+      "title": "Monthly projection: base and scenario (the download adds the interval)",
+      "position": {
+        "row": 3,
+        "order": 1,
+        "width": 8
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true
+      },
+      "triggered_by": [
+        "ctl_center",
+        "ctl_category",
+        "ctl_level",
+        "ctl_seasonal",
+        "ctl_order",
+        "ctl_horizon"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "controls": {
+        "run_button": false
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://stratabi-mock/modules/cost_forecast/projection_table.parquet"
+      },
+      "block": {
+        "type": "table",
+        "config": {
+          "page_size": 12,
+          "height": "400px",
+          "column_defs": [
+            {
+              "field": "period",
+              "headerName": "Month",
+              "pinned": "left",
+              "width": 96,
+              "filter": false
+            },
+            {
+              "field": "base",
+              "headerName": "Base $M",
+              "format": "number:2",
+              "width": 112,
+              "filter": false
+            },
+            {
+              "field": "scenario",
+              "headerName": "Scenario $M",
+              "format": "number:2",
+              "width": 128,
+              "filter": false
+            },
+            {
+              "field": "change_pct",
+              "headerName": "Change",
+              "format": "percent:1",
+              "width": 100,
+              "filter": false,
+              "cellClassRules": {
+                "text-warning fw-semibold": "params.value > 0.05",
+                "text-success fw-semibold": "params.value < -0.05"
+              }
+            },
+            {
+              "field": "headcount_pct",
+              "headerName": "Headcount",
+              "format": "percent:1",
+              "width": 112,
+              "filter": false
+            },
+            {
+              "field": "volume_pct",
+              "headerName": "Volume",
+              "format": "percent:1",
+              "width": 100,
+              "filter": false
+            },
+            {
+              "field": "cpi_pct",
+              "headerName": "CPI",
+              "format": "percent:1",
+              "width": 88,
+              "filter": false
+            },
+            {
+              "field": "energy_pct",
+              "headerName": "Energy",
+              "format": "percent:1",
+              "width": 100,
+              "filter": false
+            }
+          ]
+        }
+      },
+      "artifact": {
+        "download": true
+      }
+    },
+    {
+      "id": "methods",
+      "position": {
+        "row": 4,
+        "order": 0,
+        "width": 12
+      },
+      "card": {
+        "show_header": false,
+        "visible": false
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "content": "**Methods.** SARIMA on log cost by exact Gaussian maximum likelihood, the order chosen by AICc in a stepwise search (Hyndman and Khandakar) or fixed by the ARIMA order control; the interval is the exact conditional forecast distribution, and the forecast is its median. Decomposition: classical multiplicative, a 2x12 moving average trend. Drivers: least squares of log cost on log headcount, production volume, CPI and energy price with month-of-year effects and Newey-West (HAC) intervals. A scenario multiplies the base forecast by exp(sum of b_k log(1 + d_k)), d_k being the driver's change against its own base path (an airline model). Backtest: refit on all but the last 12 months and score them against seasonal naive. numpy only, cross-checked against statsmodels in the module's tests. **Data.** Synthetic, generated with a fixed seed: the elasticities the generator used are drawn beside the fitted ones.",
+          "style": {
+            "fontSize": "0.85rem",
+            "opacity": 0.8
+          }
+        }
+      }
+    }
+  ]
+}

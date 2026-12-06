@@ -1,0 +1,54 @@
+/* Scenario designer. Colours come from StrataBI's theme tokens (--sb-*), with dark fallbacks. */
+:root {
+  --text: var(--sb-text, #e6edf3);
+  --bg: var(--sb-background, #0d1117);
+  --border: var(--sb-border, rgba(127, 127, 127, .35));
+  --muted: var(--sb-muted, #8b949e);
+  --primary: var(--sb-primary, #4aa3ff);
+  --warning: var(--sb-warning, #d29922);
+  --font: var(--sb-font, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  --scenario: #f2b84b;
+  --base: #4aa3ff;
+  --hist: #9fb3c8;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: transparent; color: var(--text); font-family: var(--font); font-size: 13px; overflow: hidden; }
+[hidden] { display: none !important; }
+#app { display: flex; flex-direction: column; height: 100vh; padding: 6px 8px 4px; gap: 6px; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.grow { flex: 1; }
+button { font: inherit; color: var(--text); background: transparent; border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--primary); }
+button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { border-color: var(--primary); }
+button.primary.dirty { background: color-mix(in srgb, var(--primary) 30%, transparent); font-weight: 600; }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; margin-left: -1px; }
+.seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+.seg button:last-child { border-radius: 0 6px 6px 0; }
+.seg button[aria-pressed=true] { background: color-mix(in srgb, var(--primary) 25%, transparent); border-color: var(--primary); }
+.impact { color: var(--muted); font-size: 12px; }
+.impact b { color: var(--text); font-size: 14px; }
+#lanes { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 6px 12px; }
+.lane { display: flex; flex-direction: column; min-height: 0; border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); padding-top: 3px; }
+.lhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; white-space: nowrap; overflow: hidden; }
+.lhead strong { font-size: 13px; }
+.lhead .val { font-variant-numeric: tabular-nums; }
+.lhead .val.up { color: var(--scenario); }
+.lhead .val.down { color: var(--base); }
+.lsub { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lane svg { flex: 1; min-height: 0; width: 100%; display: block; touch-action: none; }
+.lane svg .grid { stroke: color-mix(in srgb, var(--border) 70%, transparent); stroke-width: 1; }
+.lane svg .now { stroke: var(--muted); stroke-dasharray: 2 3; stroke-width: 1; }
+.lane svg .hist { fill: none; stroke: var(--hist); stroke-width: 1.6; }
+.lane svg .base { fill: none; stroke: var(--base); stroke-width: 1.6; stroke-dasharray: 5 4; }
+.lane svg .scen { fill: none; stroke: var(--scenario); stroke-width: 2.6; }
+.lane svg .area { fill: color-mix(in srgb, var(--scenario) 16%, transparent); stroke: none; }
+.lane svg .tick { fill: var(--muted); font-size: 10px; }
+.lane svg .knot { fill: var(--bg); stroke: var(--scenario); stroke-width: 2.5; cursor: ns-resize; }
+.lane svg .knot:hover, .lane svg .knot.drag { fill: var(--scenario); }
+.lane svg .knot:focus { outline: none; stroke-width: 4; }
+.lane svg .hit { fill: transparent; cursor: crosshair; }
+.foot { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; }
+#msg { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); background: color-mix(in srgb, var(--bg) 88%, transparent); border: 1px solid var(--warning); border-radius: 6px; padding: 4px 10px; font-size: 12px; }

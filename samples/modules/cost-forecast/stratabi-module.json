@@ -1,0 +1,98 @@
+{
+  "module_id": "cost_forecast",
+  "version": "1.9.0",
+  "entrypoint": "tofu",
+  "state_key": "cost_forecast/module.tfstate",
+  "delivery": "local",
+  "supports_destroy": true,
+  "required_permissions": [
+    {
+      "service": "lambda",
+      "actions": [
+        "lambda:*"
+      ],
+      "resources": [
+        "arn:aws:lambda:*:*:*:*-cost_forecast-*"
+      ]
+    },
+    {
+      "service": "lambda",
+      "actions": [
+        "lambda:GetLayerVersion",
+        "lambda:ListLayerVersions"
+      ],
+      "resources": [
+        "*"
+      ]
+    },
+    {
+      "service": "iam",
+      "actions": [
+        "iam:CreateRole",
+        "iam:DeleteRole",
+        "iam:GetRole",
+        "iam:PassRole",
+        "iam:TagRole",
+        "iam:ListInstanceProfilesForRole",
+        "iam:*RolePolic*"
+      ],
+      "resources": [
+        "arn:aws:iam::*:role/*-cost_forecast-*"
+      ]
+    },
+    {
+      "service": "s3",
+      "actions": [
+        "s3:GetObject",
+        "s3:PutObject",
+        "s3:DeleteObject",
+        "s3:GetObjectTagging",
+        "s3:PutObjectTagging"
+      ],
+      "resources": [
+        "arn:aws:s3:::*-system-*/analyst/modules/cost_forecast/*",
+        "arn:aws:s3:::*-system-*/external-blocks/cost_forecast/*"
+      ]
+    },
+    {
+      "service": "dynamodb",
+      "actions": [
+        "dynamodb:*Item",
+        "dynamodb:DescribeTable"
+      ],
+      "resources": [
+        "arn:aws:dynamodb:*:*:table/*_module_registry"
+      ]
+    },
+    {
+      "service": "dynamodb",
+      "actions": [
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:Query"
+      ],
+      "resources": [
+        "arn:aws:dynamodb:*:*:table/*_external_blocks"
+      ]
+    },
+    {
+      "service": "logs",
+      "actions": [
+        "logs:*"
+      ],
+      "resources": [
+        "arn:aws:logs:*:*:log-group:/aws/lambda/*-cost_forecast-*"
+      ]
+    },
+    {
+      "service": "logs",
+      "actions": [
+        "logs:DescribeLogGroups"
+      ],
+      "resources": [
+        "*"
+      ]
+    }
+  ]
+}
