@@ -1,0 +1,47 @@
+# seo_tracker — SEO Tracker (installed StrataBI module, v1.9.7)
+
+- summary: a marketing SEO dashboard for a fictional company, Fennimar Workspace (www.fennimar.example), with
+  synthetic data only: 18 months of daily organic search performance to 2026-11-30, 55 tracked keywords plus a
+  long tail, 30 landing pages in 6 page groups, 3 devices, 6 countries, Core Web Vitals and weekly backlinks.
+  The story is invented: a ranking dip and recovery after "Synthetic update 1", a surging page group after
+  "Synthetic update 2", and a mobile Core Web Vitals regression that lines up with a rank drop. The
+  functions are deterministic (a fixed seed), read no data store and make no network call. Not real data.
+- module type multi_page_app, two pages: `overview` (Search performance) and `keywords` (Keywords and pages).
+
+## Inputs (every function reads the same five; ids are the dashboard input ids)
+  period   "28" | "90" | "180"   days for the cards and tables (default "90"); trends always show all 18 months
+  device   "all" | desktop | mobile | tablet
+  country  "all" | US | GB | CA | AU | DE | IN
+  group    "all" | desks | chairs | accessories | guides | learn | brand
+  brand    "all" | nonbranded | branded
+  Unknown values fall back to the default. An empty selection (accessories + branded) returns empty tables.
+
+## Functions
+- lambda_index 0 (overview)   tile ids: kpi_sessions, kpi_clicks, kpi_impressions, kpi_ctr, kpi_position, kpi_conversions, trend, groups
+  returns (kpi_*): one row — days; for each of sessions, clicks, impressions, ctr, position, conversions:
+      <k> (number), <k>_prev, <k>_txt (formatted), <k>_delta (e.g. "▲ 8.2%"), <k>_cls (md-badge-ok | md-badge-bad | md-badge-muted)
+  returns (trend): date, clicks, clicks_7d, sessions — 548 daily rows
+  returns (groups): week_end, group, clicks — weekly, 78 weeks, one row per page group
+  suits: markdown template (KPI cards, html "basic"), plotly line
+- lambda_index 1 (detail)     tile ids: keywords, pages, decay, audience, cwv_now, cwv_rank, backlinks
+  keywords:  keyword, intent, type, page, volume, clicks, impressions, rank_then, rank_now, rank_change, movement
+  pages:     page, group, clicks, change_pct, impressions, ctr_pct, position, conversions (top 12)
+  decay:     page, group, clicks_90d, lost_clicks, change_pct, position_shift, last_updated, status (last 90 days vs the 90 before)
+  audience:  dimension (device|country), label, clicks, share_pct, change_pct
+  cwv_now:   device, metric, pass_pct — share of visits on pages whose 75th percentile is good (LCP <= 2.5 s, INP <= 200 ms, CLS <= 0.1)
+  cwv_rank:  week_end, lcp_pass, inp_pass, cls_pass (mobile, %), pos_mobile, pos_desktop (average position)
+  backlinks: week_end, new_links, lost_links (negative), referring_domains
+  suits: plotly (bar, line), table
+- cost / speed: about 0.1 s warm, under 2 s cold; sync
+
+## Reconciliation
+For the same inputs the clicks, impressions, sessions and conversions of the KPI cards equal the sum of the pages
+table (limit removed), of the keyword rows including the untracked long tail, and of the trend rows over the period.
+
+## Reference from a tile
+{"id": "kpi_clicks", "title": "Clicks", "position": {"row": 1, "order": 0, "width": 3}, "card": {"color": "primary", "outline": true},
+ "triggered_by": ["f_period", "f_device", "f_country", "f_group", "f_brand"], "load": {"mode": "input", "keep_previous": true},
+ "exec": {"type": "lambda", "module_id": "seo_tracker", "lambda_index": 0, "sync": true, "timeout_seconds": 20,
+          "result_kind": "dataframe", "result_format": "parquet", "result_name": "result.parquet"},
+ "block": {"type": "markdown", "config": {"html": "basic", "content": "...",
+          "template": "### {clicks_txt}\n<span class=\"{clicks_cls}\">{clicks_delta}</span> vs prior {days} days"}}}
