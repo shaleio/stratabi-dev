@@ -1,0 +1,486 @@
+{
+  "schema_version": "1.0",
+  "module_id": "county_map",
+  "module_type": "html_app",
+  "ui": {
+    "card_style": "match"
+  },
+  "label": "County Map",
+  "description": "A US county choropleth drawn with no basemap and no network, over synthetic public-health rates (diabetes control, screening, ED visits). Click a county and the tiles follow: its trend against state and nation, age bands, and its rank in the state. Small counts are suppressed in the Lambda.",
+  "version": "1.9.0",
+  "service_dependencies": [
+    {
+      "service_type": "lambda",
+      "name": "county_map.data",
+      "required": true
+    },
+    {
+      "service_type": "s3",
+      "name": "stratabi system bucket (tile results)",
+      "required": true
+    }
+  ],
+  "lambdas": [
+    {
+      "function_id": "data",
+      "handler": "handler.data_handler",
+      "runtime": "python3.13",
+      "memory_mb": 1024,
+      "timeout_seconds": 20,
+      "trigger": "dashboard_event",
+      "description": "The app operation county_map (what the map paints) and the tiles that follow the clicked county: card, trend, age bands and rank. Small-count suppression is applied here; counts never leave."
+    }
+  ],
+  "app": {
+    "entry": "county_app/index.html",
+    "operations": [
+      {
+        "op": "county_map",
+        "function_id": "data",
+        "mode": "sync",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "metric": {
+              "type": "string",
+              "enum": [
+                "diabetes_control",
+                "screening",
+                "ed_visits"
+              ]
+            },
+            "year": {
+              "type": "integer",
+              "minimum": 2019,
+              "maximum": 2024
+            }
+          }
+        }
+      }
+    ],
+    "layout": [
+      {
+        "id": "metric_input",
+        "title": "Metric",
+        "position": {
+          "row": 0,
+          "order": 0,
+          "width": 3,
+          "stack": "controls"
+        },
+        "card": {
+          "color": "secondary",
+          "outline": true,
+          "show_header": false
+        },
+        "block": {
+          "type": "input_select",
+          "config": {
+            "input_id": "metric",
+            "component": "dropdown",
+            "value": "diabetes_control",
+            "clearable": false,
+            "options": [
+              {
+                "label": "Diabetes under control (%)",
+                "value": "diabetes_control"
+              },
+              {
+                "label": "Colorectal screening up to date (%)",
+                "value": "screening"
+              },
+              {
+                "label": "ED visits per 1,000 patients",
+                "value": "ed_visits"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "year_input",
+        "title": "Year",
+        "position": {
+          "row": 0,
+          "order": 1,
+          "width": 3,
+          "stack": "controls"
+        },
+        "card": {
+          "color": "secondary",
+          "outline": true,
+          "show_header": false
+        },
+        "block": {
+          "type": "input_select",
+          "config": {
+            "input_id": "year",
+            "component": "dropdown",
+            "value": "2024",
+            "clearable": false,
+            "options": [
+              {
+                "label": "2019",
+                "value": "2019"
+              },
+              {
+                "label": "2020",
+                "value": "2020"
+              },
+              {
+                "label": "2021",
+                "value": "2021"
+              },
+              {
+                "label": "2022",
+                "value": "2022"
+              },
+              {
+                "label": "2023",
+                "value": "2023"
+              },
+              {
+                "label": "2024",
+                "value": "2024"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "synthetic_note",
+        "title": "Synthetic data",
+        "position": {
+          "row": 0,
+          "order": 2,
+          "width": 3,
+          "stack": "controls"
+        },
+        "card": {
+          "color": "warning",
+          "outline": true
+        },
+        "block": {
+          "type": "markdown",
+          "config": {
+            "content": [
+              "Every number here is synthetic. The shapes are real Census boundaries; the rates are generated.",
+              "A hatched county has too few patients behind its number, so none is shown."
+            ]
+          }
+        }
+      },
+      {
+        "id": "county_app",
+        "position": {
+          "row": 0,
+          "order": 3,
+          "width": 9
+        },
+        "block": {
+          "type": "html_app",
+          "config": {
+            "params": [
+              "county"
+            ],
+            "height": "620px"
+          }
+        },
+        "card": {
+          "show_header": false
+        }
+      },
+      {
+        "id": "county_card",
+        "title": "Selected county",
+        "position": {
+          "row": 1,
+          "order": 0,
+          "width": 4
+        },
+        "card": {
+          "color": "primary",
+          "outline": true
+        },
+        "triggered_by": [
+          "county",
+          "metric",
+          "year"
+        ],
+        "load": {
+          "mode": "input",
+          "keep_previous": true
+        },
+        "exec": {
+          "type": "lambda",
+          "module_id": "county_map",
+          "lambda_index": 0,
+          "sync": true,
+          "timeout_seconds": 20,
+          "result_kind": "dataframe",
+          "result_format": "parquet",
+          "result_name": "result.parquet"
+        },
+        "block": {
+          "type": "markdown",
+          "config": {
+            "template": "### {title}\n## {value_text}\n{metric}, {year}. {vs_text}\n\nState {state_text}. Nation {nation_text}.\n\n{rank_text} {patients_text}",
+            "content": "..."
+          }
+        }
+      },
+      {
+        "id": "county_trend",
+        "title": "County against its state and the nation",
+        "position": {
+          "row": 1,
+          "order": 1,
+          "width": 8
+        },
+        "card": {
+          "color": "info",
+          "outline": true
+        },
+        "triggered_by": [
+          "county",
+          "metric",
+          "year"
+        ],
+        "load": {
+          "mode": "input",
+          "keep_previous": true
+        },
+        "exec": {
+          "type": "lambda",
+          "module_id": "county_map",
+          "lambda_index": 0,
+          "sync": true,
+          "timeout_seconds": 20,
+          "result_kind": "dataframe",
+          "result_format": "parquet",
+          "result_name": "result.parquet"
+        },
+        "block": {
+          "type": "plotly",
+          "config": {
+            "theme_colors": true,
+            "height": "300px",
+            "figure": {
+              "data": [
+                {
+                  "type": "scatter",
+                  "mode": "lines+markers",
+                  "name": "County",
+                  "x": "@year",
+                  "y": "@county",
+                  "connectgaps": false,
+                  "line": {
+                    "width": 3
+                  },
+                  "hovertemplate": "%{x}: %{y:.1f}<extra>County</extra>"
+                },
+                {
+                  "type": "scatter",
+                  "mode": "lines",
+                  "name": "State",
+                  "x": "@year",
+                  "y": "@state",
+                  "line": {
+                    "dash": "dash"
+                  },
+                  "hovertemplate": "%{x}: %{y:.1f}<extra>State</extra>"
+                },
+                {
+                  "type": "scatter",
+                  "mode": "lines",
+                  "name": "Nation",
+                  "x": "@year",
+                  "y": "@nation",
+                  "line": {
+                    "dash": "dot"
+                  },
+                  "hovertemplate": "%{x}: %{y:.1f}<extra>Nation</extra>"
+                }
+              ],
+              "layout": {
+                "margin": {
+                  "t": 10,
+                  "r": 14,
+                  "b": 40,
+                  "l": 52
+                },
+                "xaxis": {
+                  "title": "year",
+                  "dtick": 1,
+                  "tickformat": "d"
+                },
+                "yaxis": {
+                  "title": "rate (% or per 1,000)"
+                },
+                "legend": {
+                  "orientation": "h",
+                  "y": 1.15
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "county_bands",
+        "title": "By age band (a small band is suppressed)",
+        "position": {
+          "row": 2,
+          "order": 0,
+          "width": 5
+        },
+        "card": {
+          "color": "secondary",
+          "outline": true
+        },
+        "triggered_by": [
+          "county",
+          "metric",
+          "year"
+        ],
+        "load": {
+          "mode": "input",
+          "keep_previous": true
+        },
+        "exec": {
+          "type": "lambda",
+          "module_id": "county_map",
+          "lambda_index": 0,
+          "sync": true,
+          "timeout_seconds": 20,
+          "result_kind": "dataframe",
+          "result_format": "parquet",
+          "result_name": "result.parquet"
+        },
+        "block": {
+          "type": "plotly",
+          "config": {
+            "theme_colors": true,
+            "height": "320px",
+            "figure": {
+              "data": [
+                {
+                  "type": "bar",
+                  "name": "County",
+                  "x": "@label",
+                  "y": "@county",
+                  "hovertemplate": "%{x}: %{y:.1f}<extra>County</extra>"
+                },
+                {
+                  "type": "bar",
+                  "name": "State",
+                  "x": "@label",
+                  "y": "@state",
+                  "hovertemplate": "%{x}: %{y:.1f}<extra>State</extra>"
+                }
+              ],
+              "layout": {
+                "barmode": "group",
+                "margin": {
+                  "t": 10,
+                  "r": 14,
+                  "b": 60,
+                  "l": 52
+                },
+                "xaxis": {
+                  "title": "age band"
+                },
+                "yaxis": {
+                  "title": "rate (% or per 1,000)"
+                },
+                "legend": {
+                  "orientation": "h",
+                  "y": 1.15
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "county_rank",
+        "title": "Rank within the state, around the selected county",
+        "position": {
+          "row": 2,
+          "order": 1,
+          "width": 7
+        },
+        "card": {
+          "color": "secondary",
+          "outline": true
+        },
+        "triggered_by": [
+          "county",
+          "metric",
+          "year"
+        ],
+        "load": {
+          "mode": "input",
+          "keep_previous": true
+        },
+        "exec": {
+          "type": "lambda",
+          "module_id": "county_map",
+          "lambda_index": 0,
+          "sync": true,
+          "timeout_seconds": 20,
+          "result_kind": "dataframe",
+          "result_format": "parquet",
+          "result_name": "result.parquet"
+        },
+        "block": {
+          "type": "table",
+          "config": {
+            "page_size": 11,
+            "height": "500px",
+            "column_defs": [
+              {
+                "field": "rank_text",
+                "headerName": "Rank",
+                "width": 90
+              },
+              {
+                "field": "county",
+                "headerName": "County",
+                "pinned": "left",
+                "width": 190
+              },
+              {
+                "field": "value_text",
+                "headerName": "Rate"
+              },
+              {
+                "field": "vs_state",
+                "headerName": "vs state",
+                "format": "number:1"
+              },
+              {
+                "field": "here",
+                "headerName": "Selected",
+                "cellClassRules": {
+                  "text-primary fw-semibold": "params.value == 'selected'"
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "metadata": {
+    "author": "Shaleio",
+    "tags": [
+      "gis",
+      "map",
+      "public-health",
+      "demo",
+      "synthetic"
+    ]
+  }
+}

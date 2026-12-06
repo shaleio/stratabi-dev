@@ -1,0 +1,20 @@
+county_map: a demonstration module with synthetic data (public-health rates by US county). It is an embedded
+app (module type html_app): a county choropleth drawn with SVG from vendored US Census boundary shapes, with
+no basemap and no network. Not for real health decisions. All rates are generated.
+
+The page (Apps > County Map) has two native inputs and one input set by the app:
+  metric  (input_select)  diabetes_control, screening, ed_visits
+  year    (input_select)  2019 to 2024
+  county  (set by the app with StrataApp.setParam when a county is clicked; a 5-digit FIPS code, for example 17031)
+The four tiles below the app list county, metric and year in triggered_by and re-run when any changes:
+county_card, county_trend, county_bands and county_rank (all lambda_index 0).
+
+The app calls the operation county_map {metric, year} and paints the result: published rates by FIPS, the list
+of suppressed counties (drawn hatched) and the legend domain.
+
+Small-count suppression (the CMS cell-size rule): a rate is withheld when its numerator, its denominator or, for
+a share, the non-event count is from 1 to 10. Counts are never returned; `patients` appears only for a published
+county and is then 11 or more. The functions read no data store, make no network call and are deterministic.
+
+To embed the app on another dashboard:
+  {"id": "map", "block": {"type": "html_app", "config": {"module_id": "county_map", "params": ["county"]}}}
