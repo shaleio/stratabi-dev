@@ -10,6 +10,10 @@ All notable changes. Versions follow `stratabi/__init__.py`.
   Its four libraries are now `third_party` entries in `block.json`, with their notices under `licenses/`.
 - `stratabi lint <module dir>` (app-package) reports an asset or package file of a type the installer refuses,
   before the install does.
+- `samples/modules/clinical-labs` 1.9.8: the patient picker lists the 40 patients with the most kinds of flag
+  (and the walkthrough's two) instead of all 2,000. Where StrataIndex screens page text, a page is screened up
+  to 400 text values and the rest withheld, so 1.9.8's trend page showed "(withheld)". Any patient still opens
+  with `?patient=<id>`.
 
 ## [1.9.8] — 2026-12-06
 

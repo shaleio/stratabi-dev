@@ -38,7 +38,7 @@ data "aws_lambda_layer_version" "pandas" {
 locals {
   module_id      = "clinical_labs"
   manifest       = jsondecode(file("${path.module}/../module.json"))
-  version        = try(local.manifest.version, "1.9.7")
+  version        = try(local.manifest.version, "1.9.8")
   specs          = { for f in local.manifest.lambdas : f.function_id => f }
   function_ids   = [for f in local.manifest.lambdas : f.function_id] # lambda_index order
   partition      = data.aws_partition.current.partition

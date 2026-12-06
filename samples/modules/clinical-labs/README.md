@@ -4,7 +4,10 @@ A StrataBI module with **synthetic data only**. It generates about 2,000 patient
 band, sex, department and clinic; no names, no addresses, no dates of birth) with about five years of results for
 ten common tests, then injects the mess real lab feeds carry, at known rates, and keeps the ground truth. A pure
 Python harmoniser reads every row into a canonical test, value and unit, with a per-row flag naming what was done.
-Module id `clinical_labs`, type `multi_page_app`, native blocks only (no HTML extension).
+Module id `clinical_labs`, type `multi_page_app`, native blocks only (no HTML extension). The patient picker
+lists the 40 patients whose records carry the most kinds of flag (and the two the walkthrough below opens); any
+patient opens with `?patient=<id>`. A picker of all 2,000 would be 4,000 text values, and a deployment that
+screens page text through StrataIndex screens at most 400 and withholds the rest.
 
 The rule it demonstrates: **never drop a row silently.** A value that cannot be read safely becomes NULL with its
 reason on that row; the raw value is always kept. The Data quality page shows `0 rows dropped`.

@@ -480,3 +480,21 @@ def test_trend_leaves_censored_limits_out_of_the_slope():
     rows.insert(3, {"collected_utc": t0 + timedelta(days=500), "value": 600, "censor_op": ">"})
     assert handler._trend_text(rows, 0, "mg/dL", 70, 99) == flat + " (1 censored result left out)"
     assert "rising" not in flat
+
+
+def test_every_page_stays_under_the_text_screening_bound():
+    """Where StrataIndex screens page text (RBAC on), a page is screened up to 400 text values and the rest is
+    withheld; a 2,000-patient picker once turned the trend page into "(withheld)"."""
+    import json
+
+    def strings(v):
+        if isinstance(v, str):
+            return 1 if v.strip() else 0
+        if isinstance(v, dict):
+            return sum(strings(x) for x in v.values())
+        if isinstance(v, list):
+            return sum(strings(x) for x in v)
+        return 0
+    pages = json.loads((MOD / "module.json").read_text(encoding="utf-8"))["pages"]
+    counts = [strings(p) for p in pages]
+    assert counts and max(counts) < 300, counts

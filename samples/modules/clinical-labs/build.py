@@ -3,7 +3,7 @@
   module.json                              multi_page_app: three Lambdas (one per page), three pages
   local-pages/clinical_labs_<page>.json    the same tiles over cache execs (what run_local.py --static serves)
 
-Usage: python build.py [--version 1.9.7]
+Usage: python build.py [--version 1.9.8]
 All data the module shows is synthetic.
 """
 import copy
@@ -17,7 +17,7 @@ import labdefs as L  # noqa: E402
 import synth  # noqa: E402
 
 MODULE_ID = "clinical_labs"
-VERSION = "1.9.7"
+VERSION = "1.9.8"
 FUNCTIONS = [  # lambda_index 0, 1, 2
     ("trend", "handler.trend_handler", "Page 1 tiles trend_kpi, trend_chart, trend_table: one patient, one test, harmonised, with the raw value next to the canonical one."),
     ("quality", "handler.quality_handler", "Page 2 tiles dq_kpi, dq_reasons, dq_time, dq_samples: what could not be read and why, across the whole feed."),
@@ -88,11 +88,29 @@ FLAG_OPTIONS = [{"label": "Include flagged rows", "value": "include"}, {"label":
                 {"label": "Only flagged rows", "value": "only"}]
 
 
+FEATURED_PATIENTS = 40
+CLICK_LIST = ("P000306", "P002421")   # the README's walkthrough opens these two
+
+
 def patient_options():
-    out = []
+    """The patient picker: the 40 patients whose records carry the most kinds of flag, plus the walkthrough's two.
+
+    Not all 2,000: every option is two text values, and a deployment that screens page text through StrataIndex
+    (RBAC on) screens at most 400 and withholds the rest, so a 2,000-option picker turned the page into
+    "(withheld)". Any patient still opens with ?patient=<id>.
+    """
+    import harmonise
+    scored = []
     for i, pid in enumerate(synth.PATIENT_IDS):
-        p = synth.patient_profile(i)
-        out.append({"label": f"{pid}  {p['age_band']} {p['sex']}", "value": pid})
+        rows, _ = synth.gen_patient(i)
+        kinds = {f for r in harmonise.harmonise(rows) for f in r["flags"]} - set(L.HOUSEKEEPING)
+        scored.append((len(kinds), pid, i))
+    keep = {pid for _, pid, _ in sorted(scored, key=lambda s: (-s[0], s[1]))[:FEATURED_PATIENTS]} | set(CLICK_LIST)
+    out = []
+    for n, pid, i in sorted(scored, key=lambda s: s[1]):
+        if pid in keep:
+            p = synth.patient_profile(i)
+            out.append({"label": f"{pid}  {p['age_band']} {p['sex']} · {n} kinds of flag", "value": pid})
     return out
 
 
