@@ -1,0 +1,37 @@
+cost_forecast: a demonstration module with synthetic data (a fictional manufacturer's monthly cost ledger,
+January 2019 to November 2026). Module type html_app: a page of native controls, KPI cards, charts and a
+table, plus an embedded scenario designer app. Not for real budgets or real decisions.
+
+Page inputs (input_id): center (ALL, Manufacturing, Logistics, Facilities, Corporate), category (ALL, Labor,
+Materials, Energy, Freight, Maintenance, Overhead), horizon ("6", "12", "18", "24", "36" months), level ("80",
+"90", "95", "99" percent), seasonal ("on", "off"), order ("auto" or "0,1,1", "1,1,0", "1,1,1", "2,1,1",
+"0,1,2"), and scenario (set by the app: 16 numbers, the four drivers' paths in percent against their base
+paths, four knots each at 1/4, 1/2, 3/4 and all of the horizon, in the order headcount, volume, cpi, energy).
+Each tile lists in triggered_by the controls (tile ids ctl_center, ctl_category, ctl_horizon, ctl_level,
+ctl_seasonal, ctl_order) and app params it depends on, and re-runs when one changes.
+
+Functions (lambda_index) and tiles:
+  0 forecast  forecast_chart (month, actual, base, lo, hi, scenario, labels), decomposition (month, observed,
+              trend, seasonal_pct, residual_pct), backtest_chart (month, actual, holdout_fc, lo, hi, naive,
+              labels), kpi_forecast (total_m, lo_m, hi_m, horizon, level_pct, change_pct, what, model),
+              kpi_accuracy (mape, mape_naive, inside, holdout, level_pct, model, verdict).
+              A direct invoke (not a tile) forecasts any series: {"series": [...], "start": "2019-01",
+              "period": 12, "horizon": 12, "level": 0.95, "seasonal": true, "order": "auto", "log": true,
+              "holdout": 12} returns {"model", "aicc", "params", "forecast": [{"step", "median", "lo", "hi",
+              "month"}], "backtest"}.
+  1 drivers   elasticities (driver, label, elasticity, lo, hi, se, generator, r2, n), kpi_scenario
+              (impact_pct, lo_pct, hi_pct, delta_m, base_m, horizon, note), projection_table (period, base, lo,
+              hi, scenario, change_pct, headcount_pct, volume_pct, cpi_pct, energy_pct; USD millions).
+              App operation "scenario" (sync): args {center, category, horizon, level, path} returns the drivers'
+              last 24 months, base paths, elasticities and the cost effect of the path.
+
+The models (numpy only, deterministic): SARIMA on log cost by exact Gaussian maximum likelihood (Toeplitz
+covariance of the differenced series), the order chosen by AICc in a stepwise search; forecasts and intervals
+from the exact conditional distribution. Classical multiplicative decomposition. OLS of log cost on log
+headcount, production volume, CPI and energy price with month-of-year effects and Newey-West intervals;
+coefficients are elasticities. A scenario multiplies the base forecast by exp(sum b_k log(1 + d_k)). Backtest:
+refit without the last 12 months, MAPE against seasonal naive. The functions read no data store and make no
+network call.
+
+To embed the scenario designer on another dashboard:
+  {"id": "scenario", "block": {"type": "html_app", "config": {"module_id": "cost_forecast", "params": ["scenario"]}}}

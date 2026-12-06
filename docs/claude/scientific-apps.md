@@ -1,7 +1,7 @@
 # Example modules: interactive apps and big-data results
 
 Read this when your task is a module that is more than a Lambda behind a table: an embedded
-application, tiles that follow it, long series, or results too big for one object. Three example
+application, tiles that follow it, long series, or results too big for one object. Four example
 modules in `samples/modules/` are the references. All of them use synthetic data, run on the
 local mock with no AWS, and ship the OpenTofu that deploys them properly (`tofu/`: Lambdas, least-privilege
 IAM, module and block registration; `tofu test` runs offline). Run one with `python run_local.py --check`
@@ -12,6 +12,7 @@ in its folder (`pip install "moto[server]>=5"` first). Each README says exactly 
 | `engine-health/` | an `html_app` tied to native tiles: `setParam`, `triggered_by`, `call` |
 | `reservoir-lab/` | native inputs driving sync Lambda tiles, with no HTML extension |
 | `vibration-lab/` | async tiles, a shared cache, a prefix result, an extension with `downsample`, `plotly_resampler` |
+| `cost-forecast/` | model fitting in Lambda (SARIMA, a driver regression, a backtest) behind native controls, each tile triggered by exactly the controls it reads; an `html_app` that reads those controls with `onParam` and sets one page input from a drawn shape; a forecasting function other modules can call or copy |
 
 The module contract itself (Lambda event, result keys, manifest, install) is `stratabi design module`
 and `docs/claude/modules.md`. This guide only adds how the examples use it.
@@ -26,7 +27,9 @@ Start with the native blocks. The HTML rule from `CLAUDE.md` applies to everythi
 > which reason applies.
 
 `engine-health` uses an app because clicking a part of a 3D model is an interaction Plotly does not
-offer. `vibration-lab` uses the uPlot block for its waveform to show the extension path, and says so;
+offer. `cost-forecast` uses one for its scenario designer because dragging a driver's path over the
+horizon sets a shape, not one number, and keeps every other control native. `vibration-lab` uses the
+uPlot block for its waveform to show the extension path, and says so;
 for an ordinary long line, `plotly_resampler` already reaches parity (it draws the slice tile). Say
 which reason applies in your reply, as the rule asks.
 

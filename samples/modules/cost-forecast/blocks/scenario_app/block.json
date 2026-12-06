@@ -1,0 +1,10 @@
+{
+  "contract": 1,
+  "kind": "app",
+  "block": "scenario_app",
+  "version": "1.9.0",
+  "name": "Cost Forecast scenario designer",
+  "description": "Drag four driver paths (headcount, production volume, CPI, energy price) against their base paths; the cost effect comes from the module's Lambda and Apply scenario sets the page input the tiles follow. Synthetic data. Reaches the module only through StrataBI's host bridge.",
+  "entry": "index.html",
+  "assets": ["app.css", "app.js"]
+}

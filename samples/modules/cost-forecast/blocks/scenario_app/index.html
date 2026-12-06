@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scenario designer</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <div class="bar" role="toolbar" aria-label="Scenario">
+    <span class="seg" role="group" aria-label="Preset scenarios" id="presets"></span>
+    <span class="grow"></span>
+    <span id="impact" class="impact" role="status" aria-live="polite"></span>
+    <button type="button" id="reset">Reset</button>
+    <button type="button" id="apply" class="primary" disabled>Apply scenario</button>
+  </div>
+  <div id="lanes"></div>
+  <div class="foot"><span id="what"></span><span>Synthetic data. Drag a dot, or focus it and use the arrow keys.</span></div>
+  <div id="msg" role="alert" hidden></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
