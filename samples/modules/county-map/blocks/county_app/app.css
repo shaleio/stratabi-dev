@@ -1,0 +1,51 @@
+/* County Map. Colours come from StrataBI's theme tokens (--sb-*), with dark fallbacks. */
+:root {
+  --text: var(--sb-text, #e6edf3);
+  --bg: var(--sb-background, #0d1117);
+  --border: var(--sb-border, rgba(127, 127, 127, .35));
+  --muted: var(--sb-muted, #8b949e);
+  --primary: var(--sb-primary, #4aa3ff);
+  --danger: var(--sb-danger, #f85149);
+  --font: var(--sb-font, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  --panel: color-mix(in srgb, var(--bg) 86%, transparent);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: transparent; color: var(--text); font-family: var(--font); font-size: 13px; overflow: hidden; }
+[hidden] { display: none !important; }
+#stage { position: relative; width: 100%; height: 100vh; min-height: 360px; overflow: hidden; background: var(--bg); }
+#map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.bar { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; z-index: 2; pointer-events: none; }
+.bar > * { pointer-events: auto; }
+button, select { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+button:hover, select:hover { border-color: var(--primary); }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.st { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+#status { color: var(--muted); font-size: 12px; }
+.c { stroke: var(--bg); stroke-width: .35px; vector-effect: non-scaling-stroke; cursor: pointer; }
+.c:hover { stroke: var(--text); stroke-width: 1.2px; }
+#state-lines { fill: none; stroke: var(--bg); stroke-width: 1.1px; vector-effect: non-scaling-stroke; pointer-events: none; }
+#nation { fill: none; stroke: var(--muted); stroke-width: 1px; vector-effect: non-scaling-stroke; pointer-events: none; }
+#picked { fill: none; stroke: var(--text); stroke-width: 2.6px; vector-effect: non-scaling-stroke; pointer-events: none; }
+#vp { transform-origin: 0 0; transition: transform .55s ease; }
+@media (prefers-reduced-motion: reduce) { #vp { transition: none; } }
+.hatch-line { stroke: var(--muted); stroke-width: 1.3px; }
+#tip { position: absolute; z-index: 3; pointer-events: none; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 5px 9px; font-size: 12px; max-width: 260px; }
+#tip b { display: block; }
+#tip .m { color: var(--muted); }
+#sel { position: absolute; z-index: 2; right: 10px; top: 44px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; max-width: 240px; }
+.sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+#legend { position: absolute; z-index: 2; left: 10px; bottom: 30px; width: 230px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+#legend-title { font-weight: 600; margin-bottom: 4px; }
+#legend-bar { height: 10px; border-radius: 5px; margin: 4px 0 3px; }
+.lrow { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; }
+.keys { display: flex; gap: 14px; margin-top: 6px; font-size: 11px; color: var(--muted); }
+.keys svg { vertical-align: -2px; overflow: hidden; }
+.key-box { fill: none; stroke: var(--border); }
+.key-hatch { stroke: var(--muted); stroke-width: 1.3px; }
+.key-none { fill: color-mix(in srgb, var(--muted) 25%, transparent); stroke: var(--border); }
+#note { position: absolute; z-index: 2; right: 10px; bottom: 8px; color: var(--muted); font-size: 11px; }
+#msg { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); max-width: 80%; z-index: 4; background: var(--panel); border: 1px solid var(--danger); color: var(--text); border-radius: 6px; padding: 6px 10px; }
+@media (max-width: 640px) { #sel { display: none; } #legend { width: 170px; } }
+.c.sup { fill: url(#hatch); }
+.c.none { fill: color-mix(in srgb, var(--muted) 25%, transparent); }
+.c.wait { fill: color-mix(in srgb, var(--muted) 18%, transparent); }

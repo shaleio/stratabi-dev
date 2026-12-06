@@ -1,0 +1,10 @@
+{
+  "contract": 1,
+  "kind": "app",
+  "block": "county_app",
+  "version": "1.9.0",
+  "name": "County Map",
+  "description": "A US county choropleth with no basemap and no network. Click a county to drive the tiles beside it. Synthetic data. Reaches the module only through StrataBI's host bridge.",
+  "entry": "index.html",
+  "assets": ["app.css", "county.js", "THIRD_PARTY_NOTICES.md"]
+}
