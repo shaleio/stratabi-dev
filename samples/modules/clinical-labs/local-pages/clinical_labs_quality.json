@@ -1,0 +1,530 @@
+{
+  "name": "clinical_labs_quality",
+  "description": "Data quality. Synthetic data.",
+  "layout": [
+    {
+      "id": "intro",
+      "position": {
+        "row": 0,
+        "order": 0,
+        "width": 12
+      },
+      "card": {
+        "show_header": false,
+        "visible": false
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "html": "basic",
+          "content": "<span class=\"md-badge md-badge-warn\">Synthetic data</span> Every patient, result and site on this page is generated. There are no real people, names or addresses; patient ids such as P000306 are made up. What we couldn't read, and why. Every row the feed delivered is kept; the ones the harmoniser could not read safely have a NULL value and the reason on the row. Counts of 1 to 10 show as <11."
+        }
+      }
+    },
+    {
+      "id": "q_test",
+      "position": {
+        "row": 1,
+        "order": 0,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true
+      },
+      "block": {
+        "type": "input_select",
+        "config": {
+          "input_id": "q_test",
+          "label": "Test",
+          "component": "dropdown",
+          "label_position": "top",
+          "options": [
+            {
+              "label": "All tests",
+              "value": "ALL"
+            },
+            {
+              "label": "Glucose (LOINC 2345-7)",
+              "value": "glucose"
+            },
+            {
+              "label": "HbA1c (LOINC 4548-4)",
+              "value": "hba1c"
+            },
+            {
+              "label": "Creatinine (LOINC 2160-0)",
+              "value": "creatinine"
+            },
+            {
+              "label": "eGFR (LOINC 98979-8)",
+              "value": "egfr"
+            },
+            {
+              "label": "Potassium (LOINC 2823-3)",
+              "value": "potassium"
+            },
+            {
+              "label": "Sodium (LOINC 2951-2)",
+              "value": "sodium"
+            },
+            {
+              "label": "Hemoglobin (LOINC 718-7)",
+              "value": "hemoglobin"
+            },
+            {
+              "label": "LDL cholesterol (LOINC 13457-7)",
+              "value": "ldl"
+            },
+            {
+              "label": "TSH (LOINC 3016-3)",
+              "value": "tsh"
+            },
+            {
+              "label": "ALT (LOINC 1742-6)",
+              "value": "alt"
+            }
+          ],
+          "value": "ALL",
+          "clearable": false
+        }
+      }
+    },
+    {
+      "id": "q_reason",
+      "position": {
+        "row": 1,
+        "order": 1,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true
+      },
+      "block": {
+        "type": "input_select",
+        "config": {
+          "input_id": "q_reason",
+          "label": "Sample rows with this reason",
+          "component": "dropdown",
+          "label_position": "top",
+          "options": [
+            {
+              "label": "All reasons",
+              "value": "ALL"
+            },
+            {
+              "label": "tz assumed: timestamp had no timezone; the site's zone was assumed",
+              "value": "tz_assumed"
+            },
+            {
+              "label": "local code: test identified from a local code, not LOINC",
+              "value": "local_code"
+            },
+            {
+              "label": "desc mapped: test identified from its description; no usable code",
+              "value": "desc_mapped"
+            },
+            {
+              "label": "converted unit: unit converted to the canonical unit",
+              "value": "converted_unit"
+            },
+            {
+              "label": "decimal comma: decimal comma read as a decimal point",
+              "value": "decimal_comma"
+            },
+            {
+              "label": "thousands separator: comma read as a thousands separator",
+              "value": "thousands_separator"
+            },
+            {
+              "label": "unit in value: unit was pasted into the value field",
+              "value": "unit_in_value"
+            },
+            {
+              "label": "unit inferred: no unit sent; the only plausible unit was assumed",
+              "value": "unit_inferred"
+            },
+            {
+              "label": "censored: result is a limit (less than or greater than), not a measurement",
+              "value": "censored"
+            },
+            {
+              "label": "dst ambiguous: local time occurs twice (clocks went back); the first was assumed",
+              "value": "dst_ambiguous"
+            },
+            {
+              "label": "dst gap: local time does not exist (clocks went forward); read as standard time",
+              "value": "dst_gap"
+            },
+            {
+              "label": "correction: corrected result that supersedes an earlier final",
+              "value": "correction"
+            },
+            {
+              "label": "bad timestamp: collection time unreadable; the result has no date",
+              "value": "bad_timestamp"
+            },
+            {
+              "label": "superseded: superseded by a later correction",
+              "value": "superseded"
+            },
+            {
+              "label": "duplicate: exact copy of an earlier row",
+              "value": "duplicate"
+            },
+            {
+              "label": "text hemolyzed: text result: sample hemolyzed",
+              "value": "text_hemolyzed"
+            },
+            {
+              "label": "text qns: text result: quantity not sufficient",
+              "value": "text_qns"
+            },
+            {
+              "label": "text comment: text result: see comment (no value)",
+              "value": "text_comment"
+            },
+            {
+              "label": "text pending: text result: pending",
+              "value": "text_pending"
+            },
+            {
+              "label": "text blank: value field empty",
+              "value": "text_blank"
+            },
+            {
+              "label": "text unrecognised: text that is not a number or a known result word",
+              "value": "text_unrecognised"
+            },
+            {
+              "label": "unit missing: no unit, and both units are plausible: not guessed",
+              "value": "unit_missing"
+            },
+            {
+              "label": "unit unrecognised: unit not known for this test",
+              "value": "unit_unrecognised"
+            },
+            {
+              "label": "unit conflict: unit in the value disagrees with the unit field",
+              "value": "unit_conflict"
+            },
+            {
+              "label": "implausible value: value impossible in the stated unit: not guessed",
+              "value": "implausible_value"
+            },
+            {
+              "label": "ambiguous separator: comma could be decimal or thousands: not guessed",
+              "value": "ambiguous_separator"
+            },
+            {
+              "label": "unknown test: code and description match none of the ten tests",
+              "value": "unknown_test"
+            }
+          ],
+          "value": "ALL",
+          "clearable": false
+        }
+      }
+    },
+    {
+      "id": "dq_kpi",
+      "title": "Nothing dropped",
+      "position": {
+        "row": 1,
+        "order": 2,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "primary",
+        "outline": true
+      },
+      "triggered_by": [
+        "q_test",
+        "q_reason"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://stratabi-mock/modules/clinical_labs/quality_dq_kpi.parquet"
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "template": "### {dropped:,} rows dropped\n{rows_in_label} rows in, {rows_out_label} out.\n\nIn this selection ({selected} rows): {unreadable} values left NULL with a reason, {converted} unit conversions, {censored} censored, {superseded} superseded, {duplicates} duplicates, {clean} with no flag.",
+          "content": "..."
+        }
+      }
+    },
+    {
+      "id": "dq_reasons",
+      "title": "Rows by reason and site",
+      "position": {
+        "row": 1,
+        "order": 3,
+        "width": 9,
+        "stack": "main"
+      },
+      "card": {
+        "color": "info",
+        "outline": true
+      },
+      "triggered_by": [
+        "q_test",
+        "q_reason"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://stratabi-mock/modules/clinical_labs/quality_dq_reasons.parquet"
+      },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "520px",
+          "figure": {
+            "data": [
+              {
+                "type": "bar",
+                "orientation": "h",
+                "x": "@count",
+                "y": "@reason_label",
+                "split_by": "site",
+                "text": "@count_label",
+                "textposition": "outside",
+                "hovertemplate": "%{y} at %{fullData.name}: %{x:,}<extra></extra>"
+              }
+            ],
+            "layout": {
+              "colorway": [
+                "#4aa3ff",
+                "#f2b84b"
+              ],
+              "barmode": "group",
+              "margin": {
+                "t": 10,
+                "r": 30,
+                "b": 44,
+                "l": 150
+              },
+              "xaxis": {
+                "title": "rows (log scale; reasons with 1 to 10 rows are not drawn)",
+                "type": "log"
+              },
+              "yaxis": {
+                "categoryorder": "total ascending"
+              },
+              "legend": {
+                "orientation": "h",
+                "y": 1.06
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "dq_time",
+      "title": "Share of each month's rows by reason group",
+      "position": {
+        "row": 2,
+        "order": 0,
+        "width": 12
+      },
+      "card": {
+        "color": "success",
+        "outline": true
+      },
+      "triggered_by": [
+        "q_test",
+        "q_reason"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://stratabi-mock/modules/clinical_labs/quality_dq_time.parquet"
+      },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "340px",
+          "figure": {
+            "data": [
+              {
+                "type": "scatter",
+                "mode": "lines+markers",
+                "x": "@month",
+                "y": "@share_pct",
+                "split_by": "group",
+                "marker": {
+                  "size": 4
+                },
+                "hovertemplate": "%{fullData.name}, %{x|%b %Y}: %{y:.1f}%<extra></extra>"
+              }
+            ],
+            "layout": {
+              "colorway": [
+                "#4aa3ff",
+                "#3fb68b",
+                "#b48ef0",
+                "#e5534b",
+                "#f2b84b",
+                "#9fb3c8"
+              ],
+              "margin": {
+                "t": 10,
+                "r": 14,
+                "b": 44,
+                "l": 56
+              },
+              "xaxis": {
+                "title": "month collected"
+              },
+              "yaxis": {
+                "title": "% of the month's rows",
+                "rangemode": "tozero"
+              },
+              "legend": {
+                "orientation": "h",
+                "y": 1.14
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "dq_samples",
+      "title": "Sample rows: raw to canonical",
+      "position": {
+        "row": 3,
+        "order": 0,
+        "width": 12
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true
+      },
+      "triggered_by": [
+        "q_test",
+        "q_reason"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://stratabi-mock/modules/clinical_labs/quality_dq_samples.parquet"
+      },
+      "block": {
+        "type": "table",
+        "config": {
+          "page_size": 10,
+          "height": "420px",
+          "column_defs": [
+            {
+              "field": "row_id",
+              "headerName": "Row",
+              "pinned": "left",
+              "width": 120
+            },
+            {
+              "field": "patient_id",
+              "headerName": "Patient",
+              "width": 110
+            },
+            {
+              "field": "site",
+              "headerName": "Site",
+              "width": 90
+            },
+            {
+              "field": "test",
+              "headerName": "Test",
+              "width": 130
+            },
+            {
+              "field": "value_raw",
+              "headerName": "Raw value",
+              "width": 130
+            },
+            {
+              "field": "unit_raw",
+              "headerName": "Raw unit",
+              "width": 100
+            },
+            {
+              "field": "canonical",
+              "headerName": "Canonical",
+              "width": 110,
+              "cellClassRules": {
+                "text-danger fw-semibold": "params.value == 'NULL'"
+              }
+            },
+            {
+              "field": "unit",
+              "headerName": "Unit",
+              "width": 110
+            },
+            {
+              "field": "collected_raw",
+              "headerName": "Collected (as sent)",
+              "width": 160
+            },
+            {
+              "field": "collected_utc",
+              "headerName": "Collected (UTC)",
+              "width": 150
+            },
+            {
+              "field": "flags",
+              "headerName": "What was done",
+              "flex": 2,
+              "minWidth": 320
+            }
+          ]
+        }
+      },
+      "artifact": {
+        "download": true
+      }
+    },
+    {
+      "id": "footer",
+      "position": {
+        "row": 4,
+        "order": 0,
+        "width": 12
+      },
+      "card": {
+        "show_header": false,
+        "visible": false
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "content": "**All data here is synthetic.** The generator injects known mess (censored values, text results, mixed units, decimal commas, corrections, duplicates, local codes, timestamps with no timezone) at known rates, and the harmoniser keeps every row: a value it cannot read safely becomes NULL with the reason on that row. Nothing on this page is medical advice.",
+          "style": {
+            "fontSize": "0.85rem",
+            "opacity": 0.8
+          }
+        }
+      }
+    }
+  ]
+}
