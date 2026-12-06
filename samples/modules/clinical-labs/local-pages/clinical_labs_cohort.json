@@ -1,0 +1,412 @@
+{
+  "name": "clinical_labs_cohort",
+  "description": "Cohort summary. Synthetic data.",
+  "layout": [
+    {
+      "id": "intro",
+      "position": {
+        "row": 0,
+        "order": 0,
+        "width": 12
+      },
+      "card": {
+        "show_header": false,
+        "visible": false
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "html": "basic",
+          "content": "<span class=\"md-badge md-badge-warn\">Synthetic data</span> Every patient, result and site on this page is generated. There are no real people, names or addresses; patient ids such as P000306 are made up. Share of patients whose latest result in the window is outside its reference range, by department and age band. Following the CMS cell-size rule, any count from 1 to 10 shows as <11 and the share is withheld; suppression happens inside the function, so a small count never reaches the page."
+        }
+      }
+    },
+    {
+      "id": "c_test",
+      "position": {
+        "row": 1,
+        "order": 0,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true
+      },
+      "block": {
+        "type": "input_select",
+        "config": {
+          "input_id": "c_test",
+          "label": "Test",
+          "component": "dropdown",
+          "label_position": "top",
+          "options": [
+            {
+              "label": "Glucose (LOINC 2345-7)",
+              "value": "glucose"
+            },
+            {
+              "label": "HbA1c (LOINC 4548-4)",
+              "value": "hba1c"
+            },
+            {
+              "label": "Creatinine (LOINC 2160-0)",
+              "value": "creatinine"
+            },
+            {
+              "label": "eGFR (LOINC 98979-8)",
+              "value": "egfr"
+            },
+            {
+              "label": "Potassium (LOINC 2823-3)",
+              "value": "potassium"
+            },
+            {
+              "label": "Sodium (LOINC 2951-2)",
+              "value": "sodium"
+            },
+            {
+              "label": "Hemoglobin (LOINC 718-7)",
+              "value": "hemoglobin"
+            },
+            {
+              "label": "LDL cholesterol (LOINC 13457-7)",
+              "value": "ldl"
+            },
+            {
+              "label": "TSH (LOINC 3016-3)",
+              "value": "tsh"
+            },
+            {
+              "label": "ALT (LOINC 1742-6)",
+              "value": "alt"
+            }
+          ],
+          "value": "glucose",
+          "clearable": false
+        }
+      }
+    },
+    {
+      "id": "date_from",
+      "position": {
+        "row": 1,
+        "order": 1,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true
+      },
+      "block": {
+        "type": "input_text",
+        "config": {
+          "input_id": "date_from",
+          "label": "From",
+          "label_position": "left",
+          "label_width": "6rem",
+          "multiline": false,
+          "input_type": "date",
+          "value": "2021-11-01"
+        }
+      }
+    },
+    {
+      "id": "date_to",
+      "position": {
+        "row": 1,
+        "order": 2,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true
+      },
+      "block": {
+        "type": "input_text",
+        "config": {
+          "input_id": "date_to",
+          "label": "To",
+          "label_position": "left",
+          "label_width": "6rem",
+          "multiline": false,
+          "input_type": "date",
+          "value": "2026-10-31"
+        }
+      }
+    },
+    {
+      "id": "coh_kpi",
+      "title": "Out of range",
+      "position": {
+        "row": 1,
+        "order": 3,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "primary",
+        "outline": true
+      },
+      "triggered_by": [
+        "c_test",
+        "date_from",
+        "date_to"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://stratabi-mock/modules/clinical_labs/cohort_coh_kpi.parquet"
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "template": "### {share} out of range\n{test} ({unit}, reference {ref}): {out_of_range} of {patients} patients, latest result {date_from} to {date_to}.\n\nHighest department: {top_dept} ({top_share}).",
+          "content": "..."
+        }
+      }
+    },
+    {
+      "id": "coh_heat",
+      "title": "Share out of range by department and age band",
+      "position": {
+        "row": 1,
+        "order": 4,
+        "width": 9,
+        "stack": "main"
+      },
+      "card": {
+        "color": "info",
+        "outline": true
+      },
+      "triggered_by": [
+        "c_test",
+        "date_from",
+        "date_to"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://stratabi-mock/modules/clinical_labs/cohort_coh_heat.parquet"
+      },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "430px",
+          "figure": {
+            "data": [
+              {
+                "type": "scatter",
+                "mode": "markers+text",
+                "name": "Share out of range",
+                "x": "@age_band",
+                "y": "@department",
+                "text": "@share_text",
+                "textfont": {
+                  "size": 12
+                },
+                "marker": {
+                  "symbol": "square",
+                  "size": 48,
+                  "color": "@share_pct",
+                  "colorscale": [
+                    [
+                      0,
+                      "#2c5f8a"
+                    ],
+                    [
+                      0.5,
+                      "#b9770e"
+                    ],
+                    [
+                      1,
+                      "#c0392b"
+                    ]
+                  ],
+                  "cmin": 0,
+                  "colorbar": {
+                    "title": {
+                      "text": "% out of range"
+                    },
+                    "thickness": 12
+                  }
+                },
+                "customdata": "@patients",
+                "hovertemplate": "%{y}, %{x}: %{text} out of range<extra></extra>",
+                "transforms": [
+                  {
+                    "type": "filter",
+                    "target": "@suppressed",
+                    "operation": "=",
+                    "value": 0
+                  }
+                ]
+              },
+              {
+                "type": "scatter",
+                "mode": "markers+text",
+                "name": "Suppressed (<11)",
+                "x": "@age_band",
+                "y": "@department",
+                "text": "@share_text",
+                "textfont": {
+                  "size": 12
+                },
+                "marker": {
+                  "symbol": "square",
+                  "size": 48,
+                  "color": "rgba(159,179,200,0.25)"
+                },
+                "hovertemplate": "%{y}, %{x}: count suppressed<extra></extra>",
+                "transforms": [
+                  {
+                    "type": "filter",
+                    "target": "@suppressed",
+                    "operation": "=",
+                    "value": 1
+                  }
+                ]
+              }
+            ],
+            "layout": {
+              "margin": {
+                "t": 10,
+                "r": 14,
+                "b": 44,
+                "l": 110
+              },
+              "xaxis": {
+                "title": "age band",
+                "categoryorder": "array",
+                "categoryarray": [
+                  "18-39",
+                  "40-49",
+                  "50-59",
+                  "60-69",
+                  "70+"
+                ]
+              },
+              "yaxis": {
+                "autorange": "reversed",
+                "categoryorder": "array",
+                "categoryarray": [
+                  "Primary Care",
+                  "Endocrinology",
+                  "Nephrology",
+                  "Cardiology",
+                  "Oncology",
+                  "Emergency"
+                ]
+              },
+              "legend": {
+                "orientation": "h",
+                "y": 1.1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "coh_table",
+      "title": "Counts and shares, with the cell-size rule applied",
+      "position": {
+        "row": 2,
+        "order": 0,
+        "width": 12
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true
+      },
+      "triggered_by": [
+        "c_test",
+        "date_from",
+        "date_to"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "exec": {
+        "type": "cache",
+        "cache_s3_uri": "s3://stratabi-mock/modules/clinical_labs/cohort_coh_table.parquet"
+      },
+      "block": {
+        "type": "table",
+        "config": {
+          "page_size": 15,
+          "height": "480px",
+          "column_defs": [
+            {
+              "field": "dimension",
+              "headerName": "Group by",
+              "pinned": "left",
+              "width": 140
+            },
+            {
+              "field": "name",
+              "headerName": "Group",
+              "width": 160
+            },
+            {
+              "field": "patients",
+              "headerName": "Patients",
+              "width": 120,
+              "type": "rightAligned"
+            },
+            {
+              "field": "out_of_range",
+              "headerName": "Out of range",
+              "width": 140,
+              "type": "rightAligned"
+            },
+            {
+              "field": "share_text",
+              "headerName": "Share",
+              "width": 110,
+              "type": "rightAligned",
+              "cellClassRules": {
+                "text-warning": "params.value == '<11'"
+              }
+            }
+          ]
+        }
+      },
+      "artifact": {
+        "download": true
+      }
+    },
+    {
+      "id": "footer",
+      "position": {
+        "row": 3,
+        "order": 0,
+        "width": 12
+      },
+      "card": {
+        "show_header": false,
+        "visible": false
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "content": "**All data here is synthetic.** The generator injects known mess (censored values, text results, mixed units, decimal commas, corrections, duplicates, local codes, timestamps with no timezone) at known rates, and the harmoniser keeps every row: a value it cannot read safely becomes NULL with the reason on that row. Nothing on this page is medical advice.",
+          "style": {
+            "fontSize": "0.85rem",
+            "opacity": 0.8
+          }
+        }
+      }
+    }
+  ]
+}

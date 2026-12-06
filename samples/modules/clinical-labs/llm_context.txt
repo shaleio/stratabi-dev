@@ -1,0 +1,29 @@
+clinical_labs: a demonstration module with synthetic data (about 2,000 generated patients, ten common lab tests,
+five years, injected mess). Module type multi_page_app: three pages of native inputs, KPI cards, charts and tables.
+Not for real patients or clinical decisions. Every identifier is made up; there are no names or addresses.
+
+Pages (page_id) and their Lambda (lambda_index): all tiles are sync Lambda tiles that return a Parquet frame.
+  trend (0)    inputs patient (P000306 style id), test (glucose, hba1c, creatinine, egfr, potassium, sodium,
+               hemoglobin, ldl, tsh, alt), date_from, date_to (YYYY-MM-DD), units (us | si), flagged
+               (include | hide | only).
+               trend_kpi (one row: latest, latest_date, status, ref, trend, n_results, n_flagged, n_null, n_hidden,
+               n_nodate, who), trend_chart (collected, value, kind clean|flagged|censored|none, ref_lo, ref_hi, what,
+               axis), trend_table (collected_utc, collected_raw, value_raw, unit_raw, canonical, status, current, flags)
+  quality (1)  inputs q_test (ALL or a test), q_reason (ALL or a flag key).
+               dq_kpi (rows_in, rows_out, dropped = 0, counts as labels), dq_reasons (reason_label, site, count,
+               count_label), dq_time (month, group, share_pct), dq_samples (row_id ... flags)
+  cohort (2)   inputs c_test, date_from, date_to.
+               coh_kpi, coh_heat (department, age_band, share_pct, share_text, patients, out_of_range,
+               suppressed 0|1|2), coh_table (dimension, name, patients, out_of_range, share_text)
+
+The harmoniser (src/labs/harmonise.py, pure Python) turns every raw row into one canonical row and never drops
+or guesses: a value it cannot read safely is NULL with the reason in the row's flags. Flags: tz_assumed, local_code,
+desc_mapped, converted_unit, decimal_comma, thousands_separator, unit_in_value, unit_inferred, censored,
+dst_ambiguous, dst_gap, correction, bad_timestamp, superseded, duplicate, text_hemolyzed, text_qns, text_comment,
+text_pending, text_blank, text_unrecognised, unit_missing, unit_unrecognised, unit_conflict, implausible_value,
+ambiguous_separator, unknown_test. The raw value and unit always stay on the row.
+
+Small-cell suppression: any count from 1 to 10 is replaced by the label "<11" inside the Lambda (cohort.py), with
+complementary suppression so a hidden cell cannot be recovered from a margin. Frames never contain the number.
+Patient ids are inputs only: the functions do not log them or repeat them in an error message.
+The functions read no data store and make no network call.
