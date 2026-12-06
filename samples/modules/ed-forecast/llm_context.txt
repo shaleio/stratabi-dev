@@ -1,0 +1,26 @@
+ed_forecast: a demonstration module with synthetic data (a fictional regional hospital's emergency department
+and inpatient beds, January 2024 to November 2026). Module type app: one page of native controls, KPI cards,
+charts and a table. Not for real hospitals, patients or staffing decisions.
+
+Page inputs (input_id): horizon ("7", "14", "21", "28" days), level ("80", "90", "95" percent), threshold ("85",
+"90", "95", "100" percent occupancy), surge (arrivals change in percent, -20 to 50), beds (staffed beds, 280 to
+400), los (length of stay change in percent, -20 to 20). Tiles list the control tile ids they depend on in
+triggered_by (ctl_horizon, ctl_level, ctl_threshold, ctl_surge, ctl_beds, ctl_los); the history tiles load once.
+
+Functions (lambda_index) and tiles:
+  0 forecast  census_chart (day, census, median, lo, hi, likely_over, beds, threshold_beds, labels),
+              arrivals_chart (day, arrivals, median, lo, hi, base, labels), kpi_peak (peak_census, peak_occ,
+              peak_day, beds, room, horizon, now, now_occ), kpi_days (expected_days, likely_days, full_days,
+              horizon, threshold_pct, first), projection_table (date, dow, arrivals, arrivals_lo, arrivals_hi,
+              ed_admissions, electives, census, census_lo, census_hi, occupancy_pct, p_over_pct, status)
+  1 history   kpi_accuracy (mape_census, mape_census_naive, mape_arrivals, mape_arrivals_naive, inside, days,
+              runs, horizon, inside_pct, model), season_chart (day, arrivals, mean28, season_pct, holiday,
+              occupancy_pct), pattern_heatmap (weekday, hour, arrivals)
+
+The models (numpy only, deterministic): daily arrivals adjusted for an annual (flu season) index and holidays,
+then SARIMA with a weekly season on the last 182 days, the order chosen by AICc (sarima.py, the same file as the
+cost-forecast example). 1,000 seeded paths of arrivals, thinned to admissions by the last 56 days' admission rate
+(drawn per path with its historical forecast error), turned into a midnight census by a lognormal length of
+stay (fitted to the last year's stays) and the hour patients are admitted; patients already in beds stay with
+their conditional probability. The probability that a day's census tops threshold x beds, summed, is the
+expected number of days over. The functions read no data store and make no network call.

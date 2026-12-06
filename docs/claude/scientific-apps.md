@@ -1,7 +1,7 @@
 # Example modules: interactive apps and big-data results
 
 Read this when your task is a module that is more than a Lambda behind a table: an embedded
-application, tiles that follow it, long series, or results too big for one object. Four example
+application, tiles that follow it, long series, or results too big for one object. Five example
 modules in `samples/modules/` are the references. All of them use synthetic data, run on the
 local mock with no AWS, and ship the OpenTofu that deploys them properly (`tofu/`: Lambdas, least-privilege
 IAM, module and block registration; `tofu test` runs offline). Run one with `python run_local.py --check`
@@ -13,6 +13,7 @@ in its folder (`pip install "moto[server]>=5"` first). Each README says exactly 
 | `reservoir-lab/` | native inputs driving sync Lambda tiles, with no HTML extension |
 | `vibration-lab/` | async tiles, a shared cache, a prefix result, an extension with `downsample`, `plotly_resampler` |
 | `cost-forecast/` | model fitting in Lambda (SARIMA, a driver regression, a backtest) behind native controls, each tile triggered by exactly the controls it reads; an `html_app` that reads those controls with `onParam` and sets one page input from a drawn shape; a forecasting function other modules can call or copy |
+| `ed-forecast/` | forecasting and Monte Carlo simulation in Lambda behind native sliders (no HTML extension), each tile triggered by exactly the controls it reads and history tiles that load once; a model checked by blind backtests |
 
 The module contract itself (Lambda event, result keys, manifest, install) is `stratabi design module`
 and `docs/claude/modules.md`. This guide only adds how the examples use it.

@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+tofu/.terraform/
+tofu/.terraform.lock.hcl
+tofu/pkg/
+*.tfstate
+*.tfstate.*
+tests/app-pages/

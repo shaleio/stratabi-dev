@@ -1,0 +1,1044 @@
+{
+  "schema_version": "1.0",
+  "module_id": "ed_forecast",
+  "module_type": "app",
+  "ui": {
+    "card_style": "match"
+  },
+  "label": "ED Forecast",
+  "description": "A fictional hospital's emergency department with synthetic data: SARIMA forecasts of daily arrivals (the same engine as the cost-forecast example), admissions turned into a midnight bed census through the length-of-stay distribution, and the days over an alert level under a surge, bed or length-of-stay scenario. Every model runs in the module's Lambda functions.",
+  "version": "1.9.0",
+  "service_dependencies": [
+    {
+      "service_type": "lambda",
+      "name": "ed_forecast.forecast and .history",
+      "required": true
+    },
+    {
+      "service_type": "s3",
+      "name": "stratabi system bucket (tile results)",
+      "required": true
+    }
+  ],
+  "lambdas": [
+    {
+      "function_id": "forecast",
+      "handler": "handler.forecast_handler",
+      "runtime": "python3.13",
+      "memory_mb": 1769,
+      "timeout_seconds": 20,
+      "trigger": "dashboard_event",
+      "description": "Arrivals forecast, admissions and the bed census over the horizon with the scenario applied: tiles census_chart, arrivals_chart, kpi_peak, kpi_days, projection_table."
+    },
+    {
+      "function_id": "history",
+      "handler": "handler.history_handler",
+      "runtime": "python3.13",
+      "memory_mb": 1769,
+      "timeout_seconds": 20,
+      "trigger": "dashboard_event",
+      "description": "Backtest of arrivals and census, the seasonal pattern and the hour-by-weekday pattern: tiles kpi_accuracy, season_chart, pattern_heatmap. They load once."
+    }
+  ],
+  "layout": [
+    {
+      "id": "intro",
+      "position": {
+        "row": 0,
+        "order": 0,
+        "width": 12
+      },
+      "card": {
+        "show_header": false,
+        "visible": false
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "html": "basic",
+          "content": "<span class=\"md-badge md-badge-warn\">Synthetic hospital</span> **ED Forecast.** A fictional regional hospital's emergency department, January 2024 to November 2026: hourly arrivals with weekly and time-of-day patterns, a flu season every winter and holiday dips, admissions and a midnight bed census. The page forecasts arrivals with the same SARIMA engine as the cost-forecast example (weekly season instead of monthly), turns them into beds through the length-of-stay distribution, and counts the days over your alert level. Try a 15% surge, or open ten more beds."
+        }
+      }
+    },
+    {
+      "id": "ctl_horizon",
+      "position": {
+        "row": 1,
+        "order": 0,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true,
+        "visible": false,
+        "border": "top"
+      },
+      "block": {
+        "type": "input_select",
+        "config": {
+          "input_id": "horizon",
+          "label": "Horizon",
+          "component": "dropdown",
+          "options": [
+            {
+              "label": "7 days",
+              "value": "7"
+            },
+            {
+              "label": "14 days",
+              "value": "14"
+            },
+            {
+              "label": "21 days",
+              "value": "21"
+            },
+            {
+              "label": "28 days",
+              "value": "28"
+            }
+          ],
+          "value": "14",
+          "clearable": false,
+          "label_position": "left",
+          "label_width": "6.5rem"
+        }
+      }
+    },
+    {
+      "id": "ctl_level",
+      "position": {
+        "row": 1,
+        "order": 1,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true,
+        "visible": false,
+        "border": "middle"
+      },
+      "block": {
+        "type": "input_select",
+        "config": {
+          "input_id": "level",
+          "label": "Interval",
+          "component": "dropdown",
+          "options": [
+            {
+              "label": "80%",
+              "value": "80"
+            },
+            {
+              "label": "90%",
+              "value": "90"
+            },
+            {
+              "label": "95%",
+              "value": "95"
+            }
+          ],
+          "value": "90",
+          "clearable": false,
+          "label_position": "left",
+          "label_width": "6.5rem"
+        }
+      }
+    },
+    {
+      "id": "ctl_threshold",
+      "position": {
+        "row": 1,
+        "order": 2,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true,
+        "visible": false,
+        "border": "middle"
+      },
+      "block": {
+        "type": "input_select",
+        "config": {
+          "input_id": "threshold",
+          "label": "Alert at",
+          "component": "dropdown",
+          "options": [
+            {
+              "label": "85% occupancy",
+              "value": "85"
+            },
+            {
+              "label": "90% occupancy",
+              "value": "90"
+            },
+            {
+              "label": "95% occupancy",
+              "value": "95"
+            },
+            {
+              "label": "100% occupancy",
+              "value": "100"
+            }
+          ],
+          "value": "95",
+          "clearable": false,
+          "label_position": "left",
+          "label_width": "6.5rem"
+        }
+      }
+    },
+    {
+      "id": "ctl_surge",
+      "position": {
+        "row": 1,
+        "order": 3,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true,
+        "visible": false,
+        "border": "middle"
+      },
+      "block": {
+        "type": "input_range",
+        "config": {
+          "input_id": "surge",
+          "label": "Arrivals surge (%)",
+          "min": -20,
+          "max": 50,
+          "step": 5,
+          "value": 0,
+          "label_position": "top"
+        }
+      }
+    },
+    {
+      "id": "ctl_beds",
+      "position": {
+        "row": 1,
+        "order": 4,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true,
+        "visible": false,
+        "border": "middle"
+      },
+      "block": {
+        "type": "input_range",
+        "config": {
+          "input_id": "beds",
+          "label": "Staffed beds",
+          "min": 280,
+          "max": 400,
+          "step": 5,
+          "value": 330,
+          "label_position": "top"
+        }
+      }
+    },
+    {
+      "id": "ctl_los",
+      "position": {
+        "row": 1,
+        "order": 5,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true,
+        "visible": false,
+        "border": "bottom"
+      },
+      "block": {
+        "type": "input_range",
+        "config": {
+          "input_id": "los",
+          "label": "Length of stay change (%)",
+          "min": -20,
+          "max": 20,
+          "step": 5,
+          "value": 0,
+          "label_position": "top"
+        }
+      }
+    },
+    {
+      "id": "kpi_peak",
+      "title": "Peak bed census",
+      "position": {
+        "row": 1,
+        "order": 6,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "primary",
+        "outline": true
+      },
+      "exec": {
+        "type": "lambda",
+        "module_id": "ed_forecast",
+        "lambda_index": 0,
+        "sync": true,
+        "timeout_seconds": 20,
+        "result_kind": "dataframe",
+        "result_format": "parquet",
+        "result_name": "result.parquet"
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "template": "### {peak_occ:.0f}% on {peak_day}\n{peak_census:.0f} of {beds} staffed beds in the next {horizon} days (median): {room}. Last midnight census: {now} ({now_occ:.0f}%).",
+          "content": "..."
+        }
+      },
+      "triggered_by": [
+        "ctl_horizon",
+        "ctl_level",
+        "ctl_surge",
+        "ctl_beds",
+        "ctl_threshold",
+        "ctl_los"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "controls": {
+        "run_button": false
+      }
+    },
+    {
+      "id": "kpi_days",
+      "title": "Days over the alert level",
+      "position": {
+        "row": 1,
+        "order": 7,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "primary",
+        "outline": true
+      },
+      "exec": {
+        "type": "lambda",
+        "module_id": "ed_forecast",
+        "lambda_index": 0,
+        "sync": true,
+        "timeout_seconds": 20,
+        "result_kind": "dataframe",
+        "result_format": "parquet",
+        "result_name": "result.parquet"
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "template": "### {expected_days:.1f} days expected\nAbove {threshold_pct:.0f}% occupancy in the next {horizon} days; {likely_days} more likely than not. {first} Over capacity: {full_days:.1f} days expected.",
+          "content": "..."
+        }
+      },
+      "triggered_by": [
+        "ctl_horizon",
+        "ctl_level",
+        "ctl_surge",
+        "ctl_beds",
+        "ctl_threshold",
+        "ctl_los"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "controls": {
+        "run_button": false
+      }
+    },
+    {
+      "id": "kpi_accuracy",
+      "title": "Backtest: the past year, run blind",
+      "position": {
+        "row": 1,
+        "order": 8,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "primary",
+        "outline": true
+      },
+      "exec": {
+        "type": "lambda",
+        "module_id": "ed_forecast",
+        "lambda_index": 1,
+        "sync": true,
+        "timeout_seconds": 20,
+        "result_kind": "dataframe",
+        "result_format": "parquet",
+        "result_name": "result.parquet"
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "template": "### {mape_census:.1f}% census error\n{runs} blind {horizon}-day runs: census MAPE {mape_census:.1f}% (keeping the last census: {mape_census_naive:.1f}%), arrivals {mape_arrivals:.1f}% (same weekday last week: {mape_arrivals_naive:.1f}%). The 90% band held {inside} of {days} days ({inside_pct:.0f}%).",
+          "content": "..."
+        }
+      }
+    },
+    {
+      "id": "census_chart",
+      "title": "Midnight bed census: the last 8 weeks and the forecast",
+      "position": {
+        "row": 1,
+        "order": 9,
+        "width": 9,
+        "stack": "main"
+      },
+      "card": {
+        "color": "info",
+        "outline": true
+      },
+      "exec": {
+        "type": "lambda",
+        "module_id": "ed_forecast",
+        "lambda_index": 0,
+        "sync": true,
+        "timeout_seconds": 20,
+        "result_kind": "dataframe",
+        "result_format": "parquet",
+        "result_name": "result.parquet"
+      },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "470px",
+          "figure": {
+            "data": [
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "x": "@day",
+                "y": "@hi",
+                "line": {
+                  "width": 0
+                },
+                "showlegend": false,
+                "hoverinfo": "skip"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "@band_label[0]",
+                "x": "@day",
+                "y": "@lo",
+                "line": {
+                  "width": 0
+                },
+                "fill": "tonexty",
+                "fillcolor": "rgba(74,163,255,0.18)",
+                "hoverinfo": "skip"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines+markers",
+                "name": "Census",
+                "x": "@day",
+                "y": "@census",
+                "line": {
+                  "color": "#9fb3c8",
+                  "width": 2
+                },
+                "marker": {
+                  "size": 4
+                },
+                "hovertemplate": "%{x|%a %d %b}: %{y:.0f} beds<extra>Census</extra>"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "Forecast (median)",
+                "x": "@day",
+                "y": "@median",
+                "line": {
+                  "color": "#4aa3ff",
+                  "width": 2.5,
+                  "dash": "dash"
+                },
+                "hovertemplate": "%{x|%a %d %b}: %{y:.0f} beds<extra>Forecast</extra>"
+              },
+              {
+                "type": "scatter",
+                "mode": "markers",
+                "name": "More likely than not over the alert",
+                "x": "@day",
+                "y": "@likely_over",
+                "marker": {
+                  "size": 11,
+                  "color": "#e5534b",
+                  "symbol": "circle-open",
+                  "line": {
+                    "width": 2
+                  }
+                },
+                "hovertemplate": "%{x|%a %d %b}: likely over<extra></extra>"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "@threshold_label[0]",
+                "x": "@day",
+                "y": "@threshold_beds",
+                "line": {
+                  "color": "#f2b84b",
+                  "width": 1.5,
+                  "dash": "dot"
+                },
+                "hoverinfo": "skip"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "@beds_label[0]",
+                "x": "@day",
+                "y": "@beds",
+                "line": {
+                  "color": "#e5534b",
+                  "width": 1.5
+                },
+                "hoverinfo": "skip"
+              }
+            ],
+            "layout": {
+              "margin": {
+                "t": 10,
+                "r": 14,
+                "b": 40,
+                "l": 56
+              },
+              "xaxis": {
+                "type": "date"
+              },
+              "yaxis": {
+                "title": "patients in a bed at midnight",
+                "tickformat": ",.0f"
+              },
+              "legend": {
+                "orientation": "h",
+                "y": -0.14
+              }
+            }
+          }
+        }
+      },
+      "triggered_by": [
+        "ctl_horizon",
+        "ctl_level",
+        "ctl_surge",
+        "ctl_beds",
+        "ctl_threshold",
+        "ctl_los"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "controls": {
+        "run_button": false
+      }
+    },
+    {
+      "id": "arrivals_chart",
+      "title": "ED arrivals per day: the last 8 weeks and the forecast",
+      "position": {
+        "row": 1,
+        "order": 10,
+        "width": 9,
+        "stack": "main"
+      },
+      "card": {
+        "color": "info",
+        "outline": true
+      },
+      "exec": {
+        "type": "lambda",
+        "module_id": "ed_forecast",
+        "lambda_index": 0,
+        "sync": true,
+        "timeout_seconds": 20,
+        "result_kind": "dataframe",
+        "result_format": "parquet",
+        "result_name": "result.parquet"
+      },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "380px",
+          "figure": {
+            "data": [
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "x": "@day",
+                "y": "@hi",
+                "line": {
+                  "width": 0
+                },
+                "showlegend": false,
+                "hoverinfo": "skip"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "@band_label[0]",
+                "x": "@day",
+                "y": "@lo",
+                "line": {
+                  "width": 0
+                },
+                "fill": "tonexty",
+                "fillcolor": "rgba(74,163,255,0.18)",
+                "hoverinfo": "skip"
+              },
+              {
+                "type": "bar",
+                "name": "Arrivals",
+                "x": "@day",
+                "y": "@arrivals",
+                "marker": {
+                  "color": "#9fb3c8"
+                },
+                "hovertemplate": "%{x|%a %d %b}: %{y:.0f}<extra>Arrivals</extra>"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines+markers",
+                "name": "@forecast_label[0]",
+                "x": "@day",
+                "y": "@median",
+                "line": {
+                  "color": "#4aa3ff",
+                  "width": 2.5
+                },
+                "marker": {
+                  "size": 5
+                },
+                "hovertemplate": "%{x|%a %d %b}: %{y:.0f}<extra>Forecast</extra>"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "Without the surge",
+                "x": "@day",
+                "y": "@base",
+                "line": {
+                  "color": "#f2b84b",
+                  "width": 1.5,
+                  "dash": "dot"
+                },
+                "hovertemplate": "%{x|%a %d %b}: %{y:.0f}<extra>Without surge</extra>"
+              }
+            ],
+            "layout": {
+              "margin": {
+                "t": 10,
+                "r": 14,
+                "b": 40,
+                "l": 56
+              },
+              "bargap": 0.25,
+              "xaxis": {
+                "type": "date"
+              },
+              "yaxis": {
+                "title": "arrivals per day",
+                "tickformat": ",.0f"
+              },
+              "legend": {
+                "orientation": "h",
+                "y": -0.18
+              }
+            }
+          }
+        }
+      },
+      "triggered_by": [
+        "ctl_horizon",
+        "ctl_level",
+        "ctl_surge"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "controls": {
+        "run_button": false
+      }
+    },
+    {
+      "id": "season_chart",
+      "title": "Three years of arrivals: weekly noise, winter flu, holiday dips",
+      "position": {
+        "row": 2,
+        "order": 0,
+        "width": 7
+      },
+      "card": {
+        "color": "info",
+        "outline": true
+      },
+      "exec": {
+        "type": "lambda",
+        "module_id": "ed_forecast",
+        "lambda_index": 1,
+        "sync": true,
+        "timeout_seconds": 20,
+        "result_kind": "dataframe",
+        "result_format": "parquet",
+        "result_name": "result.parquet"
+      },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "400px",
+          "figure": {
+            "data": [
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "Arrivals per day",
+                "x": "@day",
+                "y": "@arrivals",
+                "line": {
+                  "color": "rgba(159,179,200,0.45)",
+                  "width": 1
+                },
+                "hovertemplate": "%{x|%a %d %b %Y}: %{y:.0f}<extra></extra>"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "28-day mean",
+                "x": "@day",
+                "y": "@mean28",
+                "line": {
+                  "color": "#4aa3ff",
+                  "width": 2.5
+                },
+                "hovertemplate": "%{x|%d %b %Y}: %{y:.0f}<extra>28-day mean</extra>"
+              },
+              {
+                "type": "scatter",
+                "mode": "markers",
+                "name": "Public holiday",
+                "x": "@day",
+                "y": "@holiday",
+                "marker": {
+                  "color": "#f2b84b",
+                  "size": 7,
+                  "symbol": "triangle-down"
+                },
+                "hovertemplate": "%{x|%a %d %b %Y}: %{y:.0f}<extra>Holiday</extra>"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "Seasonal index",
+                "x": "@day",
+                "y": "@season_pct",
+                "yaxis": "y2",
+                "line": {
+                  "color": "#b48ef0",
+                  "width": 2
+                },
+                "hovertemplate": "%{x|%d %b}: %{y:+.1f}%<extra>Season</extra>"
+              }
+            ],
+            "layout": {
+              "margin": {
+                "t": 10,
+                "r": 14,
+                "b": 36,
+                "l": 56
+              },
+              "xaxis": {
+                "type": "date",
+                "anchor": "y2"
+              },
+              "yaxis": {
+                "title": "arrivals per day",
+                "domain": [
+                  0.36,
+                  1.0
+                ]
+              },
+              "yaxis2": {
+                "title": "season %",
+                "domain": [
+                  0.0,
+                  0.26
+                ],
+                "ticksuffix": "%",
+                "anchor": "x"
+              },
+              "legend": {
+                "orientation": "h",
+                "y": -0.12
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "pattern_heatmap",
+      "title": "Arrivals by hour and weekday, last 13 weeks",
+      "position": {
+        "row": 2,
+        "order": 1,
+        "width": 5
+      },
+      "card": {
+        "color": "info",
+        "outline": true
+      },
+      "exec": {
+        "type": "lambda",
+        "module_id": "ed_forecast",
+        "lambda_index": 1,
+        "sync": true,
+        "timeout_seconds": 20,
+        "result_kind": "dataframe",
+        "result_format": "parquet",
+        "result_name": "result.parquet"
+      },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "400px",
+          "figure": {
+            "data": [
+              {
+                "type": "heatmap",
+                "x": "@hour",
+                "y": "@weekday",
+                "z": "@arrivals",
+                "colorscale": "Blues",
+                "colorbar": {
+                  "title": {
+                    "text": "per hour"
+                  },
+                  "thickness": 12
+                },
+                "hovertemplate": "%{y} %{x}:00: %{z:.1f} arrivals<extra></extra>"
+              }
+            ],
+            "layout": {
+              "margin": {
+                "t": 10,
+                "r": 10,
+                "b": 40,
+                "l": 48
+              },
+              "xaxis": {
+                "title": "hour of day",
+                "dtick": 3
+              },
+              "yaxis": {
+                "autorange": "reversed",
+                "categoryorder": "array",
+                "categoryarray": [
+                  "Mon",
+                  "Tue",
+                  "Wed",
+                  "Thu",
+                  "Fri",
+                  "Sat",
+                  "Sun"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "projection_table",
+      "title": "Daily plan: arrivals, admissions, beds and the odds of going over",
+      "position": {
+        "row": 3,
+        "order": 0,
+        "width": 12
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true
+      },
+      "exec": {
+        "type": "lambda",
+        "module_id": "ed_forecast",
+        "lambda_index": 0,
+        "sync": true,
+        "timeout_seconds": 20,
+        "result_kind": "dataframe",
+        "result_format": "parquet",
+        "result_name": "result.parquet"
+      },
+      "block": {
+        "type": "table",
+        "config": {
+          "page_size": 14,
+          "height": "420px",
+          "column_defs": [
+            {
+              "field": "date",
+              "headerName": "Day",
+              "format": "date",
+              "pinned": "left",
+              "width": 120,
+              "filter": false
+            },
+            {
+              "field": "dow",
+              "headerName": "Weekday",
+              "width": 100,
+              "filter": false
+            },
+            {
+              "field": "arrivals",
+              "headerName": "Arrivals",
+              "format": "integer",
+              "width": 104,
+              "filter": false
+            },
+            {
+              "field": "ed_admissions",
+              "headerName": "ED admits",
+              "format": "integer",
+              "width": 110,
+              "filter": false
+            },
+            {
+              "field": "electives",
+              "headerName": "Electives",
+              "format": "number:0",
+              "width": 108,
+              "filter": false
+            },
+            {
+              "field": "census",
+              "headerName": "Census",
+              "format": "integer",
+              "width": 100,
+              "filter": false
+            },
+            {
+              "field": "census_lo",
+              "headerName": "Low",
+              "format": "integer",
+              "width": 86,
+              "filter": false
+            },
+            {
+              "field": "census_hi",
+              "headerName": "High",
+              "format": "integer",
+              "width": 86,
+              "filter": false
+            },
+            {
+              "field": "occupancy_pct",
+              "headerName": "Occupancy",
+              "format": "percent:1",
+              "width": 116,
+              "filter": false
+            },
+            {
+              "field": "p_over_pct",
+              "headerName": "Chance over",
+              "format": "percent:0",
+              "width": 124,
+              "filter": false
+            },
+            {
+              "field": "status",
+              "headerName": "Status",
+              "width": 100,
+              "filter": false,
+              "cellClassRules": {
+                "text-danger fw-semibold": "params.value == 'Over'",
+                "text-warning fw-semibold": "params.value == 'Watch'",
+                "text-success": "params.value == 'OK'"
+              }
+            }
+          ]
+        }
+      },
+      "triggered_by": [
+        "ctl_horizon",
+        "ctl_level",
+        "ctl_surge",
+        "ctl_beds",
+        "ctl_threshold",
+        "ctl_los"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "controls": {
+        "run_button": false
+      },
+      "artifact": {
+        "download": true
+      }
+    },
+    {
+      "id": "methods",
+      "position": {
+        "row": 4,
+        "order": 0,
+        "width": 12
+      },
+      "card": {
+        "show_header": false,
+        "visible": false
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "content": "**Methods.** Daily arrivals are adjusted for the flu season (an annual index: each day of the year against a 365-day moving average, smoothed) and holidays, and the last 182 days get a SARIMA with a weekly season, the order chosen by AICc. 1,000 seeded paths are drawn from the forecast's joint distribution and put back on the calendar with the surge applied. Admissions use the last 56 days' admission rate, drawn per path with the spread by which that rate has missed the next fortnight over the past year; elective admissions their weekday pattern. Each admission stays in a bed with the probability given by a lognormal length of stay fitted to the last year's stays, shifted by the length-of-stay control; patients already in beds stay with the conditional probability given the time they have spent. A day is over when the census tops alert x beds; the card adds up the probabilities. Backtest: twelve blind 14-day runs of the whole projection, four weeks apart. numpy only; the forecaster is cross-checked against statsmodels in the module's tests. **Data.** Synthetic, generated with a fixed seed; no real patients.",
+          "style": {
+            "fontSize": "0.85rem",
+            "opacity": 0.8
+          }
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "author": "Shaleio",
+    "tags": [
+      "healthcare",
+      "forecasting",
+      "sarima",
+      "capacity",
+      "scenario",
+      "demo",
+      "synthetic"
+    ]
+  }
+}
