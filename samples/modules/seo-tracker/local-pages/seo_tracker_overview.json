@@ -1,0 +1,1131 @@
+{
+  "name": "SEO Tracker: Search performance (synthetic data)",
+  "description": "KPIs with period-over-period change, the daily clicks trend with event markers, and clicks by page group.",
+  "layout": [
+    {
+      "id": "intro",
+      "position": {
+        "row": 0,
+        "order": 0,
+        "width": 12
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "content": [
+            "## Organic search: Fennimar Workspace",
+            "<div class=\"md-callout-info\"><strong>Synthetic data.</strong> Fennimar Workspace (www.fennimar.example) is a fictional online furniture company. Every number, keyword and event here is generated, and the three \"synthetic updates\" are invented markers, not real search engine updates. Period drives the cards; the charts always show all 18 months of daily data. Filters re-run the tiles as you change them.</div>"
+          ],
+          "html": "basic"
+        }
+      },
+      "card": {
+        "show_header": false,
+        "visible": false
+      }
+    },
+    {
+      "id": "f_period",
+      "position": {
+        "row": 1,
+        "order": 0,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true,
+        "visible": false,
+        "border": "top"
+      },
+      "block": {
+        "type": "input_select",
+        "config": {
+          "input_id": "period",
+          "label": "Period",
+          "label_position": "left",
+          "label_width": "6rem",
+          "component": "dropdown",
+          "clearable": false,
+          "value": "90",
+          "options": [
+            {
+              "label": "Last 28 days",
+              "value": "28"
+            },
+            {
+              "label": "Last 90 days",
+              "value": "90"
+            },
+            {
+              "label": "Last 180 days",
+              "value": "180"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f_device",
+      "position": {
+        "row": 1,
+        "order": 1,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true,
+        "visible": false,
+        "border": "middle"
+      },
+      "block": {
+        "type": "input_select",
+        "config": {
+          "input_id": "device",
+          "label": "Device",
+          "label_position": "left",
+          "label_width": "6rem",
+          "component": "dropdown",
+          "clearable": false,
+          "value": "all",
+          "options": [
+            {
+              "label": "All devices",
+              "value": "all"
+            },
+            {
+              "label": "Desktop",
+              "value": "desktop"
+            },
+            {
+              "label": "Mobile",
+              "value": "mobile"
+            },
+            {
+              "label": "Tablet",
+              "value": "tablet"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f_country",
+      "position": {
+        "row": 1,
+        "order": 2,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true,
+        "visible": false,
+        "border": "middle"
+      },
+      "block": {
+        "type": "input_select",
+        "config": {
+          "input_id": "country",
+          "label": "Country",
+          "label_position": "left",
+          "label_width": "6rem",
+          "component": "dropdown",
+          "clearable": false,
+          "value": "all",
+          "options": [
+            {
+              "label": "All countries",
+              "value": "all"
+            },
+            {
+              "label": "United States",
+              "value": "US"
+            },
+            {
+              "label": "United Kingdom",
+              "value": "GB"
+            },
+            {
+              "label": "Canada",
+              "value": "CA"
+            },
+            {
+              "label": "Australia",
+              "value": "AU"
+            },
+            {
+              "label": "Germany",
+              "value": "DE"
+            },
+            {
+              "label": "India",
+              "value": "IN"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f_group",
+      "position": {
+        "row": 1,
+        "order": 3,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true,
+        "visible": false,
+        "border": "middle"
+      },
+      "block": {
+        "type": "input_select",
+        "config": {
+          "input_id": "group",
+          "label": "Page group",
+          "label_position": "left",
+          "label_width": "6rem",
+          "component": "dropdown",
+          "clearable": false,
+          "value": "all",
+          "options": [
+            {
+              "label": "All groups",
+              "value": "all"
+            },
+            {
+              "label": "Desks",
+              "value": "desks"
+            },
+            {
+              "label": "Chairs",
+              "value": "chairs"
+            },
+            {
+              "label": "Accessories",
+              "value": "accessories"
+            },
+            {
+              "label": "Buying guides",
+              "value": "guides"
+            },
+            {
+              "label": "How-to",
+              "value": "learn"
+            },
+            {
+              "label": "Brand and support",
+              "value": "brand"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f_brand",
+      "position": {
+        "row": 1,
+        "order": 4,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true,
+        "visible": false,
+        "border": "bottom"
+      },
+      "block": {
+        "type": "input_select",
+        "config": {
+          "input_id": "brand",
+          "label": "Queries",
+          "label_position": "left",
+          "label_width": "6rem",
+          "component": "radio",
+          "value": "all",
+          "options": [
+            {
+              "label": "All",
+              "value": "all"
+            },
+            {
+              "label": "Non-branded",
+              "value": "nonbranded"
+            },
+            {
+              "label": "Branded",
+              "value": "branded"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "kpi_sessions",
+      "title": "Organic sessions",
+      "position": {
+        "row": 1,
+        "order": 10,
+        "width": 3,
+        "stack": "k1"
+      },
+      "card": {
+        "color": "primary",
+        "outline": true,
+        "badge": {
+          "text": "Visits from search",
+          "level": "info",
+          "detail": "Sessions that began on an organic search result."
+        }
+      },
+      "triggered_by": [
+        "f_period",
+        "f_device",
+        "f_country",
+        "f_group",
+        "f_brand"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "controls": {
+        "run_button": false
+      },
+      "exec": {
+        "type": "lambda",
+        "module_id": "seo_tracker",
+        "lambda_index": 0,
+        "sync": true,
+        "timeout_seconds": 20,
+        "result_kind": "dataframe",
+        "result_format": "parquet",
+        "result_name": "result.parquet"
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "html": "basic",
+          "template": "### {sessions_txt}\n<span class=\"{sessions_cls}\">{sessions_delta}</span> <span class=\"md-muted\">vs prior {days} days</span>",
+          "content": "..."
+        }
+      }
+    },
+    {
+      "id": "kpi_clicks",
+      "title": "Clicks",
+      "position": {
+        "row": 1,
+        "order": 11,
+        "width": 3,
+        "stack": "k1"
+      },
+      "card": {
+        "color": "primary",
+        "outline": true,
+        "badge": {
+          "text": "Result clicks",
+          "level": "info",
+          "detail": "Clicks on your pages in the search results."
+        }
+      },
+      "triggered_by": [
+        "f_period",
+        "f_device",
+        "f_country",
+        "f_group",
+        "f_brand"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "controls": {
+        "run_button": false
+      },
+      "exec": {
+        "type": "lambda",
+        "module_id": "seo_tracker",
+        "lambda_index": 0,
+        "sync": true,
+        "timeout_seconds": 20,
+        "result_kind": "dataframe",
+        "result_format": "parquet",
+        "result_name": "result.parquet"
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "html": "basic",
+          "template": "### {clicks_txt}\n<span class=\"{clicks_cls}\">{clicks_delta}</span> <span class=\"md-muted\">vs prior {days} days</span>",
+          "content": "..."
+        }
+      }
+    },
+    {
+      "id": "kpi_impressions",
+      "title": "Impressions",
+      "position": {
+        "row": 1,
+        "order": 20,
+        "width": 3,
+        "stack": "k2"
+      },
+      "card": {
+        "color": "primary",
+        "outline": true,
+        "badge": {
+          "text": "Times shown",
+          "level": "info",
+          "detail": "How often a page appeared in a search result."
+        }
+      },
+      "triggered_by": [
+        "f_period",
+        "f_device",
+        "f_country",
+        "f_group",
+        "f_brand"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "controls": {
+        "run_button": false
+      },
+      "exec": {
+        "type": "lambda",
+        "module_id": "seo_tracker",
+        "lambda_index": 0,
+        "sync": true,
+        "timeout_seconds": 20,
+        "result_kind": "dataframe",
+        "result_format": "parquet",
+        "result_name": "result.parquet"
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "html": "basic",
+          "template": "### {impressions_txt}\n<span class=\"{impressions_cls}\">{impressions_delta}</span> <span class=\"md-muted\">vs prior {days} days</span>",
+          "content": "..."
+        }
+      }
+    },
+    {
+      "id": "kpi_ctr",
+      "title": "Click-through rate",
+      "position": {
+        "row": 1,
+        "order": 21,
+        "width": 3,
+        "stack": "k2"
+      },
+      "card": {
+        "color": "primary",
+        "outline": true,
+        "badge": {
+          "text": "Clicks / impressions",
+          "level": "info",
+          "detail": "Change shown in percentage points."
+        }
+      },
+      "triggered_by": [
+        "f_period",
+        "f_device",
+        "f_country",
+        "f_group",
+        "f_brand"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "controls": {
+        "run_button": false
+      },
+      "exec": {
+        "type": "lambda",
+        "module_id": "seo_tracker",
+        "lambda_index": 0,
+        "sync": true,
+        "timeout_seconds": 20,
+        "result_kind": "dataframe",
+        "result_format": "parquet",
+        "result_name": "result.parquet"
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "html": "basic",
+          "template": "### {ctr_txt}\n<span class=\"{ctr_cls}\">{ctr_delta}</span> <span class=\"md-muted\">vs prior {days} days</span>",
+          "content": "..."
+        }
+      }
+    },
+    {
+      "id": "kpi_position",
+      "title": "Average position",
+      "position": {
+        "row": 1,
+        "order": 30,
+        "width": 3,
+        "stack": "k3"
+      },
+      "card": {
+        "color": "primary",
+        "outline": true,
+        "badge": {
+          "text": "Lower is better",
+          "level": "info",
+          "detail": "Impression-weighted. A falling number is an improvement."
+        }
+      },
+      "triggered_by": [
+        "f_period",
+        "f_device",
+        "f_country",
+        "f_group",
+        "f_brand"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "controls": {
+        "run_button": false
+      },
+      "exec": {
+        "type": "lambda",
+        "module_id": "seo_tracker",
+        "lambda_index": 0,
+        "sync": true,
+        "timeout_seconds": 20,
+        "result_kind": "dataframe",
+        "result_format": "parquet",
+        "result_name": "result.parquet"
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "html": "basic",
+          "template": "### {position_txt}\n<span class=\"{position_cls}\">{position_delta}</span> <span class=\"md-muted\">vs prior {days} days</span>",
+          "content": "..."
+        }
+      }
+    },
+    {
+      "id": "kpi_conversions",
+      "title": "Conversions from organic",
+      "position": {
+        "row": 1,
+        "order": 31,
+        "width": 3,
+        "stack": "k3"
+      },
+      "card": {
+        "color": "primary",
+        "outline": true,
+        "badge": {
+          "text": "Orders and sign-ups",
+          "level": "info",
+          "detail": "Conversions on sessions that arrived from organic search."
+        }
+      },
+      "triggered_by": [
+        "f_period",
+        "f_device",
+        "f_country",
+        "f_group",
+        "f_brand"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "controls": {
+        "run_button": false
+      },
+      "exec": {
+        "type": "lambda",
+        "module_id": "seo_tracker",
+        "lambda_index": 0,
+        "sync": true,
+        "timeout_seconds": 20,
+        "result_kind": "dataframe",
+        "result_format": "parquet",
+        "result_name": "result.parquet"
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "html": "basic",
+          "template": "### {conversions_txt}\n<span class=\"{conversions_cls}\">{conversions_delta}</span> <span class=\"md-muted\">vs prior {days} days</span>",
+          "content": "..."
+        }
+      }
+    },
+    {
+      "id": "trend",
+      "title": "Organic clicks per day",
+      "position": {
+        "row": 2,
+        "order": 0,
+        "width": 12
+      },
+      "card": {
+        "color": "info",
+        "outline": true,
+        "badge": {
+          "text": "Synthetic events",
+          "level": "info",
+          "detail": "Dotted lines mark invented updates and site releases. They are not real search engine updates."
+        }
+      },
+      "triggered_by": [
+        "f_period",
+        "f_device",
+        "f_country",
+        "f_group",
+        "f_brand"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "controls": {
+        "run_button": false
+      },
+      "exec": {
+        "type": "lambda",
+        "module_id": "seo_tracker",
+        "lambda_index": 0,
+        "sync": true,
+        "timeout_seconds": 20,
+        "result_kind": "dataframe",
+        "result_format": "parquet",
+        "result_name": "result.parquet"
+      },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "400px",
+          "figure": {
+            "data": [
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "Daily clicks",
+                "x": "@date",
+                "y": "@clicks",
+                "line": {
+                  "width": 1,
+                  "color": "rgba(159,179,200,0.45)"
+                },
+                "hovertemplate": "%{x|%d %b %Y}: %{y:,.0f} clicks<extra></extra>"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "7-day average",
+                "x": "@date",
+                "y": "@clicks_7d",
+                "line": {
+                  "width": 2.6,
+                  "color": "#4aa3ff"
+                },
+                "hovertemplate": "%{x|%d %b %Y}: %{y:,.0f} (7-day average)<extra></extra>"
+              }
+            ],
+            "layout": {
+              "margin": {
+                "t": 56,
+                "r": 12,
+                "b": 42,
+                "l": 60
+              },
+              "legend": {
+                "orientation": "h",
+                "y": 1.14,
+                "x": 0
+              },
+              "shapes": [
+                {
+                  "type": "line",
+                  "xref": "x",
+                  "yref": "paper",
+                  "x0": "2025-10-09",
+                  "x1": "2025-10-09",
+                  "y0": 0,
+                  "y1": 1,
+                  "line": {
+                    "color": "#f2a541",
+                    "width": 1.2,
+                    "dash": "dot"
+                  }
+                },
+                {
+                  "type": "line",
+                  "xref": "x",
+                  "yref": "paper",
+                  "x0": "2026-02-18",
+                  "x1": "2026-02-18",
+                  "y0": 0,
+                  "y1": 1,
+                  "line": {
+                    "color": "#f2a541",
+                    "width": 1.2,
+                    "dash": "dot"
+                  }
+                },
+                {
+                  "type": "line",
+                  "xref": "x",
+                  "yref": "paper",
+                  "x0": "2026-05-06",
+                  "x1": "2026-05-06",
+                  "y0": 0,
+                  "y1": 1,
+                  "line": {
+                    "color": "#3fb68b",
+                    "width": 1.2,
+                    "dash": "dot"
+                  }
+                },
+                {
+                  "type": "line",
+                  "xref": "x",
+                  "yref": "paper",
+                  "x0": "2026-08-04",
+                  "x1": "2026-08-04",
+                  "y0": 0,
+                  "y1": 1,
+                  "line": {
+                    "color": "#3fb68b",
+                    "width": 1.2,
+                    "dash": "dot"
+                  }
+                },
+                {
+                  "type": "line",
+                  "xref": "x",
+                  "yref": "paper",
+                  "x0": "2026-09-24",
+                  "x1": "2026-09-24",
+                  "y0": 0,
+                  "y1": 1,
+                  "line": {
+                    "color": "#f2a541",
+                    "width": 1.2,
+                    "dash": "dot"
+                  }
+                }
+              ],
+              "annotations": [
+                {
+                  "x": "2025-10-09",
+                  "xref": "x",
+                  "y": 1,
+                  "yref": "paper",
+                  "yanchor": "bottom",
+                  "xanchor": "left",
+                  "showarrow": false,
+                  "text": "Synthetic update 1",
+                  "hovertext": "Invented ranking update. The how-to content ranks worse for a month, then recovers.",
+                  "font": {
+                    "size": 11,
+                    "color": "#f2a541"
+                  }
+                },
+                {
+                  "x": "2026-02-18",
+                  "xref": "x",
+                  "y": 1,
+                  "yref": "paper",
+                  "yanchor": "bottom",
+                  "xanchor": "left",
+                  "showarrow": false,
+                  "text": "Synthetic update 2",
+                  "hovertext": "Invented ranking update. The buying guides start to climb.",
+                  "font": {
+                    "size": 11,
+                    "color": "#f2a541"
+                  }
+                },
+                {
+                  "x": "2026-05-06",
+                  "xref": "x",
+                  "y": 1,
+                  "yref": "paper",
+                  "yanchor": "bottom",
+                  "xanchor": "left",
+                  "showarrow": false,
+                  "text": "Site release",
+                  "hovertext": "A release slows mobile pages: LCP and CLS leave the good range.",
+                  "font": {
+                    "size": 11,
+                    "color": "#3fb68b"
+                  }
+                },
+                {
+                  "x": "2026-08-04",
+                  "xref": "x",
+                  "y": 1,
+                  "yref": "paper",
+                  "yanchor": "bottom",
+                  "xanchor": "left",
+                  "showarrow": false,
+                  "text": "Mobile fix",
+                  "hovertext": "The mobile performance fix ships. Core Web Vitals recover, rankings follow.",
+                  "font": {
+                    "size": 11,
+                    "color": "#3fb68b"
+                  }
+                },
+                {
+                  "x": "2026-09-24",
+                  "xref": "x",
+                  "y": 1,
+                  "yref": "paper",
+                  "yanchor": "bottom",
+                  "xanchor": "left",
+                  "showarrow": false,
+                  "text": "Synthetic update 3",
+                  "hovertext": "Invented ranking update. Ripples only.",
+                  "font": {
+                    "size": 11,
+                    "color": "#f2a541"
+                  }
+                }
+              ],
+              "yaxis": {
+                "title": "Organic clicks per day",
+                "tickformat": ",.0f"
+              },
+              "xaxis": {
+                "type": "date",
+                "rangeslider": {
+                  "visible": true,
+                  "autorange": false,
+                  "range": [
+                    "@date[0]",
+                    "@date[-1]"
+                  ],
+                  "thickness": 0.08
+                },
+                "rangeselector": {
+                  "bgcolor": "rgba(128,128,128,0.2)",
+                  "activecolor": "rgba(128,128,128,0.5)",
+                  "buttons": [
+                    {
+                      "count": 3,
+                      "label": "3m",
+                      "step": "month",
+                      "stepmode": "backward"
+                    },
+                    {
+                      "count": 6,
+                      "label": "6m",
+                      "step": "month",
+                      "stepmode": "backward"
+                    },
+                    {
+                      "step": "all",
+                      "label": "All"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "groups",
+      "title": "Weekly clicks by page group",
+      "position": {
+        "row": 3,
+        "order": 0,
+        "width": 12
+      },
+      "card": {
+        "color": "info",
+        "outline": true
+      },
+      "triggered_by": [
+        "f_period",
+        "f_device",
+        "f_country",
+        "f_group",
+        "f_brand"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "controls": {
+        "run_button": false
+      },
+      "exec": {
+        "type": "lambda",
+        "module_id": "seo_tracker",
+        "lambda_index": 0,
+        "sync": true,
+        "timeout_seconds": 20,
+        "result_kind": "dataframe",
+        "result_format": "parquet",
+        "result_name": "result.parquet"
+      },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "340px",
+          "figure": {
+            "data": [
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "Desks",
+                "x": "@week_end",
+                "y": "@clicks",
+                "line": {
+                  "width": 2.2,
+                  "color": "#4aa3ff"
+                },
+                "transforms": [
+                  {
+                    "type": "filter",
+                    "target": "@group",
+                    "operation": "=",
+                    "value": "Desks"
+                  }
+                ],
+                "hovertemplate": "Desks, %{x|%d %b %Y}: %{y:,.0f} clicks<extra></extra>"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "Chairs",
+                "x": "@week_end",
+                "y": "@clicks",
+                "line": {
+                  "width": 2.2,
+                  "color": "#9b8cff"
+                },
+                "transforms": [
+                  {
+                    "type": "filter",
+                    "target": "@group",
+                    "operation": "=",
+                    "value": "Chairs"
+                  }
+                ],
+                "hovertemplate": "Chairs, %{x|%d %b %Y}: %{y:,.0f} clicks<extra></extra>"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "Accessories",
+                "x": "@week_end",
+                "y": "@clicks",
+                "line": {
+                  "width": 2.2,
+                  "color": "#3fb68b"
+                },
+                "transforms": [
+                  {
+                    "type": "filter",
+                    "target": "@group",
+                    "operation": "=",
+                    "value": "Accessories"
+                  }
+                ],
+                "hovertemplate": "Accessories, %{x|%d %b %Y}: %{y:,.0f} clicks<extra></extra>"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "Buying guides",
+                "x": "@week_end",
+                "y": "@clicks",
+                "line": {
+                  "width": 2.2,
+                  "color": "#f2a541"
+                },
+                "transforms": [
+                  {
+                    "type": "filter",
+                    "target": "@group",
+                    "operation": "=",
+                    "value": "Buying guides"
+                  }
+                ],
+                "hovertemplate": "Buying guides, %{x|%d %b %Y}: %{y:,.0f} clicks<extra></extra>"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "How-to",
+                "x": "@week_end",
+                "y": "@clicks",
+                "line": {
+                  "width": 2.2,
+                  "color": "#e5534b"
+                },
+                "transforms": [
+                  {
+                    "type": "filter",
+                    "target": "@group",
+                    "operation": "=",
+                    "value": "How-to"
+                  }
+                ],
+                "hovertemplate": "How-to, %{x|%d %b %Y}: %{y:,.0f} clicks<extra></extra>"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "Brand and support",
+                "x": "@week_end",
+                "y": "@clicks",
+                "line": {
+                  "width": 2.2,
+                  "color": "#9fb3c8"
+                },
+                "transforms": [
+                  {
+                    "type": "filter",
+                    "target": "@group",
+                    "operation": "=",
+                    "value": "Brand and support"
+                  }
+                ],
+                "hovertemplate": "Brand and support, %{x|%d %b %Y}: %{y:,.0f} clicks<extra></extra>"
+              }
+            ],
+            "layout": {
+              "margin": {
+                "t": 40,
+                "r": 12,
+                "b": 42,
+                "l": 60
+              },
+              "legend": {
+                "orientation": "h",
+                "y": 1.16,
+                "x": 0
+              },
+              "shapes": [
+                {
+                  "type": "line",
+                  "xref": "x",
+                  "yref": "paper",
+                  "x0": "2025-10-09",
+                  "x1": "2025-10-09",
+                  "y0": 0,
+                  "y1": 1,
+                  "line": {
+                    "color": "#f2a541",
+                    "width": 1.2,
+                    "dash": "dot"
+                  }
+                },
+                {
+                  "type": "line",
+                  "xref": "x",
+                  "yref": "paper",
+                  "x0": "2026-02-18",
+                  "x1": "2026-02-18",
+                  "y0": 0,
+                  "y1": 1,
+                  "line": {
+                    "color": "#f2a541",
+                    "width": 1.2,
+                    "dash": "dot"
+                  }
+                },
+                {
+                  "type": "line",
+                  "xref": "x",
+                  "yref": "paper",
+                  "x0": "2026-05-06",
+                  "x1": "2026-05-06",
+                  "y0": 0,
+                  "y1": 1,
+                  "line": {
+                    "color": "#3fb68b",
+                    "width": 1.2,
+                    "dash": "dot"
+                  }
+                },
+                {
+                  "type": "line",
+                  "xref": "x",
+                  "yref": "paper",
+                  "x0": "2026-08-04",
+                  "x1": "2026-08-04",
+                  "y0": 0,
+                  "y1": 1,
+                  "line": {
+                    "color": "#3fb68b",
+                    "width": 1.2,
+                    "dash": "dot"
+                  }
+                },
+                {
+                  "type": "line",
+                  "xref": "x",
+                  "yref": "paper",
+                  "x0": "2026-09-24",
+                  "x1": "2026-09-24",
+                  "y0": 0,
+                  "y1": 1,
+                  "line": {
+                    "color": "#f2a541",
+                    "width": 1.2,
+                    "dash": "dot"
+                  }
+                }
+              ],
+              "yaxis": {
+                "title": "Clicks per week",
+                "tickformat": ",.0f"
+              },
+              "xaxis": {
+                "type": "date"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "story",
+      "position": {
+        "row": 4,
+        "order": 0,
+        "width": 12
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "content": "<div class=\"md-cols-3\"><div class=\"md-callout-warn\"><strong>A dip and a recovery.</strong> After Synthetic update 1 the How-to pages slide for about a month, then climb back. Filter Page group to How-to to isolate it.</div><div class=\"md-callout-ok\"><strong>One group surges.</strong> After Synthetic update 2 the Buying guides keep climbing and become a large share of clicks. The backlinks page shows the link campaign behind it.</div><div class=\"md-callout-bad\"><strong>A mobile regression.</strong> The May release slows mobile pages; category rankings on mobile slip a few weeks later and return after the fix. Set Device to Mobile.</div></div>",
+          "html": "basic"
+        }
+      },
+      "title": "What to look for",
+      "card": {
+        "color": "secondary",
+        "outline": true
+      }
+    }
+  ]
+}

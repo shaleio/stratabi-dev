@@ -1,0 +1,1263 @@
+{
+  "name": "SEO Tracker: Keywords and pages (synthetic data)",
+  "description": "Keyword rankings, landing pages, content decay, audience, Core Web Vitals and backlinks.",
+  "layout": [
+    {
+      "id": "intro",
+      "position": {
+        "row": 0,
+        "order": 0,
+        "width": 12
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "content": [
+            "## Keywords, pages and technical health: Fennimar Workspace",
+            "<div class=\"md-callout-info\"><strong>Synthetic data.</strong> A fictional company, generated keywords and rankings. Filters apply to every tile here, except where a tile says otherwise.</div>"
+          ],
+          "html": "basic"
+        }
+      },
+      "card": {
+        "show_header": false,
+        "visible": false
+      }
+    },
+    {
+      "id": "f_period",
+      "position": {
+        "row": 1,
+        "order": 0,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true,
+        "visible": false,
+        "border": "top"
+      },
+      "block": {
+        "type": "input_select",
+        "config": {
+          "input_id": "period",
+          "label": "Period",
+          "label_position": "left",
+          "label_width": "6rem",
+          "component": "dropdown",
+          "clearable": false,
+          "value": "90",
+          "options": [
+            {
+              "label": "Last 28 days",
+              "value": "28"
+            },
+            {
+              "label": "Last 90 days",
+              "value": "90"
+            },
+            {
+              "label": "Last 180 days",
+              "value": "180"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f_device",
+      "position": {
+        "row": 1,
+        "order": 1,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true,
+        "visible": false,
+        "border": "middle"
+      },
+      "block": {
+        "type": "input_select",
+        "config": {
+          "input_id": "device",
+          "label": "Device",
+          "label_position": "left",
+          "label_width": "6rem",
+          "component": "dropdown",
+          "clearable": false,
+          "value": "all",
+          "options": [
+            {
+              "label": "All devices",
+              "value": "all"
+            },
+            {
+              "label": "Desktop",
+              "value": "desktop"
+            },
+            {
+              "label": "Mobile",
+              "value": "mobile"
+            },
+            {
+              "label": "Tablet",
+              "value": "tablet"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f_country",
+      "position": {
+        "row": 1,
+        "order": 2,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true,
+        "visible": false,
+        "border": "middle"
+      },
+      "block": {
+        "type": "input_select",
+        "config": {
+          "input_id": "country",
+          "label": "Country",
+          "label_position": "left",
+          "label_width": "6rem",
+          "component": "dropdown",
+          "clearable": false,
+          "value": "all",
+          "options": [
+            {
+              "label": "All countries",
+              "value": "all"
+            },
+            {
+              "label": "United States",
+              "value": "US"
+            },
+            {
+              "label": "United Kingdom",
+              "value": "GB"
+            },
+            {
+              "label": "Canada",
+              "value": "CA"
+            },
+            {
+              "label": "Australia",
+              "value": "AU"
+            },
+            {
+              "label": "Germany",
+              "value": "DE"
+            },
+            {
+              "label": "India",
+              "value": "IN"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f_group",
+      "position": {
+        "row": 1,
+        "order": 3,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true,
+        "visible": false,
+        "border": "middle"
+      },
+      "block": {
+        "type": "input_select",
+        "config": {
+          "input_id": "group",
+          "label": "Page group",
+          "label_position": "left",
+          "label_width": "6rem",
+          "component": "dropdown",
+          "clearable": false,
+          "value": "all",
+          "options": [
+            {
+              "label": "All groups",
+              "value": "all"
+            },
+            {
+              "label": "Desks",
+              "value": "desks"
+            },
+            {
+              "label": "Chairs",
+              "value": "chairs"
+            },
+            {
+              "label": "Accessories",
+              "value": "accessories"
+            },
+            {
+              "label": "Buying guides",
+              "value": "guides"
+            },
+            {
+              "label": "How-to",
+              "value": "learn"
+            },
+            {
+              "label": "Brand and support",
+              "value": "brand"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f_brand",
+      "position": {
+        "row": 1,
+        "order": 4,
+        "width": 3,
+        "stack": "rail"
+      },
+      "card": {
+        "color": "secondary",
+        "outline": true,
+        "visible": false,
+        "border": "bottom"
+      },
+      "block": {
+        "type": "input_select",
+        "config": {
+          "input_id": "brand",
+          "label": "Queries",
+          "label_position": "left",
+          "label_width": "6rem",
+          "component": "radio",
+          "value": "all",
+          "options": [
+            {
+              "label": "All",
+              "value": "all"
+            },
+            {
+              "label": "Non-branded",
+              "value": "nonbranded"
+            },
+            {
+              "label": "Branded",
+              "value": "branded"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "kw_note",
+      "position": {
+        "row": 1,
+        "order": 6,
+        "width": 3,
+        "stack": "rail"
+      },
+      "block": {
+        "type": "markdown",
+        "config": {
+          "content": [
+            "Rank is the average position, weighted by impressions. Now is the last 7 days; then is the 7 days ending one period ago. Positive movement is an improvement. Volume is monthly searches in the primary market."
+          ]
+        }
+      },
+      "title": "Rank now and then",
+      "card": {
+        "color": "secondary",
+        "outline": true
+      }
+    },
+    {
+      "id": "keywords",
+      "title": "Tracked keywords",
+      "position": {
+        "row": 2,
+        "order": 0,
+        "width": 12
+      },
+      "card": {
+        "color": "info",
+        "outline": true
+      },
+      "triggered_by": [
+        "f_period",
+        "f_device",
+        "f_country",
+        "f_group",
+        "f_brand"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "controls": {
+        "run_button": false
+      },
+      "exec": {
+        "type": "lambda",
+        "module_id": "seo_tracker",
+        "lambda_index": 1,
+        "sync": true,
+        "timeout_seconds": 20,
+        "result_kind": "dataframe",
+        "result_format": "parquet",
+        "result_name": "result.parquet"
+      },
+      "block": {
+        "type": "table",
+        "config": {
+          "page_size": 10,
+          "height": "500px",
+          "column_defs": [
+            {
+              "field": "keyword",
+              "headerName": "Keyword",
+              "pinned": "left",
+              "width": 220
+            },
+            {
+              "field": "intent",
+              "headerName": "Intent",
+              "width": 120
+            },
+            {
+              "field": "type",
+              "headerName": "Type",
+              "width": 120,
+              "cellClassRules": {
+                "text-info fw-semibold": "params.value == 'Branded'"
+              }
+            },
+            {
+              "field": "page",
+              "headerName": "Landing page",
+              "flex": 1,
+              "minWidth": 200
+            },
+            {
+              "field": "volume",
+              "headerName": "Volume",
+              "format": "integer",
+              "width": 110
+            },
+            {
+              "field": "clicks",
+              "headerName": "Clicks",
+              "format": "integer",
+              "sort": "desc",
+              "width": 110
+            },
+            {
+              "field": "rank_then",
+              "headerName": "Rank then",
+              "format": "number:1",
+              "width": 125
+            },
+            {
+              "field": "rank_now",
+              "headerName": "Rank now",
+              "format": "number:1",
+              "width": 120
+            },
+            {
+              "field": "movement",
+              "headerName": "Move",
+              "width": 100,
+              "cellClassRules": {
+                "text-success fw-semibold": "params.data.rank_change >= 0.5",
+                "text-danger fw-semibold": "params.data.rank_change <= -0.5"
+              }
+            }
+          ]
+        }
+      },
+      "artifact": {
+        "download": true
+      }
+    },
+    {
+      "id": "pages",
+      "title": "Top landing pages",
+      "position": {
+        "row": 3,
+        "order": 0,
+        "width": 6
+      },
+      "card": {
+        "color": "info",
+        "outline": true
+      },
+      "triggered_by": [
+        "f_period",
+        "f_device",
+        "f_country",
+        "f_group",
+        "f_brand"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "controls": {
+        "run_button": false
+      },
+      "exec": {
+        "type": "lambda",
+        "module_id": "seo_tracker",
+        "lambda_index": 1,
+        "sync": true,
+        "timeout_seconds": 20,
+        "result_kind": "dataframe",
+        "result_format": "parquet",
+        "result_name": "result.parquet"
+      },
+      "block": {
+        "type": "table",
+        "config": {
+          "page_size": 10,
+          "height": "420px",
+          "column_defs": [
+            {
+              "field": "page",
+              "headerName": "Landing page",
+              "pinned": "left",
+              "flex": 1,
+              "minWidth": 200
+            },
+            {
+              "field": "clicks",
+              "headerName": "Clicks",
+              "format": "integer",
+              "sort": "desc",
+              "width": 95
+            },
+            {
+              "field": "change_pct",
+              "headerName": "vs prior",
+              "format": "percent:1",
+              "width": 100,
+              "cellClassRules": {
+                "text-success": "params.value > 0",
+                "text-danger": "params.value < 0"
+              }
+            },
+            {
+              "field": "ctr_pct",
+              "headerName": "CTR",
+              "format": "percent:2",
+              "width": 90
+            },
+            {
+              "field": "position",
+              "headerName": "Position",
+              "format": "number:1",
+              "width": 100
+            },
+            {
+              "field": "conversions",
+              "headerName": "Conv.",
+              "format": "integer",
+              "width": 90
+            }
+          ]
+        }
+      },
+      "artifact": {
+        "download": true
+      }
+    },
+    {
+      "id": "decay",
+      "title": "Content decay",
+      "position": {
+        "row": 3,
+        "order": 1,
+        "width": 6
+      },
+      "card": {
+        "color": "warning",
+        "outline": true,
+        "badge": {
+          "text": "90 days vs prior 90",
+          "level": "warning",
+          "detail": "Pages that lost at least 8% of their clicks. The Period filter does not apply here."
+        }
+      },
+      "triggered_by": [
+        "f_period",
+        "f_device",
+        "f_country",
+        "f_group",
+        "f_brand"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "controls": {
+        "run_button": false
+      },
+      "exec": {
+        "type": "lambda",
+        "module_id": "seo_tracker",
+        "lambda_index": 1,
+        "sync": true,
+        "timeout_seconds": 20,
+        "result_kind": "dataframe",
+        "result_format": "parquet",
+        "result_name": "result.parquet"
+      },
+      "block": {
+        "type": "table",
+        "config": {
+          "page_size": 10,
+          "height": "420px",
+          "column_defs": [
+            {
+              "field": "page",
+              "headerName": "Page",
+              "pinned": "left",
+              "flex": 1,
+              "minWidth": 190
+            },
+            {
+              "field": "change_pct",
+              "headerName": "Change",
+              "format": "percent:1",
+              "width": 95,
+              "cellClassRules": {
+                "text-success": "params.value > 0",
+                "text-danger": "params.value < 0"
+              }
+            },
+            {
+              "field": "lost_clicks",
+              "headerName": "Clicks lost",
+              "format": "integer",
+              "sort": "desc",
+              "width": 105
+            },
+            {
+              "field": "last_updated",
+              "headerName": "Last updated",
+              "format": "date",
+              "width": 120
+            },
+            {
+              "field": "status",
+              "headerName": "Status",
+              "width": 100,
+              "cellClassRules": {
+                "text-danger fw-semibold": "params.value == 'Decaying'",
+                "text-warning fw-semibold": "params.value == 'Watch'"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "audience",
+      "title": "Device and country split",
+      "position": {
+        "row": 1,
+        "order": 1,
+        "width": 9
+      },
+      "card": {
+        "color": "info",
+        "outline": true
+      },
+      "triggered_by": [
+        "f_period",
+        "f_device",
+        "f_country",
+        "f_group",
+        "f_brand"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "controls": {
+        "run_button": false
+      },
+      "exec": {
+        "type": "lambda",
+        "module_id": "seo_tracker",
+        "lambda_index": 1,
+        "sync": true,
+        "timeout_seconds": 20,
+        "result_kind": "dataframe",
+        "result_format": "parquet",
+        "result_name": "result.parquet"
+      },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "340px",
+          "figure": {
+            "data": [
+              {
+                "type": "bar",
+                "orientation": "h",
+                "x": "@share_pct",
+                "y": "@label",
+                "customdata": "@change_pct",
+                "name": "Device",
+                "transforms": [
+                  {
+                    "type": "filter",
+                    "target": "@dimension",
+                    "operation": "=",
+                    "value": "device"
+                  }
+                ],
+                "texttemplate": "%{x:.1f}%",
+                "textposition": "outside",
+                "cliponaxis": false,
+                "xaxis": "x",
+                "yaxis": "y",
+                "hovertemplate": "%{y}: %{x:.1f}% of clicks (%{customdata:+.1f}% vs prior)<extra></extra>"
+              },
+              {
+                "type": "bar",
+                "orientation": "h",
+                "x": "@share_pct",
+                "y": "@label",
+                "customdata": "@change_pct",
+                "name": "Country",
+                "transforms": [
+                  {
+                    "type": "filter",
+                    "target": "@dimension",
+                    "operation": "=",
+                    "value": "country"
+                  }
+                ],
+                "texttemplate": "%{x:.1f}%",
+                "textposition": "outside",
+                "cliponaxis": false,
+                "xaxis": "x2",
+                "yaxis": "y2",
+                "hovertemplate": "%{y}: %{x:.1f}% of clicks (%{customdata:+.1f}% vs prior)<extra></extra>"
+              }
+            ],
+            "layout": {
+              "margin": {
+                "t": 30,
+                "r": 40,
+                "b": 42,
+                "l": 110
+              },
+              "showlegend": false,
+              "bargap": 0.35,
+              "xaxis": {
+                "domain": [
+                  0,
+                  0.42
+                ],
+                "title": "Share of clicks (%)",
+                "range": [
+                  0,
+                  100
+                ]
+              },
+              "yaxis": {
+                "anchor": "x",
+                "categoryorder": "total ascending"
+              },
+              "xaxis2": {
+                "domain": [
+                  0.62,
+                  1
+                ],
+                "title": "Share of clicks (%)",
+                "range": [
+                  0,
+                  70
+                ]
+              },
+              "yaxis2": {
+                "anchor": "x2",
+                "categoryorder": "total ascending"
+              },
+              "annotations": [
+                {
+                  "text": "By device",
+                  "x": 0,
+                  "xref": "paper",
+                  "y": 1.0,
+                  "yref": "paper",
+                  "xanchor": "left",
+                  "yanchor": "bottom",
+                  "showarrow": false,
+                  "font": {
+                    "size": 12
+                  }
+                },
+                {
+                  "text": "By country",
+                  "x": 0.62,
+                  "xref": "paper",
+                  "y": 1.0,
+                  "yref": "paper",
+                  "xanchor": "left",
+                  "yanchor": "bottom",
+                  "showarrow": false,
+                  "font": {
+                    "size": 12
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "backlinks",
+      "title": "Backlinks by week and referring domains",
+      "position": {
+        "row": 5,
+        "order": 0,
+        "width": 12
+      },
+      "card": {
+        "color": "info",
+        "outline": true,
+        "badge": {
+          "text": "Page group only",
+          "level": "info",
+          "detail": "Backlinks respond to the Page group filter. Device, country and query type do not apply."
+        }
+      },
+      "triggered_by": [
+        "f_period",
+        "f_device",
+        "f_country",
+        "f_group",
+        "f_brand"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "controls": {
+        "run_button": false
+      },
+      "exec": {
+        "type": "lambda",
+        "module_id": "seo_tracker",
+        "lambda_index": 1,
+        "sync": true,
+        "timeout_seconds": 20,
+        "result_kind": "dataframe",
+        "result_format": "parquet",
+        "result_name": "result.parquet"
+      },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "340px",
+          "figure": {
+            "data": [
+              {
+                "type": "bar",
+                "name": "New links",
+                "x": "@week_end",
+                "y": "@new_links",
+                "marker": {
+                  "color": "#3fb68b"
+                },
+                "xaxis": "x",
+                "yaxis": "y",
+                "hovertemplate": "%{x|%d %b %Y}: %{y} new<extra></extra>"
+              },
+              {
+                "type": "bar",
+                "name": "Lost links",
+                "x": "@week_end",
+                "y": "@lost_links",
+                "marker": {
+                  "color": "#e5534b"
+                },
+                "xaxis": "x",
+                "yaxis": "y",
+                "hovertemplate": "%{x|%d %b %Y}: %{y} lost<extra></extra>"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "Referring domains",
+                "x": "@week_end",
+                "y": "@referring_domains",
+                "line": {
+                  "color": "#4aa3ff",
+                  "width": 2.4
+                },
+                "xaxis": "x2",
+                "yaxis": "y2",
+                "hovertemplate": "%{x|%d %b %Y}: %{y:,} domains<extra></extra>"
+              }
+            ],
+            "layout": {
+              "margin": {
+                "t": 40,
+                "r": 12,
+                "b": 42,
+                "l": 64
+              },
+              "barmode": "relative",
+              "bargap": 0.2,
+              "legend": {
+                "orientation": "h",
+                "y": 1.12,
+                "x": 0
+              },
+              "xaxis": {
+                "type": "date",
+                "anchor": "y",
+                "showticklabels": false
+              },
+              "yaxis": {
+                "domain": [
+                  0.42,
+                  1
+                ],
+                "title": "Links per week"
+              },
+              "xaxis2": {
+                "type": "date",
+                "anchor": "y2",
+                "matches": "x"
+              },
+              "yaxis2": {
+                "domain": [
+                  0,
+                  0.32
+                ],
+                "title": "Domains",
+                "tickformat": ",.0f"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "cwv_now",
+      "title": "Core Web Vitals pass rate",
+      "position": {
+        "row": 4,
+        "order": 0,
+        "width": 5
+      },
+      "card": {
+        "color": "info",
+        "outline": true,
+        "badge": {
+          "text": "LCP 2.5 s · INP 200 ms · CLS 0.1",
+          "level": "info",
+          "detail": "The good thresholds. A page passes a vital when 75% of its loads are good. Responds to Device, Page group and Period."
+        }
+      },
+      "triggered_by": [
+        "f_period",
+        "f_device",
+        "f_country",
+        "f_group",
+        "f_brand"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "controls": {
+        "run_button": false
+      },
+      "exec": {
+        "type": "lambda",
+        "module_id": "seo_tracker",
+        "lambda_index": 1,
+        "sync": true,
+        "timeout_seconds": 20,
+        "result_kind": "dataframe",
+        "result_format": "parquet",
+        "result_name": "result.parquet"
+      },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "380px",
+          "figure": {
+            "data": [
+              {
+                "type": "bar",
+                "name": "Desktop",
+                "x": "@metric",
+                "y": "@pass_pct",
+                "marker": {
+                  "color": "#4aa3ff"
+                },
+                "transforms": [
+                  {
+                    "type": "filter",
+                    "target": "@device",
+                    "operation": "=",
+                    "value": "Desktop"
+                  }
+                ],
+                "hovertemplate": "Desktop, %{x}: %{y:.1f}% of visits<extra></extra>"
+              },
+              {
+                "type": "bar",
+                "name": "Mobile",
+                "x": "@metric",
+                "y": "@pass_pct",
+                "marker": {
+                  "color": "#f2a541"
+                },
+                "transforms": [
+                  {
+                    "type": "filter",
+                    "target": "@device",
+                    "operation": "=",
+                    "value": "Mobile"
+                  }
+                ],
+                "hovertemplate": "Mobile, %{x}: %{y:.1f}% of visits<extra></extra>"
+              },
+              {
+                "type": "bar",
+                "name": "Tablet",
+                "x": "@metric",
+                "y": "@pass_pct",
+                "marker": {
+                  "color": "#9fb3c8"
+                },
+                "transforms": [
+                  {
+                    "type": "filter",
+                    "target": "@device",
+                    "operation": "=",
+                    "value": "Tablet"
+                  }
+                ],
+                "hovertemplate": "Tablet, %{x}: %{y:.1f}% of visits<extra></extra>"
+              }
+            ],
+            "layout": {
+              "margin": {
+                "t": 40,
+                "r": 12,
+                "b": 48,
+                "l": 56
+              },
+              "barmode": "group",
+              "legend": {
+                "orientation": "h",
+                "y": 1.14,
+                "x": 0
+              },
+              "yaxis": {
+                "title": "Visits on passing pages (%)",
+                "range": [
+                  0,
+                  100
+                ]
+              },
+              "shapes": [
+                {
+                  "type": "line",
+                  "xref": "paper",
+                  "x0": 0,
+                  "x1": 1,
+                  "yref": "y",
+                  "y0": 75.0,
+                  "y1": 75.0,
+                  "line": {
+                    "color": "#e5534b",
+                    "dash": "dash",
+                    "width": 1.2
+                  }
+                }
+              ],
+              "annotations": [
+                {
+                  "x": 1,
+                  "xref": "paper",
+                  "xanchor": "right",
+                  "y": 75.0,
+                  "yref": "y",
+                  "yanchor": "bottom",
+                  "text": "75% of loads good = pass",
+                  "showarrow": false,
+                  "font": {
+                    "size": 11,
+                    "color": "#e5534b"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "cwv_rank",
+      "title": "Mobile Core Web Vitals and average position",
+      "position": {
+        "row": 4,
+        "order": 1,
+        "width": 7
+      },
+      "card": {
+        "color": "info",
+        "outline": true
+      },
+      "triggered_by": [
+        "f_period",
+        "f_device",
+        "f_country",
+        "f_group",
+        "f_brand"
+      ],
+      "load": {
+        "mode": "input",
+        "keep_previous": true
+      },
+      "controls": {
+        "run_button": false
+      },
+      "exec": {
+        "type": "lambda",
+        "module_id": "seo_tracker",
+        "lambda_index": 1,
+        "sync": true,
+        "timeout_seconds": 20,
+        "result_kind": "dataframe",
+        "result_format": "parquet",
+        "result_name": "result.parquet"
+      },
+      "block": {
+        "type": "plotly",
+        "config": {
+          "theme_colors": true,
+          "height": "380px",
+          "figure": {
+            "data": [
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "LCP good",
+                "x": "@week_end",
+                "y": "@lcp_pass",
+                "line": {
+                  "color": "#4aa3ff",
+                  "width": 2
+                },
+                "xaxis": "x",
+                "yaxis": "y",
+                "hovertemplate": "%{x|%d %b %Y}: %{y:.1f}% (mobile)<extra>LCP good</extra>"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "INP good",
+                "x": "@week_end",
+                "y": "@inp_pass",
+                "line": {
+                  "color": "#3fb68b",
+                  "width": 2
+                },
+                "xaxis": "x",
+                "yaxis": "y",
+                "hovertemplate": "%{x|%d %b %Y}: %{y:.1f}% (mobile)<extra>INP good</extra>"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "CLS good",
+                "x": "@week_end",
+                "y": "@cls_pass",
+                "line": {
+                  "color": "#9fb3c8",
+                  "width": 2
+                },
+                "xaxis": "x",
+                "yaxis": "y",
+                "hovertemplate": "%{x|%d %b %Y}: %{y:.1f}% (mobile)<extra>CLS good</extra>"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "Mobile position",
+                "x": "@week_end",
+                "y": "@pos_mobile",
+                "line": {
+                  "color": "#f2a541",
+                  "width": 2.4
+                },
+                "xaxis": "x2",
+                "yaxis": "y2",
+                "hovertemplate": "%{x|%d %b %Y}: position %{y:.2f}<extra>Mobile</extra>"
+              },
+              {
+                "type": "scatter",
+                "mode": "lines",
+                "name": "Desktop position",
+                "x": "@week_end",
+                "y": "@pos_desktop",
+                "line": {
+                  "color": "#4aa3ff",
+                  "width": 2.4,
+                  "dash": "dot"
+                },
+                "xaxis": "x2",
+                "yaxis": "y2",
+                "hovertemplate": "%{x|%d %b %Y}: position %{y:.2f}<extra>Desktop</extra>"
+              }
+            ],
+            "layout": {
+              "margin": {
+                "t": 40,
+                "r": 12,
+                "b": 42,
+                "l": 60
+              },
+              "legend": {
+                "orientation": "h",
+                "y": 1.12,
+                "x": 0
+              },
+              "shapes": [
+                {
+                  "type": "line",
+                  "xref": "x",
+                  "yref": "paper",
+                  "x0": "2025-10-09",
+                  "x1": "2025-10-09",
+                  "y0": 0,
+                  "y1": 1,
+                  "line": {
+                    "color": "#f2a541",
+                    "width": 1.2,
+                    "dash": "dot"
+                  }
+                },
+                {
+                  "type": "line",
+                  "xref": "x",
+                  "yref": "paper",
+                  "x0": "2026-02-18",
+                  "x1": "2026-02-18",
+                  "y0": 0,
+                  "y1": 1,
+                  "line": {
+                    "color": "#f2a541",
+                    "width": 1.2,
+                    "dash": "dot"
+                  }
+                },
+                {
+                  "type": "line",
+                  "xref": "x",
+                  "yref": "paper",
+                  "x0": "2026-05-06",
+                  "x1": "2026-05-06",
+                  "y0": 0,
+                  "y1": 1,
+                  "line": {
+                    "color": "#3fb68b",
+                    "width": 1.2,
+                    "dash": "dot"
+                  }
+                },
+                {
+                  "type": "line",
+                  "xref": "x",
+                  "yref": "paper",
+                  "x0": "2026-08-04",
+                  "x1": "2026-08-04",
+                  "y0": 0,
+                  "y1": 1,
+                  "line": {
+                    "color": "#3fb68b",
+                    "width": 1.2,
+                    "dash": "dot"
+                  }
+                },
+                {
+                  "type": "line",
+                  "xref": "x",
+                  "yref": "paper",
+                  "x0": "2026-09-24",
+                  "x1": "2026-09-24",
+                  "y0": 0,
+                  "y1": 1,
+                  "line": {
+                    "color": "#f2a541",
+                    "width": 1.2,
+                    "dash": "dot"
+                  }
+                }
+              ],
+              "xaxis": {
+                "type": "date",
+                "anchor": "y",
+                "showticklabels": false
+              },
+              "yaxis": {
+                "domain": [
+                  0.5,
+                  1
+                ],
+                "title": "Mobile visits good (%)",
+                "range": [
+                  40,
+                  100
+                ]
+              },
+              "xaxis2": {
+                "type": "date",
+                "anchor": "y2",
+                "matches": "x"
+              },
+              "yaxis2": {
+                "domain": [
+                  0,
+                  0.4
+                ],
+                "title": "Avg position",
+                "autorange": "reversed"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
