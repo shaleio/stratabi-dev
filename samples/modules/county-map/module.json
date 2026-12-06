@@ -7,7 +7,7 @@
   },
   "label": "County Map",
   "description": "A US county choropleth drawn with no basemap and no network, over synthetic public-health rates (diabetes control, screening, ED visits). Click a county and the tiles follow: its trend against state and nation, age bands, and its rank in the state. Small counts are suppressed in the Lambda.",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "service_dependencies": [
     {
       "service_type": "lambda",

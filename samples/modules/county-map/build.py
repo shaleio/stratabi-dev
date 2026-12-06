@@ -3,7 +3,7 @@
   module.json                      the module: html_app type, one Lambda, the app operation, the page
   local-pages/county_map.json      the same tiles over cache execs (what run_local.py checks without AWS)
 
-Usage: python build.py [--version 1.9.0]
+Usage: python build.py [--version 1.9.1]
 """
 import copy
 import json
@@ -12,7 +12,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 MODULE_ID = "county_map"
-VERSION = "1.9.0"
+VERSION = "1.9.1"
 APP_BLOCK = "county_app"
 RUNTIME, MEMORY_MB, TIMEOUT_S = "python3.13", 1024, 20
 FUNCTIONS = [("data", "handler.data_handler",
