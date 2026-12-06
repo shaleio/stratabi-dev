@@ -2,6 +2,15 @@
 
 All notable changes. Versions follow `stratabi/__init__.py`.
 
+## [1.9.9] (unreleased)
+
+### Fixed
+- `samples/modules/county-map` 1.9.1: the app package listed `THIRD_PARTY_NOTICES.md` as an asset, which the
+  installer refuses (assets are scripts, styles, data, images and fonts), so 1.9.8's county map would not install.
+  Its four libraries are now `third_party` entries in `block.json`, with their notices under `licenses/`.
+- `stratabi lint <module dir>` (app-package) reports an asset or package file of a type the installer refuses,
+  before the install does.
+
 ## [1.9.8] — 2026-12-06
 
 **Five more example modules** in `samples/modules/`: finance, healthcare operations, messy clinical data, a map

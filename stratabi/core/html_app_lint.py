@@ -11,7 +11,7 @@ example modules (samples/modules/engine-health, reservoir-lab, vibration-lab); d
 is the guide.
 
     rule                 severity          what it finds
-    app-package          error             app.entry names no package, or block.json is not "kind": "app" with that entry
+    app-package          error             app.entry names no package, block.json is not "kind": "app" with that entry, or an asset or file type the installer refuses
     param-undeclared     error / warning   setParam("x") that no app tile declares and no input control owns (warning when
                                            the module has no page with its app tile); onParam of an unknown name (warning)
     param-unwired        warning / info    a declared param no tile lists in triggered_by (info when the app only reads it)
@@ -330,6 +330,11 @@ def _page_facts(layout: list, mid: str) -> dict:
     return {"apps": apps, "declared": declared, "owned": owned, "followers": followers}
 
 
+# What stratactl accepts in an app package: assets are served as one of these types; the package may also hold
+# its entry page and notices.
+_ASSET_TYPES = frozenset({"js", "css", "json", "png", "jpg", "jpeg", "gif", "webp", "svg", "woff", "woff2", "ttf"})
+_PACKAGE_TYPES = _ASSET_TYPES | {"html", "htm", "md", "txt"}
+
 # ---------------------------------------------------------------- licences
 _BANNER = re.compile(r"/\*[*!]?(?:(?!\*/).){0,600}?(?:@license|@preserve|\(c\)|©|copyright|licen[cs]e)(?:(?!\*/).){0,600}?\*/", re.S | re.I)
 _NOTICE_NAME = re.compile(r"^(?:licen[cs]e|notice|copying|third[_-]?party)", re.I)
@@ -442,6 +447,20 @@ def lint(project: Path) -> Optional[list[Finding]]:
     if manifest.get("entry") != entry_file:
         found.append(Finding("app-package", "error", f"app.entry names {entry_file}, but blocks/{block}/block.json's entry "
                              f"is {manifest.get('entry')!r}: they must match.", f"blocks/{block}/block.json"))
+
+    # The installer (stratactl) serves an asset only as one of these types, and refuses any other file in the
+    # package; a licence or notice file belongs under licenses/, named by a third_party entry, not in assets.
+    for i, a in enumerate(manifest.get("assets") or []):
+        if isinstance(a, str) and a.rsplit(".", 1)[-1].lower() not in _ASSET_TYPES:
+            found.append(Finding("app-package", "error", f"assets[{i}] is {a}: an asset must be one of "
+                                 f"{', '.join('.' + t for t in sorted(_ASSET_TYPES))}, or the install fails. A licence "
+                                 "or notice file goes under licenses/ with a block.json third_party entry.",
+                                 f"blocks/{block}/block.json"))
+    for f in sorted(block_dir.rglob("*")):
+        if f.is_file() and f.suffix.lstrip(".").lower() not in _PACKAGE_TYPES:
+            found.append(Finding("app-package", "error", f"{f.name}: the installer refuses a {f.suffix or 'extensionless'} "
+                                 "file in an app package (move it out of blocks/" + block + "/, or rename a notice "
+                                 "to .txt under licenses/).", _rel(project, f)))
 
     package, source = _app_files(project, block_dir)
     texts = {p: _read(p) for p in package + source}
