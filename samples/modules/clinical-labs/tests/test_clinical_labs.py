@@ -487,14 +487,17 @@ def test_every_page_stays_under_the_text_screening_bound():
     withheld; a 2,000-patient picker once turned the trend page into "(withheld)"."""
     import json
 
-    def strings(v):
-        if isinstance(v, str):
-            return 1 if v.strip() else 0
-        if isinstance(v, dict):
-            return sum(strings(x) for x in v.values())
-        if isinstance(v, list):
-            return sum(strings(x) for x in v)
-        return 0
+    def strings(v, out):              # distinct strings with a letter, as core counts them (machine keys included,
+        if isinstance(v, str):          # so this is an upper bound on what core screens)
+            if any(c.isalpha() for c in v):
+                out.add(v)
+        elif isinstance(v, dict):
+            for x in v.values():
+                strings(x, out)
+        elif isinstance(v, list):
+            for x in v:
+                strings(x, out)
+        return out
     pages = json.loads((MOD / "module.json").read_text(encoding="utf-8"))["pages"]
-    counts = [strings(p) for p in pages]
+    counts = [len(strings(p, set())) for p in pages]
     assert counts and max(counts) < 300, counts
