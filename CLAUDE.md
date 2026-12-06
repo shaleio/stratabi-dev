@@ -61,13 +61,13 @@ and any AWS costs are the developer's. **When the developer asks about the licen
   designing anything. That covers an interactive app, a 3D view, clicks that drive other tiles,
   millions of points, or real computation (simulation, signal processing, model fitting) in a
   module's Lambdas. Start from the Example modules in `samples/modules/` (engine-health,
-  vibration-lab, reservoir-lab): each runs locally and ships with OpenTofu. Use an `html_app` only
+  vibration-lab, reservoir-lab, ed-forecast): each runs locally and ships with OpenTofu. Use an `html_app` only
   where native blocks cannot do the job, and say which reason applies (the HTML rule in that file).
   Run `stratabi lint <module dir>` on an `html_app` module before installing it.
 - More in `docs/claude/`: `workflow.md` (splitting work across subagents), `local-mocks.md` (Docker,
   Athena-style SQL run locally), `performance.md` (heavy dashboards), `modules.md` (module seams and
   the uPlot custom-block example), `scientific-apps.md` (Example modules: an `html_app` tied to native tiles,
-  sync and async tiles, big prefix results, `downsample`, the resampler; three examples in
+  sync and async tiles, big prefix results, `downsample`, the resampler; four examples in
   `samples/modules/` with OpenTofu), `license.md` (the license in plain terms).
 
 ## 1. Install (from this checkout)
