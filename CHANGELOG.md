@@ -2,6 +2,40 @@
 
 All notable changes. Versions follow `stratabi/__init__.py`.
 
+## [1.9.8] — 2026-12-06
+
+**Five more example modules** in `samples/modules/`: finance, healthcare operations, messy clinical data, a map
+and a marketing dashboard. Each runs locally with `run_local.py` (`--port` / `--s3-port` to move it) and ships
+OpenTofu with offline `tofu test` runs. All data comes from seeded generators in each module; nothing is real.
+No runtime change.
+
+### Added
+- `samples/modules/cost-forecast`: financial projections for a fictional manufacturer's monthly cost ledger.
+  SARIMA with order search, seasonal decomposition, a log-log regression of cost on drivers (headcount,
+  production volume, CPI, energy price) with HAC intervals, scenario projections and a holdout backtest, all in
+  numpy in the module's Lambdas and cross-checked against statsmodels in its tests. A scenario-designer
+  `html_app` sets a driver path by dragging; every other control is native. Lambdas pin numpy to one thread.
+- `samples/modules/ed-forecast`: emergency-department arrivals and a midnight bed census on the same SARIMA
+  (a weekly season), turned into beds through a length-of-stay model and 1,000 simulated admission paths.
+  Native sliders for an arrivals surge, staffed beds and a length-of-stay change; the chance of each day going
+  over an alert level; blind two-week backtests.
+- `samples/modules/clinical-labs`: a messy synthetic lab feed (censored values, text results, mixed units,
+  decimal commas, corrections, duplicates, local codes, timestamps with no zone across a DST change) harmonised
+  row by row: nothing is dropped, every forced value is flagged on its row and the raw value is kept. Three
+  pages: a patient trend against its reference band, data quality, and a cohort summary where counts of 1 to 10
+  are suppressed inside the Lambda. The README covers the hardening points (and that `?input_id=value` in a
+  URL sets an initial value, so a shared link can carry an identifier).
+- `samples/modules/county-map`: a US county choropleth `html_app` with no basemap and no network (d3-geo,
+  topojson-client and us-atlas, ISC, notices included) over synthetic public-health rates. Clicking a county
+  sets a page input and four Lambda tiles follow; small counts are suppressed in the Lambda.
+- `samples/modules/seo-tracker`: a two-page SEO dashboard for a fictional brand on module Lambdas: KPI cards,
+  keyword ranks, landing pages, content decay, Core Web Vitals and backlinks, with five filters.
+- The suite runs the clinical-labs and seo-tracker module tests when the real numpy, pandas and pyarrow are
+  installed.
+
+### Changed
+- `CLAUDE.md` and `docs/claude/scientific-apps.md` list cost-forecast and ed-forecast with the earlier examples.
+
 ## [1.9.7] — 2026-12-05
 
 **`stratabi lint` checks html_app modules.** Run on a module folder, it reviews the embedded app and the
