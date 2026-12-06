@@ -8413,7 +8413,8 @@
                     "type": "scatter",
                     "mode": "lines",
                     "x": "@collected",
-                    "y": "@value",
+                    "y": "@measured",
+                    "connectgaps": true,
                     "showlegend": false,
                     "line": {
                       "color": "rgba(159,179,200,0.45)",

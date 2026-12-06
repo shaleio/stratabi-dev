@@ -467,3 +467,16 @@ def test_every_tile_answers(monkeypatch):
             assert len(got[tid]) >= 1, tid
     for key in ("patients", "out_of_range"):
         _no_small_numbers(got["coh_heat"][key].tolist())
+
+
+def test_trend_leaves_censored_limits_out_of_the_slope():
+    """A censored result (>600) is a limit, not a measurement: it must not tilt the trend or carry the line."""
+    pytest.importorskip("pandas")
+    import handler
+    t0 = datetime(2022, 1, 1)
+    rows = [{"collected_utc": t0 + timedelta(days=180 * i), "value": v, "censor_op": ""}
+            for i, v in enumerate([90, 91, 90, 92, 91])]
+    flat = handler._trend_text(rows, 0, "mg/dL", 70, 99)
+    rows.insert(3, {"collected_utc": t0 + timedelta(days=500), "value": 600, "censor_op": ">"})
+    assert handler._trend_text(rows, 0, "mg/dL", 70, 99) == flat + " (1 censored result left out)"
+    assert "rising" not in flat

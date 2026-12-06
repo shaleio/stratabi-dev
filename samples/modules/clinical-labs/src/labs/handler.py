@@ -142,11 +142,13 @@ def trend_frames(p: dict) -> dict[str, pd.DataFrame]:
     if plot:
         chart = pd.DataFrame({
             "collected": [r["collected_utc"] for r in plot], "value": [r["value"] for r in plot],
+            # the connecting line skips a censored result: a limit (>600) is not a measurement
+            "measured": [None if r["censor_op"] else r["value"] for r in plot],
             "kind": [r["kind"] for r in plot], "ref_lo": lo, "ref_hi": hi,
             "what": [(("limit " + r["censor_op"] + _fmt(r["value"], dpl) if r["censor_op"] else "") or r["flag_text"] or "no flags") for r in plot],
             "raw": [(r["value_raw"] + " " + r["unit_raw"]).strip() for r in plot], "axis": axis})
     else:
-        chart = pd.DataFrame({"collected": [pd.NaT], "value": [None], "kind": ["none"], "ref_lo": [lo], "ref_hi": [hi],
+        chart = pd.DataFrame({"collected": [pd.NaT], "value": [None], "measured": [None], "kind": ["none"], "ref_lo": [lo], "ref_hi": [hi],
                               "what": ["No plottable results for this selection"], "raw": [""], "axis": [axis]})
     table_rows = sorted(shown, key=lambda r: (r["collected_utc"] is None, r["collected_utc"] or datetime.min), reverse=True)[:400]
     table = pd.DataFrame({
@@ -183,23 +185,29 @@ def trend_frames(p: dict) -> dict[str, pd.DataFrame]:
 
 
 def _trend_text(good: list[dict], dpl: int, unit: str, lo: float, hi: float) -> str:
-    """A least-squares slope over the plotted points, in words. Needs 4 points and a year of span."""
+    """A least-squares slope over the measured points, in words. Needs 4 points and a year of span.
+
+    A censored result (<0.5, >600) is a limit, not a measurement, so it is left out of the slope and the text says so.
+    """
+    left_out = sum(1 for r in good if r["censor_op"])
+    note = f" ({left_out} censored result{'s' if left_out != 1 else ''} left out)" if left_out else ""
+    good = [r for r in good if not r["censor_op"]]
     if len(good) < 4:
-        return "too few results for a trend"
+        return "too few results for a trend" + note
     t0 = good[0]["collected_utc"]
     xs = [(r["collected_utc"] - t0).total_seconds() / (365.25 * 86400) for r in good]
     ys = [r["value"] for r in good]
     if xs[-1] < 1.0:
-        return "less than a year of results"
+        return "less than a year of results" + note
     mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
     sxx = sum((x - mx) ** 2 for x in xs)
     if sxx == 0:
-        return "no trend"
+        return "no trend" + note
     slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sxx
     step = 10 ** -dpl
     if abs(slope) < 2 * step:
-        return "flat"
-    return f"{'rising' if slope > 0 else 'falling'} about {abs(slope):,.{max(dpl, 1)}f} {unit} a year"
+        return "flat" + note
+    return f"{'rising' if slope > 0 else 'falling'} about {abs(slope):,.{max(dpl, 1)}f} {unit} a year" + note
 
 
 # --------------------------------------------------------------------------------------- quality --
