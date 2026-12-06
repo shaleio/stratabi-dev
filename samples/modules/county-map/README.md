@@ -136,5 +136,5 @@ results under `runtime/results/` and nothing else. Offline: `tofu init -backend=
 d3-geo 3.1.2, d3-array 3.2.5, topojson-client 3.1.0 and the us-atlas 3.0.1 county shapes, all ISC (d3-geo also
 carries an MIT notice for GeographicLib-derived code), vendored unchanged and compiled into
 `blocks/county_app/county.js`. The shapes derive from US Census Bureau cartographic boundary files (2017), works of
-the US government. Notices: `THIRD_PARTY_NOTICES.md`, `app-src/vendor/LICENSE-*`, and
-`blocks/county_app/THIRD_PARTY_NOTICES.md` (which ships in the app package).
+the US government. Notices: `THIRD_PARTY_NOTICES.md`, `app-src/vendor/LICENSE-*`, and, shipped in the app package,
+`blocks/county_app/licenses/` with a `third_party` entry for each library in `block.json`.

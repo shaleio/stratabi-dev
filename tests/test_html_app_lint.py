@@ -145,6 +145,20 @@ def test_the_package_must_be_an_app_with_the_entry_module_json_names(app):
     assert f["severity"] == "error" and "no readable block.json" in f["message"]
 
 
+def test_an_asset_or_file_the_installer_refuses_is_an_error(app):
+    # stratactl serves assets only as script, style, data, image or font types; a notice is a file under licenses/.
+    _write(app / "blocks/rig_app/NOTICES.md", "# Notices")
+    _write(app / "blocks/rig_app/LICENSE", "ISC")
+    _edit(app / "blocks/rig_app/block.json", '"assets": ["app.js"]', '"assets": ["app.js", "NOTICES.md"]')
+    msgs = [f["message"] for f in _found(app, "app-package")]
+    assert any("assets[1] is NOTICES.md" in m for m in msgs)
+    assert any(m.startswith("LICENSE: the installer refuses") for m in msgs)
+    assert not any(m.startswith("NOTICES.md: the installer refuses") for m in msgs)    # .md is fine as a file
+    (app / "blocks/rig_app/LICENSE").unlink()
+    _edit(app / "blocks/rig_app/block.json", '"assets": ["app.js", "NOTICES.md"]', '"assets": ["app.js"]')
+    assert _found(app, "app-package") == []
+
+
 # ---------------------------------------------------------------- params
 def test_a_param_the_app_sets_but_no_app_tile_declares_is_an_error(app):
     _edit(app / "blocks/rig_app/app.js", 'App.setParam("well", "W-1");', 'App.setParam("well", "W-1"); App.setParam("depth", 3);')

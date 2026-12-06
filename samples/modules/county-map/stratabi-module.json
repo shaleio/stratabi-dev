@@ -1,6 +1,6 @@
 {
   "module_id": "county_map",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "entrypoint": "tofu",
   "state_key": "county_map/module.tfstate",
   "delivery": "local",
