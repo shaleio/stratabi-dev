@@ -2,7 +2,11 @@
 
 All notable changes. Versions follow `stratabi/__init__.py`.
 
-## [1.9.9] (unreleased)
+## [1.9.9] — 2026-12-06
+
+**Fixes for two 1.9.8 examples**, found by installing all five in a live deployment: the county map would not
+install and the clinical-labs trend page was withheld where StrataIndex screens page text. `stratabi lint` now
+catches the first kind before an install does. No runtime change.
 
 ### Fixed
 - `samples/modules/county-map` 1.9.1: the app package listed `THIRD_PARTY_NOTICES.md` as an asset, which the
