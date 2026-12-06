@@ -5,6 +5,7 @@ re-run the tiles exactly as they do against a deployed module.
   python run_local.py            serve http://127.0.0.1:8054/dashboard/seo_tracker_overview   (and _keywords)
   python run_local.py --check    run and render every tile of both pages, for the defaults and a few filter
                                  combinations (a tile that fails is listed; exit 1)
+  (add --port N and --s3-port N when 8054 or 5066 is taken)
 """
 import contextlib
 import io
@@ -15,7 +16,14 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-MODULE_ID, BUCKET, S3_PORT, APP_PORT = "seo_tracker", "stratabi-mock", 5066, "8054"
+
+
+def _opt(name, default):
+    return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else default
+
+
+MODULE_ID, BUCKET = "seo_tracker", "stratabi-mock"
+S3_PORT, APP_PORT = int(_opt("--s3-port", 5066)), _opt("--port", "8054")
 for var in ("AWS_PROFILE", "AWS_DEFAULT_PROFILE", "AWS_SESSION_TOKEN", "AWS_SECURITY_TOKEN"):
     os.environ.pop(var, None)
 os.environ.update({"AWS_ACCESS_KEY_ID": "testing", "AWS_SECRET_ACCESS_KEY": "testing", "AWS_REGION": "us-east-1",
