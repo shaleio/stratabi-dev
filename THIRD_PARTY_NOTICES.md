@@ -1,6 +1,6 @@
-# Third-Party Notices — StrataBI Developer Edition
+# Third-Party Notices — StrataBI SDK
 
-StrataBI Developer Edition is distributed under the Shaleio Guild Community License
+StrataBI SDK is distributed under the Shaleio Guild Community License
 (see `LICENSE.md`). It **bundles** the third-party components listed below, each under
 its own license. Those licenses apply to the corresponding files and are reproduced
 here as required. Shaleio claims no ownership of these components.

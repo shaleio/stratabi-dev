@@ -52,6 +52,6 @@ async while `run_local.py` calls them sync.
 ## Deploy with OpenTofu (your own AWS account)
 
 As in `../engine-health/README.md`: `bash scripts/build.sh`, then `tofu init`, `plan` and `apply` in
-`tofu/` against a Developer Edition data plane (`name_prefix`, `pandas_layer_arn` and the other
+`tofu/` against a StrataBI SDK data plane (`name_prefix`, `pandas_layer_arn` and the other
 variables are documented in `tofu/variables.tf`); install `uplot_blocks` first (`../uplot-blocks/`), and the Lambda's `memory_mb` defaults to 3,008 for the full run (your account may cap it). Offline checks: `tofu init -backend=false && tofu validate && tofu test`.
 Confirm the AWS account first; this creates billable resources.

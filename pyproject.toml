@@ -3,10 +3,10 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-# Source-available Developer / Community Edition. Governed by the Shaleio Guild
-# Community License (SGCL) v1.0.1 — NOT an OSI-approved open-source license. See LICENSE.md.
+# Source-available StrataBI SDK. Governed by the Shaleio Guild
+# Community License (SGCL) v1.0.2 — NOT an OSI-approved open-source license. See LICENSE.md.
 name = "stratabi"
-description = "StrataBI Developer Edition — a local, source-available BI runtime that runs on your machine against your own AWS data plane. Governed by the Shaleio Guild Community License (SGCL) v1.0.1."
+description = "StrataBI SDK — a local, source-available BI runtime that runs on your machine against your own AWS data plane. Governed by the Shaleio Guild Community License (SGCL) v1.0.2."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "LicenseRef-Shaleio-Guild-Community-License-1.0" }
@@ -40,22 +40,22 @@ dependencies = [
     "orjson>=3.10",               # plotly serializes the NumPy arrays the binder hands it with orjson
     "numpy>=1.26",
     "pandas>=2.2,<3",
-    "pyarrow>=15",
+    "pyarrow>=23.0.1",           # GHSA-rgxp-2hwp-jwgg fixed in 23.0.1
     "flask>=3",
     "boto3>=1.34",
     "botocore>=1.34",
-    "python-dotenv>=1",
+    "python-dotenv>=1.2.2",      # GHSA-mf9w-mj56-hr94 fixed in 1.2.2
     "jsonschema>=4",
     "nh3==0.3.8",              # sanitizer for Markdown basic HTML (blocks/markdown_html.py)
     "markdown-it-py==4.3.0",   # Markdown to HTML for the same
 ]
 
 [project.optional-dependencies]
-# Used by the Developer Edition Lambda functions / data-plane build — NOT by the
+# Used by the StrataBI SDK Lambda functions / data-plane build — NOT by the
 # local Dash runtime. Kept out of the default install to keep pipx environments small.
 lambda = [
     "awswrangler>=3.7",
-    "scikit-learn>=1.4",
+    "scikit-learn>=1.5.0",       # GHSA-jw8x-6495-233v fixed in 1.5.0
     "fastparquet>=2024.2",
     "numpy>=1.26",
 ]

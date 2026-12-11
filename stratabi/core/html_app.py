@@ -20,8 +20,8 @@ The host bridge is the one way out. The page (assets/strata_app_bridge.js) hands
 MessageChannel port (data/bridge/frame_client.js is the frame's side, window.StrataApp) and forwards
 call / watch / download to POST /_strata/app/op on the app's own server, with the app's tile.
 
-Developer Edition: the app runs on the developer's own machine, for one person, with no sign-in, no RBAC
-and no tile seal (StrataBI Enterprise checks those three as well, between steps 1 and 2). The route checks,
+StrataBI SDK: the app runs on the developer's own machine, for one person, with no sign-in, no RBAC
+and no tile seal (StrataBI Platform checks those three as well, between steps 1 and 2). The route checks,
 in this order:
 
   1. CSRF             the X-Strata-App header and an Origin (or Referer) on this host; JSON only

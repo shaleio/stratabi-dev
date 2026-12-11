@@ -8,7 +8,7 @@ publicly in `stratabi-dev` already; "new" means written for this repo.
 
 | Section | Source | What was taken | Public? |
 |---|---|---|---|
-| What this is | README.md, LICENSE.md (SGCL), shaleio.com/docs/developer-edition | what the edition is; a short may / may not summary of the license (managed or serverless hosting, Enterprise Features, notices, benchmarks) pointing to `docs/claude/license.md` and LICENSE.md | yes |
+| What this is | README.md, LICENSE.md (SGCL), shaleio.com/docs/stratabi-sdk | what the SDK is; a short may / may not summary of the license (managed or serverless hosting, Platform Features, notices, benchmarks) pointing to `docs/claude/license.md` and LICENSE.md | yes |
 | Rules for you, the agent | new | no AWS before section 7 and confirm first; no secrets; background servers on loopback; venv paths; read the guides first; finish with validate, lint, a rendered check | n/a |
 | Rules: keep the work in git; stay inside the license | LICENSE.md Articles 5, 8, 10 and 15 (in this repo) | a git repository as the record of use and deployment and of marked modifications; stop before an action that crosses the license and offer the permitted alternative | yes |
 | 3. The uPlot custom-block example pointer, and its feature-table row | new | where the example is and that it shows a charting library other than Plotly | n/a |
@@ -18,12 +18,12 @@ publicly in `stratabi-dev` already; "new" means written for this repo.
 | 3. Read the packaged guides | `stratabi/data/docs/design_guide.txt`, `dashboard_digest.txt`, `table_guide.txt`, `llm_contract.txt`, `module_guide.txt`, `gallery/*.json` (in this repo) | a pointer to each (`stratabi design table` added for the table guide) and one paragraph naming the topics the guides cover; nothing restated | yes |
 | 3. Choose the pattern: Reuse, Extend, Embed, Externalize | `design_guide.txt` section 0b (in this repo) | a one-paragraph summary pointing to the section; prefer Markdown basic HTML over `raw_html`, a custom block once `raw_html` repeats; name the pattern in one line | yes |
 | 3. The HTML rule (2026-11-30 wording) | wording set by the maintainers (2026-11-30), identical to `design_guide.txt` section 0b rule 2 (in this repo); replaces the 2026-11-29 wording | quoted word for word | yes |
-| 3. Edition notes on extensions | CHANGELOG.md, "Embedded applications" (in this repo) | Markdown basic HTML and inline `raw_html` render locally (no permissions here); custom blocks and `html_app` need the AWS data plane | yes |
+| 3. SDK notes on extensions | CHANGELOG.md, "Embedded applications" (in this repo) | Markdown basic HTML and inline `raw_html` render locally (no permissions here); custom blocks and `html_app` need the AWS data plane | yes |
 | 3. Rule: Markdown, plain or basic HTML | CHANGELOG.md "Markdown with basic HTML", dashboard schema 1.14.0, `dashboard_digest.txt` (in this repo) | opt in with `"html": "basic"` only where layout helps; the `md-*` class list; no `style`; `data:` images; links; headings from `###`; numbers through a template | yes |
 | 3. Rule: a time slider is Plotly's | new; Plotly's public range slider; input wiring as in `design_guide.txt` section 6 (in this repo) | range slider for scrubbing time, `input_range` for values that change the query | yes |
 | 3. Time slider details (range-selector colors, pinned range) | new, from benchmark round 1 runs (two agents hit the unreadable buttons; one found the shrinking slider) | two Plotly settings and why | n/a |
 | 3. Rule: series the reader must tell apart | new, from benchmark rounds 1 and 2 (task t8 both times); colors from `stratabi/themes/guildmaster.css` (in this repo) | the first two theme series colors look alike; bars plus a line, or one explicit color | yes |
-| 3. Note: `card.badge` not drawn by this edition | new, from benchmark round 2 (task t2), checked in `stratabi/pages/dashboard.py` | say slowness in the title or a note instead | n/a |
+| 3. Note: `card.badge` not drawn by the SDK | new, from benchmark round 2 (task t2), checked in `stratabi/pages/dashboard.py` | say slowness in the title or a note instead | n/a |
 | 3. PERMITTED EXECUTION note | `dashboard_digest.txt` (in this repo) | why the digest names a list this CLI does not print; never invent locations | yes |
 | 3. Bigger jobs: work in parallel | new | pointer to `docs/claude/workflow.md` | n/a |
 | 3. How to tell a dashboard works | new, from this branch's runs | page HTML holds no tile data; trust validate, lint, preview, then rendered tiles | n/a |
@@ -31,7 +31,7 @@ publicly in `stratabi-dev` already; "new" means written for this repo.
 | 5. What the renderer does | shaleio.com/docs/blocks, tiles, exec-types, inputs; CHANGELOG.md (large data) | a feature table with where each can be seen (static, mock, AWS) | yes |
 | 5. Feature table rows for basic HTML, AG Grid 35.3, custom blocks and `html_app` | CHANGELOG.md, `table_guide.txt` (in this repo) | where each can be seen (static, mock, AWS) | yes |
 | 6. Mock S3 | new (`samples/mock-aws/` added on this branch) | in-process moto, `--data`, `--check`, the bundled mock dashboards | n/a |
-| 7. Test against AWS | README.md, `infra/README.md`, shaleio.com/docs/developer-edition | StrataCTL and manual OpenTofu paths, `--check --online`, AWS demo, push, teardown | yes |
+| 7. Test against AWS | README.md, `infra/README.md`, shaleio.com/docs/stratabi-sdk | StrataCTL and manual OpenTofu paths, `--check --online`, AWS demo, push, teardown | yes |
 | Troubleshooting, Repository map | new | symptoms seen in the runs; where things are | n/a |
 
 ## docs/claude/
@@ -49,7 +49,8 @@ publicly in `stratabi-dev` already; "new" means written for this repo.
 | `scientific-apps.md` (the cost-forecast row and why it uses an app) and the example list in `CLAUDE.md` | new; written from `samples/modules/cost-forecast/` (in this repo) | what the example is for; the HTML-rule reason for its app | n/a |
 | `scientific-apps.md` (the ed-forecast row) and the example list in `CLAUDE.md` | new; written from `samples/modules/ed-forecast/` (in this repo) | what the example is for | n/a |
 | `scientific-apps.md` (Lint an html_app module) and the "What this is" application-platform paragraph in `CLAUDE.md` | new; written from `stratabi/core/html_app_lint.py` and its tests (in this repo) and the product positioning on shaleio.com | `stratabi lint <module dir>`, what each rule catches, the exit codes and flags; StrataBI described as an application platform and a BI runtime | yes |
-| `license.md` | LICENSE.md (in this repo) | how to answer a license question (may, may not, must, with articles); the AI line (your own coding agent and module calls to AI services are allowed, an AI dashboard builder in StrataBI is an Enterprise Feature); git practice for Articles 8, 10 and 15; what to stop and check before acting | yes |
+| `scientific-apps.md` (the `frame-policy` and `frame-navigation` rows, `block lint`) | new; written from `stratabi/core/html_app_lint.py` (`frame_findings`, `lint_blocks`) and its tests (in this repo) | what the two frame rules catch and that they run on every block package | yes |
+| `license.md` | LICENSE.md (in this repo) | how to answer a license question (may, may not, must, with articles); the AI line (your own coding agent and module calls to AI services are allowed, an AI dashboard builder in StrataBI is a Platform Feature); git practice for Articles 8, 10 and 15; what to stop and check before acting | yes |
 | `benchmark/README.md` | new; method only from Shaleio's internal benchmark notes (score against independent checks, report scores only) | eight day-one tasks and a rubric; no text, results or model commentary from the internal notes | method only |
 | `benchmark/README.md`, task t9 and the updated rubric | new | a task where Markdown basic HTML is the right answer; the markdown and html checks follow the 2026-11-30 rules | n/a |
 | `benchmark/score.py`, basic HTML checks | new; class list from dashboard schema 1.14.0 (in this repo) | only `md-*` classes, no `style`, refused tags or handlers, `data:` images; `raw_html` and `html_app` listed for review | yes |

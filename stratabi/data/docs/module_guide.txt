@@ -104,8 +104,9 @@ MODULE GUIDE — building a StrataBI module: Python Lambdas, OpenTofu, pages, HT
   into SQL by string concatenation (Athena: ExecutionParameters, or a validated allow-list);
   log run_id and timings, never secrets, tokens or row data; stay under the timeout (long work →
   async, Step Functions, or a queue); deterministic column order and types (cast explicitly);
-  pandas/pyarrow from the AWS SDK for pandas Lambda layer rather than a 200 MB zip; arm64 is
-  cheaper and usually faster.
+  pandas/numpy/pyarrow from the deployment's own Python layer (<name_prefix>-awswrangler-py313-arm64,
+  looked up by name) rather than a 200 MB zip or a public layer you do not patch; arm64 is cheaper and
+  usually faster.
 
 3. OPENTOFU / HCL (terraform/)
   - Every name derives from the module id and the installation prefix:

@@ -1,6 +1,76 @@
-# Changelog — StrataBI Developer Edition
+# Changelog — StrataBI SDK
 
 All notable changes. Versions follow `stratabi/__init__.py`.
+
+## [1.9.10] — 2026-12-11
+
+### Product names
+- The licensed product is the **StrataBI Platform** and the free, source-available runtime the **StrataBI SDK**,
+  everywhere: pages, messages, documents and licenses. Nothing else changes: package names, module ids, commands and
+  settings are the same.
+
+**License: SGCL 1.0.2.** The same text with the new names; "StrataBI SDK" replaces both names the definitions had for
+this software. No term changes.
+
+### Added
+- **The data-plane bundle is on the GitHub release.** Each version's release carries
+  `stratabi_dev-<version>-module.zip`, its SHA-256 and `stratabi_dev-release.json`, and the current StrataCTL's
+  `stratactl dev install` fetches it from there (`pipx upgrade stratactl`): nothing has to be built or put in a bucket
+  first. The bundle carries its version and cannot be built without the Lambda layer.
+- `stratabi lint <module dir>` checks that no block or app frame can send its data out, as the StrataBI Platform
+  1.9.2 enforces in the browser:
+  - `frame-policy` (error): the package's page must begin `<!doctype html><html><head>`, with nothing but comments
+    before `<head>`, so that the frame's no-network policy comes before everything else in it.
+  - `frame-navigation` (error; a warning inside a bundled library): the frame navigating (`location` assignments,
+    `location.assign` / `replace`, `<meta http-equiv="refresh">`), opening a window (`window.open`; `target="_blank"`
+    is a warning) or submitting a form (`form.submit()`, `requestSubmit`). The Platform refuses each; an app uses
+    `StrataApp.openExternal` or `StrataApp.navigate` instead.
+  - Both rules run on an html_app's own package and on every other block package in a module folder (a custom
+    block such as `samples/modules/uplot-blocks`), printed as `block lint`. The nine example modules pass.
+
+### Security
+- **The Lambda layer is built from a hash-pinned lock.** `<name_prefix>-awswrangler-py313-arm64` is no longer the AWS
+  SDK for pandas release zip: `infra/lambda/layer/build_layer.py` (standard library only) builds it from
+  `infra/lambda/layer/requirements.lock`: awswrangler 3.18.0 without extras, certifi 2026.11.20, numpy 2.5.5,
+  pandas 3.1.2, pyarrow 26.0.1 and four small dependencies, each wheel pinned by sha256; nothing from a package runs
+  during the build. It leaves out tests, headers, Arrow Flight and Arrow's S3 filesystem, checks every shared
+  library's dependencies, and writes the same zip on any OS: 163.8 MiB unzipped (the old one was 188.7 MiB). It reads
+  every Parquet codec (the old one read only Snappy and gzip).
+- **Deployed data planes:** run `stratactl dev install` again (or `tofu apply` in `infra/`) to get the layer. Its name
+  is unchanged, so the example modules pick it up at their next apply.
+- **Run the build before `tofu plan`:** `python infra/lambda/layer/build_layer.py` from the repository root (README,
+  `infra/README.md`). A plan without the zip stops with that command. The release workflow builds it into the
+  data-plane bundle (the bundle had no layer zip before, since `*.zip` is not in git).
+- **Dependency floors raised:** pyarrow 23.0.1, python-dotenv 1.2.2, and scikit-learn 1.5.0 in the `[lambda]` extra.
+  `requirements.txt` pins pyarrow 25.0.1 (26 needs NumPy 2; this file pins NumPy 1.26.4), python-dotenv 1.2.4 and
+  scikit-learn 1.9.1.
+- The data-plane bundle holds only files git tracks, and the Lambda layer.
+
+### Fixed
+- **Numbers from a synchronous Athena tile are numbers.** Athena's API answers every value as text, and the tile passed
+  it on: a chart drew numbers as labels in the order they came, and a template's `{revenue:,.0f}` did nothing. Whole
+  numbers, fractions, decimals and booleans now have the type they have on an asynchronous tile; dates stay ISO text. Two
+  things look different, as on an asynchronous tile: a boolean in a card reads `True`, not `true`, and a decimal in a table
+  without a `format` reads 12.5.
+- **Long ids keep every digit.** A browser holds whole numbers up to 2^53 (about 16 digits) and rounds longer ones, so two
+  ids such as 1234567890123456789 and 1234567890123456790 showed as the same number. A column with a number that long now
+  reaches the browser as text: in tables (which still sort it as numbers, and write it with separators under `integer`,
+  `number` and `currency`; their default filter is a text filter, which finds one exact id), in an external block's or
+  embedded app's rows, in a chart's labels, hover text, table cells and `customdata`, on an axis declared
+  `"type": "category"`, and as the values of a dropdown that a module fills. Other axes keep numbers. Beside a missing value
+  such a column was rounded already while the result was read; it is not any more. `docs/module-lambda-contract.md`, "Long
+  ids": JSON you write yourself, and how to compare a value that comes back from the page.
+- A figure's `filter` takes a number or a boolean written as text (`"value": "2024"`, `"true"`) on a column of that kind,
+  and a number on a text one.
+- An external block's or embedded app's rows carry 15 decimals, not 10, when a column holds a fraction smaller than a
+  millionth.
+- `stratabi dashboards push --name` refuses a name with a folder in it: the app could not list it.
+- **The app lists pushed dashboards.** `stratabi dashboards push` and the AWS demo keep one key per dashboard at the
+  top of `analyst/dashboards/`; the picker and `/dashboard/<name>` showed only what the Builder had saved.
+- **The AWS demo's date columns can be queried.** Its tables now use LazySimpleSerDe, which reads ISO dates (two tiles
+  showed a `BAD_DATA` error), the install reads every column of every table before it reports success, and it replaces an
+  earlier version's tables: run `stratabi demo aws install` again. Headline numbers are cards, and the tables have
+  headers and formats.
 
 ## [1.9.9] — 2026-12-06
 
@@ -95,7 +165,7 @@ later (`stratactl blocks publish`, app packages).
 
 ## [1.9.5] — 2026-12-03
 
-**Big results straight from S3, and the design pieces this edition was missing** — dashboard schema
+**Big results straight from S3, and the design pieces the SDK was missing** — dashboard schema
 **1.16.0**, as in StrataBI core. Deployed data planes: apply the infrastructure again (`stratactl dev install`,
 or `tofu apply` in `infra/`) for the status writer's new fields and the multipart-upload cleanup.
 
@@ -125,7 +195,7 @@ or `tofu apply` in `infra/`) for the status writer's new fields and the multipar
 - The settings are environment variables (`STRATABI_TABLE_MAX_ROWS`, `STRATABI_RESULT_MEMORY_MB`, ...):
   `docs/result-layouts.md`, with `docs/module-lambda-contract.md` for the function's side.
 - `card.badge` (schema 1.13.0) is drawn: a short pill at the right of a tile's header, its `detail` on hover. The
-  schema accepted it before, but this edition did not draw it.
+  schema accepted it before, but the SDK did not draw it.
 - A tile's content slides in as it appears (motion reduced when the system asks for it).
 - Infrastructure: the system bucket aborts a multipart upload left incomplete for a day.
 
@@ -144,20 +214,10 @@ or `tofu apply` in `infra/`) for the status writer's new fields and the multipar
 
 A security release: upgrade if any dashboard runs Athena SQL with `query.params`.
 
-**Security: SQL `:params` are replaced in one pass, after source macros.** An Athena tile's
-`query.params` values were substituted over the whole SQL one after another, values included, and
-source macros were then resolved over the result. So:
-
-- a value containing another param's name (`:b`) had that param's quoted value inserted inside its
-  own quotes, and two values chosen together could end their quotes and add SQL;
-- backslashes in a value were read as regular-expression escapes (`C:\new\1` failed the tile,
-  `a\nb` became a line break);
-- `!parquet("s3://...")` typed into an input was resolved as a source macro, creating a Glue table
-  over that location.
-
-Source macros are now resolved on the dashboard's own SQL first, and every `:param` is replaced in
-one pass, so a value is never read again and is quoted exactly as before (`O'Brien` becomes
-`'O''Brien'`; lists, numbers and booleans are unchanged). Tests: `tests/test_sql_params.py`.
+**Security: SQL `:params` are replaced in one pass, after source macros.** Source macros (`!parquet("s3://...")`) are
+resolved on the dashboard's own SQL first, never on what is typed into an input. Then every `:param` is replaced in
+one pass, so a value is never read again, and is quoted exactly as before (`O'Brien` becomes `'O''Brien'`; lists,
+numbers and booleans are unchanged). A backslash in a value stays a backslash. Tests: `tests/test_sql_params.py`.
 
 ## [1.9.3] — 2026-12-02
 
@@ -231,12 +291,12 @@ Athena Lambda's change and its invoke config.
 Documentation and packaging only; the runtime, the CLI and the dashboard schema (1.14.0) are unchanged.
 
 ### Changed
-- Coding-agent steering no longer tells the agent how to answer "why would I need Enterprise?". The section in
+- Coding-agent steering no longer tells the agent how to answer "why would I need the StrataBI Platform?". The section in
   `docs/claude/license.md` (what to say, the paid catalog, and to close with pricing and a sales call) is removed,
   with its pointer in `CLAUDE.md` and its row in `docs/claude/SOURCES.md`. The license facts stay: what you may,
   may not and must do, and that a commercial license exists for what the SGCL does not allow.
-- README: Enterprise is described as what it is, installed into your own AWS account and not SaaS, instead of "the
-  hosted Enterprise edition". Agents had read that phrase as "buying Enterprise lets you host or resell StrataBI
+- README: the StrataBI Platform is described as what it is, installed into your own AWS account and not SaaS, instead of as
+  hosted. Agents had read that as "buying it lets you host or resell StrataBI
   for others"; what a commercial license allows is set by its own terms.
 - Package classifier: `Development Status :: 5 - Production/Stable` (was `4 - Beta`).
 
@@ -286,7 +346,7 @@ As in StrataBI core (the schemas, docs and design lint are byte-identical copies
   through the host bridge (`window.StrataApp`: `call`, `watch`, `setParam`, `onParam`, `download`, `navigate`,
   `openExternal`, `theme`, `copy`, `resize`; `assets/strata_app_bridge.js`).
 - `POST /_strata/app/op` runs a declared operation as an ordinary tile run of the module's Lambda in your
-  account, with `app: {op, args}` added to the event. The Developer Edition has no sign-in, RBAC or tile seal, so
+  account, with `app: {op, args}` added to the event. The StrataBI SDK has no sign-in, RBAC or tile seal, so
   the route checks the `X-Strata-App` header and Origin, that the op is declared, the args against its
   `input_schema`, sizes (256 KB in, 1 MB out) and rates.
 - Installed blocks may opt in to the page's inputs with `"bridge": ["params"]`; a block never calls a Lambda.
@@ -339,7 +399,7 @@ and the slider trigger fix.
 - The samples follow the design guide (live KPI cards, theme colors) and lint 100.
 
 **Runtime parity with StrataBI core 1.8.0 + its unreleased large-data work** — dashboard schema
-**1.11.0**. Dashboards and module pages written here render the way they will in Enterprise.
+**1.11.0**. Dashboards and module pages written here render the way they will in the StrataBI Platform.
 
 ### Added
 - **Compact controls** (schema 1.8.0): invisible cards (`card.visible: false`, `card.border` to box
@@ -349,7 +409,7 @@ and the slider trigger fix.
   (`config.extension = {module_id, block, version}`), rendered in a sealed, network-less frame from
   checksummed files. New data-plane table `<prefix>_external_blocks` (read-only for the local
   runtime; `STRATABI_EXTERNAL_BLOCKS_TABLE` in the `.env` preview). There is no access control in
-  this edition, and a block renders once installed in your data plane (no draft previews).
+  the SDK, and a block renders once installed in your data plane (no draft previews).
 - **`card.timestamp`** (schema 1.10.0): "Updated <time>" at the foot of a tile, in your clock.
 - **`/dashboard/<id>` deep links** work (the route was parsed but never registered, so it 404'd).
 
@@ -392,19 +452,19 @@ and the slider trigger fix.
   `--host 0.0.0.0`). Off by default here, so editor preview panes can show the local app.
 
 ### Removed
-- **Git-registered dashboards (dashboards-as-code) are a StrataBI Enterprise feature** and are no
-  longer part of this edition: the data plane no longer manages the
+- **Git-registered dashboards (dashboards-as-code) are a StrataBI Platform feature** and are no
+  longer part of the SDK: the data plane no longer manages the
   `<prefix>-dashboard-git-registry` table (an existing table is forgotten by OpenTofu, not
   deleted — remove it yourself if you no longer want it), `STRATABI_DASHBOARD_GIT_REGISTRY` and
   the `git_registry_table` output are gone, and every Builder save is a new artifact. Keep your
   dashboard JSON in your own repository and upload it with `stratabi dashboards push`. The data
   plane now needs OpenTofu 1.7+.
 
-### Not in this edition (unchanged)
+### Not in the SDK (unchanged)
 - Sign-in verification (`auth_mode`, ALB / JWT tokens), RBAC, the `?dev=` developer preview and
-  block drafts (StrataForge, in Enterprise), public-demo mode, git-registered dashboards.
-  `tests/test_edition_boundary.py` now checks for these, and that the data plane creates no
-  Enterprise registries or hosting resources.
+  block drafts (StrataForge, in the Platform), public-demo mode, git-registered dashboards.
+  `tests/test_sdk_boundary.py` now checks for these, and that the data plane creates no
+  Platform registries or hosting resources.
 
 ## [1.7.9] — 2026-11-16
 
@@ -433,8 +493,8 @@ and the slider trigger fix.
 ## [1.7.5] — 2026-11-15
 
 **Runtime parity with StrataBI core 1.7.23** — dashboard schema **1.6.0**, module schema **1.4.0**.
-Same dashboard and app runtime as Enterprise, so what you build here behaves the same when it ships.
-Enterprise-only surfaces stay out (see "Not in this edition" below).
+Same dashboard and app runtime as the StrataBI Platform, so what you build here behaves the same when it ships.
+Platform-only surfaces stay out (see "Not in the SDK" below).
 
 ### Added
 - **Apps playground.** `/dashboard/apps/<module_id>` routes are registered, so module apps open from
@@ -443,7 +503,7 @@ Enterprise-only surfaces stay out (see "Not in this edition" below).
   and `dashboard_source` pages reload on Refresh.
 - **`exec.sync`** Lambda tiles (+ `exec.timeout_seconds`) and **`inline_html`** sync responses.
 - **Module contract fields** `actor`, `actor_verified`, `auth_mode` and `trigger` in every Lambda
-  event. This edition has no sign-in, so the actor is always the unverified shared actor
+  event. The SDK has no sign-in, so the actor is always the unverified shared actor
   (`anonymous`, `false`, `none`) — exactly what a deployment without auth sends. Build modules to
   treat `actor_verified: false` as "no individual user".
 - **Layout + loading:** `position.stack` (a column of tiles beside a tall one), reserved tile
@@ -471,19 +531,19 @@ Enterprise-only surfaces stay out (see "Not in this edition" below).
   schemas"; it is never silently skipped.
 
 ### Removed
-- Leftover Enterprise code: dashboard recents (wrote to a table this edition doesn't have and only
-  the Enterprise home reads), the unreachable favorites/pins overlay logic and its ⭐/📌/🕘 option
+- Leftover Platform code: dashboard recents (wrote to a table the SDK doesn't have and only
+  the Platform home reads), the unreachable favorites/pins overlay logic and its ⭐/📌/🕘 option
   icons in the dashboard list, the empty `core/icons.py`, an unused status store, and the unused
   Bedrock model id / generation prompt in `ai_helpers` (now documented as the LLM-context +
   schema helpers for bring-your-own-AI).
-- `infra/README.md` and `infra/smoke_test.sh` described the hosted Enterprise topology (ALB, ECS,
+- `infra/README.md` and `infra/smoke_test.sh` described the hosted Platform topology (ALB, ECS,
   favorites/pinned/recents tables); they now match this data-plane-only module.
 
-### Not in this edition (by design)
+### Not in the SDK (by design)
 Favorites, pins, the git-registry toggle, RBAC, sign-in, the workspace home page, template previews
-and direct AI generation are Enterprise features. Bring your own agent: the bundled LLM contract
+and direct AI generation are Platform features. Bring your own agent: the bundled LLM contract
 and schemas (and **Copy LLM context** in the Builder) are the reference for building and testing
-your tooling. `tests/test_edition_boundary.py` keeps it that way.
+your tooling. `tests/test_sdk_boundary.py` keeps it that way.
 
 ## [1.7.4] — 2026-11-08
 
@@ -583,16 +643,16 @@ Fixes from a first-time new-user install test (pipx, Windows + Linux).
 - **`raw_html` block now sandboxes its iframe** (`sandbox="allow-scripts allow-popups"`,
   omitting `allow-same-origin`) so embedded scripts run in a null origin and cannot
   reach the app's cookies/localStorage. Override per block via `sandbox` (or `null`
-  to opt out). Brings the community block in line with the enterprise runtime.
+  to opt out). Brings the community block in line with the Platform runtime.
 
 ### Changed
 - All dev-server launch paths (`stratabi`, `stratabi demo quick`, and the
   `stratabi.app` `__main__` fallback) now run the Flask server with `threaded=True`
   so a slow tile no longer blocks concurrent requests from the same browser.
 
-### Changed (parity with enterprise runtime)
+### Changed (parity with the Platform runtime)
 - Plotly and Plotly-resampler blocks now hide the Plotly logo (`displaylogo: false`)
-  and show the mode bar on hover instead of always, matching the enterprise blocks.
+  and show the mode bar on hover instead of always, matching the Platform's blocks.
 - Responsive navbar: collapses to a hamburger below the `md` breakpoint so the app
   is usable in a narrow/portrait browser window (e.g. a tool opening `127.0.0.1`).
 
@@ -605,7 +665,7 @@ Fixes from a first-time new-user install test (pipx, Windows + Linux).
 ### Added
 - **Quickstart** in the README: a 0-to-dashboard walkthrough (install → `--check`
   → `stratactl dev install` → `stratabi dashboards push`).
-- Guidance on **`pipx` vs `pip`** for installing the Developer Edition, and how to
+- Guidance on **`pipx` vs `pip`** for installing the StrataBI SDK, and how to
   uninstall the data plane via `bootstrap --destroy`.
 
 ### Changed
@@ -615,7 +675,7 @@ Fixes from a first-time new-user install test (pipx, Windows + Linux).
 ## [1.0.2] — 2026-07-29
 
 ### Added
-- Developer Edition **splash page** at `/` (`pages/home.py`): orients a developer
+- StrataBI SDK **splash page** at `/` (`pages/home.py`): orients a developer
   and links to the Builder and Dashboard; the navbar logo now links home.
 - **`stratabi dashboards {push,ls,rm}`** — a thin, AWS-native funnel that validates a
   dashboard against the packaged schema and uploads it to `analyst/dashboards/`.

@@ -34,7 +34,7 @@ python run_local.py --check              # runs the tiles and the county_map op,
 python -m pytest tests -q                # needs the real numpy, pandas and pyarrow (the repository suite stubs them)
 ```
 
-`--app` renders the actual `html_app` with the Developer Edition's real host bridge, the way
+`--app` renders the actual `html_app` with the StrataBI SDK's real host bridge, the way
 `engine-health/run_local.py --app` does (see `docs/claude/scientific-apps.md`): the module row, the app package
 and its checksums are registered against the mock, and the Lambda handler is called in process. A real
 deployment needs `tofu/` and an AWS data plane. What the local run does not show: IAM, the real Lambda, a cold
@@ -116,7 +116,7 @@ The map frame is 620 px tall; record at 1440 x 1000 or wider so the tiles fit un
 
 ## Deploy with OpenTofu (your own AWS account)
 
-As `engine-health`: needs OpenTofu 1.6+ and a Developer Edition data plane (`infra/`, `CLAUDE.md` section 7). This
+As `engine-health`: needs OpenTofu 1.6+ and a StrataBI SDK data plane (`infra/`, `CLAUDE.md` section 7). This
 creates billable resources, so confirm account, region and profile first.
 
 ```bash

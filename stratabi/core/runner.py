@@ -386,7 +386,7 @@ def _status_context(
     if module_id:
         context["module_id"] = module_id
         # Who asked. The module contract carries actor / actor_verified / auth_mode. The
-        # Developer Edition has no sign-in, so this is always the unverified shared actor —
+        # StrataBI SDK has no sign-in, so this is always the unverified shared actor —
         # exactly what a module sees from a deployment without auth. Build modules to treat
         # actor_verified=False as "no individual user".
         context.update(_actor_fields())

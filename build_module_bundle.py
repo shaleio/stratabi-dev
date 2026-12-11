@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Build the StrataBI Developer Edition module bundle consumed by StrataCI.
+"""Build the StrataBI SDK module bundle consumed by StrataCI.
 
-Assembles a CLEAN, deterministic ``stratabi_dev-<version>-module.zip`` from tracked
-source files only, plus a SHA-256 checksum and a release manifest. Nothing is
-committed — run this in CI (or locally) and attach the outputs to a GitHub release.
+Assembles a CLEAN, deterministic ``stratabi_dev-<version>-module.zip`` from the tracked source files and the
+Lambda layer built by ``infra/lambda/layer/build_layer.py``, plus a SHA-256 checksum and a release manifest.
+Nothing is committed: the release workflow attaches all three to the version's GitHub release, where
+``stratactl dev install`` finds them (the manifest first, then the zip it names, checked against its SHA-256).
 
 Bundle layout (conforms to the runner manifest schema; see bundle/stratabi-module.json):
 
     stratabi_dev-<version>-module.zip
     ├── stratabi-module.json      # runner manifest (module_id/version/state_key/…)
-    ├── LICENSE.md                # SGCL v1.0.1
+    ├── LICENSE.md                # SGCL v1.0.2
     ├── README.md
     ├── config/config.json
     ├── tofu/                     # the data-plane OpenTofu (from infra/, cleaned)
@@ -19,15 +20,11 @@ Determinism: files are added in sorted order with a fixed timestamp, so the same
 inputs produce a byte-identical zip (stable SHA-256).
 
 Usage:
+    python infra/lambda/layer/build_layer.py
     python build_module_bundle.py [--out dist] [--version X.Y.Z]
 
-Signing (documented, not performed here — no keys are created or committed):
-    Official releases are signed by Shaleio. After building, the release pipeline
-    signs the *release manifest* (which pins the zip's SHA-256) with the Shaleio
-    release key; the detached signature is published next to the zip. The StrataCI
-    runner verifies SHA-256 always, and the signature when STRATA_REQUIRE_SIGNATURE
-    is set (see stratactl runner). Custom/unsigned URLs must be installed with an
-    explicit --allow-unsigned and are never treated as official.
+The bundle is not signed. Its SHA-256 is in the release manifest, and StrataCI's runner checks it before anything
+is unpacked. A deployment that sets STRATA_REQUIRE_SIGNATURE=1 refuses it (SECURITY.md, "Data-plane bundle").
 """
 
 from __future__ import annotations
@@ -36,11 +33,15 @@ import argparse
 import hashlib
 import json
 import re
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+MODULE_ID = "stratabi_dev"
+MANIFEST = f"{MODULE_ID}-release.json"      # the same name in every release: stratactl asks for it by name
+LAYER = "infra/lambda/pandas-layer-py3.13-arm64.zip"
 FIXED_TS = (1980, 1, 1, 0, 0, 0)  # zip epoch — deterministic mtime
 
 # Files/dirs copied into the bundle: (source relative to repo root, dest in bundle).
@@ -59,13 +60,21 @@ INCLUDE_TREES = [
     ("infra", "tofu"),
     ("stratabi/themes", "stratabi/themes"),
 ]
-# Never bundle these (matched against the path RELATIVE to each tree root). Note: we do
-# NOT exclude *.zip — the awswrangler Lambda layer and the prebuilt Lambda archives are
-# REQUIRED runtime inputs. We drop local provider cache + lock (the runner runs its own
+# Never bundle these (matched against the path RELATIVE to each tree root), tracked or not. The one zip
+# the bundle needs, the Lambda layer, is added by name. We drop what tofu writes itself
+# (build/, the two functions' archives), plans, local provider cache + lock (the runner runs its own
 # `tofu init` on linux, so a host-generated lock would fail checksum verification),
 # state, local tfvars, and junk.
 EXCLUDE = re.compile(
-    r"(^|/)\.terraform|\.tfstate|(^|/)terraform\.tfvars|(^|/)__pycache__(/|$)|(^|/)\.git")
+    r"^build/|(^|/)\.terraform|\.tfstate|\.tfvars(\.|$)|(^|/)__pycache__(/|$)|(^|/)\.git|\.(bin|tfplan|plan|log|zip)$|_override\.tf$")
+
+
+def _tracked() -> set[str] | None:
+    """What git tracks here, or None outside a checkout: a used working copy holds plans, settings and old builds."""
+    if not (ROOT / ".git").exists():
+        return None
+    out = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True)
+    return set(out.stdout.decode("utf-8").split("\0"))
 
 
 def _version() -> str:
@@ -75,7 +84,10 @@ def _version() -> str:
 
 
 def _collect() -> list[tuple[Path, str]]:
-    items: list[tuple[Path, str]] = []
+    if not (ROOT / LAYER).is_file():   # not in git; without it the bundle builds, and its plan fails in the user's account
+        raise SystemExit(f"error: {LAYER} is missing. Build it first: python infra/lambda/layer/build_layer.py")
+    tracked = _tracked()
+    items: list[tuple[Path, str]] = [(ROOT / LAYER, LAYER.replace("infra/", "tofu/", 1))]
     for src, dest in INCLUDE_FILES:
         p = ROOT / src
         if not p.is_file():
@@ -89,7 +101,7 @@ def _collect() -> list[tuple[Path, str]]:
             if not p.is_file():
                 continue
             rel = p.relative_to(base).as_posix()
-            if EXCLUDE.search(rel):
+            if EXCLUDE.search(rel) or (tracked is not None and f"{src_dir}/{rel}" not in tracked):
                 continue
             items.append((p, f"{dest_prefix}/{rel}"))
     # De-dupe by dest, keep sorted for determinism.
@@ -101,42 +113,41 @@ def _collect() -> list[tuple[Path, str]]:
 
 def build(out_dir: Path, version: str) -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
-    zip_path = out_dir / f"stratabi_dev-{version}-module.zip"
+    zip_path = out_dir / f"{MODULE_ID}-{version}-module.zip"
     items = _collect()
 
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
         for src, dest in items:
             zi = zipfile.ZipInfo(dest, date_time=FIXED_TS)
             zi.external_attr = 0o644 << 16
-            zf.writestr(zi, src.read_bytes())
+            body = src.read_bytes()
+            if dest == "stratabi-module.json":   # the file in the repository is not bumped with each release
+                body = (json.dumps({**json.loads(body), "version": version}, indent=2) + "\n").encode("utf-8")
+            zf.writestr(zi, body)
 
     data = zip_path.read_bytes()
     sha = hashlib.sha256(data).hexdigest()
     (out_dir / f"{zip_path.name}.sha256").write_text(f"{sha}  {zip_path.name}\n")
 
     manifest = {
-        "module_id": "stratabi_dev",
+        "module_id": MODULE_ID,
         "version": version,
         "artifact": zip_path.name,
         "sha256": sha,
         "bytes": len(data),
         "files": [dest for _, dest in items],
-        "signature": None,  # filled by the signing step (release pipeline)
-        "signed": False,
     }
-    (out_dir / f"stratabi_dev-{version}-release.json").write_text(
-        json.dumps(manifest, indent=2) + "\n")
+    (out_dir / MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
     print(f"built  {zip_path}")
     print(f"sha256 {sha}")
     print(f"files  {len(items)}")
-    print(f"manifest {out_dir / f'stratabi_dev-{version}-release.json'}")
-    print("NOTE: unsigned. The release pipeline signs the release manifest; see module docstring.")
+    print(f"manifest {out_dir / MANIFEST}")
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Build the StrataBI Dev module bundle.")
+    ap = argparse.ArgumentParser(description="Build the StrataBI SDK module bundle.")
     ap.add_argument("--out", default="dist", help="Output directory (default: dist).")
     ap.add_argument("--version", default=None, help="Override version (default: stratabi.__version__).")
     a = ap.parse_args(argv)

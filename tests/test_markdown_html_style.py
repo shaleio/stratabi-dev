@@ -135,7 +135,7 @@ def test_schema_has_markdown_style_and_the_new_classes():
 
 def test_muted_colours_hold_in_every_theme():
     # Guildmaster's --bs-secondary-rgb is a dark surface colour and it sets no --bs-secondary-color:
-    # a muted pill tinted with the first vanished on its dark cards (sandbox 1, 2026-12-01).
+    # a muted pill tinted with the first vanished on its dark cards.
     main = open(os.path.join(ROOT, "stratabi", "assets", "main.css"), encoding="utf-8").read()
     md = open(CSS, encoding="utf-8").read()
     assert "rgba(var(--bs-secondary-rgb)" not in md

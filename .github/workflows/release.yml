@@ -1,7 +1,6 @@
-# StrataBI Developer Edition — build + validate on tag (publish steps gated / manual).
-# Also builds the signed-manifest data-plane module bundle. Trusted Publishing is
-# prepared but NOT enabled — no long-lived tokens stored. Signing runs only when the
-# release-signing key is configured as a secret (not in this repo).
+# StrataBI SDK — build + validate on tag (publish steps gated / manual).
+# Also builds the data-plane module bundle and, once the version is on PyPI, attaches it to the
+# version's GitHub release, where `stratactl dev install` fetches it. No long-lived tokens stored.
 name: release
 
 on:
@@ -27,7 +26,7 @@ jobs:
         # helper still called from a page) BEFORE we ship. Gating, not advisory.
         run: python -m ruff check --select F821 stratabi
       - name: Tests
-        # Gating: tests/test_edition_boundary.py is what keeps Enterprise-only code out of a release.
+        # Gating: tests/test_sdk_boundary.py is what keeps Platform-only code out of a release.
         run: python -m pytest -q
       - name: Build wheel + sdist
         run: python -m build
@@ -51,8 +50,15 @@ jobs:
           /tmp/clean/bin/python -m pip install dist/*.whl
           /tmp/clean/bin/stratabi --version
           /tmp/clean/bin/stratabi --check || true   # --check may exit non-zero without AWS
+      - name: Build the Lambda layer (infra/lambda/layer/requirements.lock; hash-checked PyPI wheels)
+        # The zip is not in git (*.zip), and infra/main.tf uploads it: without this the bundle cannot plan.
+        run: python infra/lambda/layer/build_layer.py
       - name: Build data-plane module bundle (+ sha256 + manifest)
         run: python build_module_bundle.py --out dist
+      - name: The tag names this version
+        # Here, before PyPI: a version that is out cannot be taken back.
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: test -f "dist/stratabi_dev-${GITHUB_REF_NAME#v}-module.zip"
       - name: Verify bundle has no forbidden files
         run: |
           python - <<'PY'
@@ -67,7 +73,7 @@ jobs:
           name: stratabi-dev-dist
           path: dist/*
 
-  # Windows smoke test — the Developer Edition is supported on native Windows
+  # Windows smoke test — the StrataBI SDK is supported on native Windows
   # (PowerShell, no WSL). Build, clean-install the wheel, and run the console script.
   # A pwsh step ends with `exit $LASTEXITCODE`, so a native command's expected non-zero exit must not be
   # the last one (it failed this job on every tag v1.7.4..v1.7.9); each check throws on a real failure.
@@ -108,8 +114,7 @@ jobs:
 
   # Publish the wheel + sdist to PyPI via Trusted Publishing (OIDC — no API token).
   # Gated by the `pypi` GitHub Environment: add required reviewers so a human approves
-  # each release. Enable after registering the Trusted Publisher on PyPI. Bundle signing (the
-  # data-plane module release manifest) is separate and stays manual for now.
+  # each release. Enable after registering the Trusted Publisher on PyPI.
   publish-pypi:
     needs: [build-and-validate, windows-smoke]   # a failed Windows smoke stops the upload
     # Only a version tag releases: a manual run (workflow_dispatch) on a branch builds and tests, and this
@@ -133,3 +138,49 @@ jobs:
           packages-dir: pydist
           # First run — reserve the name on TestPyPI by uncommenting:
           # repository-url: https://test.pypi.org/legacy/
+
+  # The data-plane bundle `stratactl dev install` fetches: the zip, its checksum and the release manifest, on the
+  # version's GitHub release. After PyPI, so the same approval covers both and no bundle is out for a version that
+  # is not. Published files never change: a release that already has them fails this job. If it fails for another
+  # reason, use "Re-run failed jobs" (PyPI does not take the same version twice).
+  publish-bundle:
+    needs: publish-pypi
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write            # create the release of this repository, nothing else
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: stratabi-dev-dist
+          path: dist
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          cd dist
+          version="${TAG#v}"
+          zip="stratabi_dev-${version}-module.zip"
+          sha256sum -c "${zip}.sha256"
+          python3 - "$version" "$zip" "$(sha256sum "$zip" | cut -d' ' -f1)" <<'PY'
+          import json, sys
+          m = json.load(open("stratabi_dev-release.json"))
+          got, want = [m["module_id"], m["version"], m["artifact"], m["sha256"]], ["stratabi_dev", *sys.argv[1:]]
+          sys.exit(f"the release manifest says {got}, not {want}" if got != want else 0)
+          PY
+          files=("$zip" "${zip}.sha256" stratabi_dev-release.json)
+          # Somebody made the release by hand, with its tag: give it the files. Without --clobber, so never over others.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" "${files[@]}"
+            exit 0
+          fi
+          # `stratactl dev install` takes the release GitHub calls latest: never a candidate, never an older version.
+          flags=(--latest)
+          newest="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null || true)"
+          if [ -n "$newest" ] && [ "$(printf '%s\n' "${newest#v}" "$version" | sort -V | tail -1)" != "$version" ]; then flags=(--latest=false); fi
+          case "$version" in *[a-z]*) flags=(--prerelease --latest=false) ;; esac
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "StrataBI SDK ${version}" "${flags[@]}" \
+            --notes "Changes: [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/CHANGELOG.md). Install: \`pipx install stratabi\`. The files below are the data plane that \`stratactl dev install\` deploys into your AWS account." \
+            "${files[@]}"

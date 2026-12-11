@@ -1,5 +1,5 @@
-"""Embedded applications (module type html_app, module schema 1.6.0) in the Developer Edition: the host
-bridge's route, POST /_strata/app/op (core/html_app.py). This edition has no sign-in, RBAC or tile seal, so
+"""Embedded applications (module type html_app, module schema 1.6.0) in the StrataBI SDK: the host
+bridge's route, POST /_strata/app/op (core/html_app.py). The SDK has no sign-in, RBAC or tile seal, so
 the route checks CSRF, the tile, the declared op, its args, sizes and rates, in that order; an op runs as an
 ordinary tile run of the module's Lambda (the same event plus `app`). Also the app's frame and page, and
 installed blocks that opt in to the page's inputs. Run with pytest."""

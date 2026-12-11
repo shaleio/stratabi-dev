@@ -139,6 +139,7 @@ def test_quick_demo_no_aws(monkeypatch, tmp_path):
 class _Client:
     def __init__(self, name, log, meta):
         self.name, self.log, self.meta = name, log, meta
+    counts = staticmethod(lambda column: "5")
     class exceptions:  # noqa: N801
         class AlreadyExistsException(Exception): ...
     def get_paginator(self, _):
@@ -154,7 +155,10 @@ class _Client:
             if self.name == "sts" and m == "get_caller_identity":
                 return {"Account": "000000000000"}
             if self.name == "athena" and m == "start_query_execution":
-                return {"QueryExecutionId": "q"}
+                return {"QueryExecutionId": kw["QueryString"]}
+            if self.name == "athena" and m == "get_query_results":
+                n = kw["QueryExecutionId"].count("count(")
+                return {"ResultSet": {"Rows": [{}, {"Data": [{"VarCharValue": self.counts(i)} for i in range(n)]}]}}
             if self.name == "athena" and m == "get_query_execution":
                 return {"QueryExecution": {"Status": {"State": "SUCCEEDED"}}}
             if self.name == "s3" and m == "get_object":
@@ -195,6 +199,43 @@ def test_aws_install_namespaced_and_no_hq(aws_env):
             if c[0] == "athena" and "CREATE EXTERNAL" in c[2].get("QueryString", "")]
     assert len(ddls) == 6 and all("`stratabi_dev_demo`" in d for d in ddls)
     assert not any("entitle" in str(c).lower() for c in log)  # no StrataHQ
+
+
+def test_the_csv_needs_no_quotes():
+    """The Athena tables split lines at commas and know no quotes (schemas.athena_ddl)."""
+    from stratabi.demo import schemas as S
+    for name, rows in G.generate().items():
+        lines = G.to_csv_string(name, rows).splitlines()
+        assert len(lines) == len(rows) + 1
+        assert all('"' not in line and line.count(",") == len(S.columns(name)) - 1 for line in lines), name
+
+
+def test_aws_tables_are_remade_and_every_column_is_read(aws_env):
+    from stratabi.demo import schemas as S
+    athena, _ = aws_env
+    log = []
+    athena.install(_Session(log, [None]), confirm=False)
+    sql = [c[2]["QueryString"] for c in log if c[0] == "athena" and "QueryString" in c[2]]
+    for t, cols in S.SCHEMAS.items():
+        drop, create = (next(i for i, q in enumerate(sql) if q.startswith(w) and f"`{t}`" in q)
+                        for w in ("DROP TABLE", "CREATE EXTERNAL"))
+        assert drop < create
+        assert "LazySimpleSerDe" in sql[create]          # OpenCSVSerde cannot read an ISO date
+        check = next(q for q in sql if q.startswith("SELECT") and f'"{t}"' in q)
+        assert all(f'count("{c.name}")' in check for c in cols)
+
+
+def test_aws_install_stops_when_a_column_cannot_be_read(aws_env, monkeypatch):
+    athena, _ = aws_env
+    monkeypatch.setattr(_Client, "counts", staticmethod(lambda column: "0" if column == 4 else "5"))
+    with pytest.raises(athena.DemoError, match="customers was made, but Athena reads no value in: signup_date"):
+        athena.install(_Session([], [None]), confirm=False)
+
+
+def test_the_demo_passes_the_design_lint():
+    from stratabi.core import design_lint
+    report = design_lint.lint(D.build_athena_dashboard("db"))
+    assert not [f for f in report["findings"] if f["severity"] in ("error", "warning")]
 
 
 def test_aws_missing_data_plane_errors(monkeypatch):

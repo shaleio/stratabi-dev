@@ -38,9 +38,9 @@ python run_local.py                    # only the six tiles, over the default se
 python tests/harness.py                # tests/harness.html: the app with a stub bridge, no server
 ```
 
-`--app` renders the actual `html_app` with the Developer Edition's real host bridge: the 3D view
+`--app` renders the actual `html_app` with the StrataBI SDK's real host bridge: the 3D view
 is coloured by `StrataApp.call("engine_state")`, and clicking a part runs `setParam("component", id)`
-so the six tiles re-run through the real tile runner. The Developer Edition always had the renderer
+so the six tiles re-run through the real tile runner. The StrataBI SDK always had the renderer
 and the bridge route; what a local run lacks is an installed module. `run_local.py --app` supplies
 that against the mock (`install_app_locally()`), in the three steps an install performs:
 
@@ -54,7 +54,7 @@ Read `install_app_locally()` next to `tofu/` to see what a real install does wit
 
 ## Deploy with OpenTofu (your own AWS account)
 
-Needs OpenTofu 1.6+ and a Developer Edition data plane (`infra/`, `CLAUDE.md` section 7): the tofu
+Needs OpenTofu 1.6+ and a StrataBI SDK data plane (`infra/`, `CLAUDE.md` section 7): the tofu
 here plugs into its system bucket, module registry, external block registry and awswrangler layer.
 Confirm account, region and profile first; this creates billable resources.
 

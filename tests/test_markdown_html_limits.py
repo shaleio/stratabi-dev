@@ -1,11 +1,11 @@
-"""Markdown basic HTML: what a single block may cost the server (security probe 2026-12-01, P-4).
+"""Markdown basic HTML: what a single block may cost the server.
 
-199,990 characters of "![" (under the 200,000-character limit) took 11.5 s of CPU on a sandbox task, and
+199,990 characters of "![" (under the 200,000-character limit) took 11.5 s of CPU on a small Fargate task, and
 any signed-in person can send such a tile in a forged grid callback. markdown-it-py is linear, but some
 characters cost far more than others, and some content is read in full only to be refused for its tags.
 The block now weighs the costly inline characters after reading the blocks and before reading their
 inlines, and counts lines and table cells before parsing at all. The time bounds below are generous for
-a workstation (the hostile cases take milliseconds; a sandbox task is ~3.5 times slower than a
+a workstation (the hostile cases take milliseconds; such a task is ~3.5 times slower than a
 workstation); what they guard is the 11.5 s, not a benchmark.
 """
 import os
@@ -25,7 +25,7 @@ N = mh.MAX_SOURCE_CHARS - 10
 
 
 @pytest.mark.parametrize("unit", ["![", "[", "[a](", "[a][", "![a](b", "*a", "_a", "~~a", "&#", "\\[",
-                                  "<http://a>", "<a@b.c>"])   # autolinks: the probe's retest, P-4b
+                                  "<http://a>", "<a@b.c>"])   # autolinks cost as much as links
 def test_costly_inline_text_is_refused_before_it_is_read(unit):
     started = time.perf_counter()
     with pytest.raises(ValueError, match="too many links, images, emphasis marks or tags"):

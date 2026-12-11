@@ -1,7 +1,7 @@
 # The license, for your coding agent
 
-StrataBI Developer Edition is **source-available** under the **Shaleio Guild Community License
-(SGCL) 1.0.1**, in `LICENSE.md`. It is not an open-source license. This page is a summary to help you
+StrataBI SDK is **source-available** under the **Shaleio Guild Community License
+(SGCL) 1.0.2**, in `LICENSE.md`. It is not an open-source license. This page is a summary to help you
 answer the developer and to keep your own work inside the license. `LICENSE.md` governs; quote it
 (with its article) when the developer needs the exact words, say that this is not legal advice, and
 send anything unclear or commercial to Shaleio (info@shaleio.com, or a written approval from
@@ -34,8 +34,8 @@ seems unlikely to apply.
 - run the StrataBI runtime on **managed or serverless application hosting**: AWS Fargate, EKS on
   Fargate, App Runner, Lightsail container services, or anything substantially similar (a module's
   own calls to Lambda, Athena, S3 and similar services are fine, Article 5);
-- **add, enable, recreate or port any Enterprise Feature**, on any infrastructure, by modifying the
-  code, adding code or configuration, or combining it with other software. Enterprise Features
+- **add, enable, recreate or port any Platform Feature**, on any infrastructure, by modifying the
+  code, adding code or configuration, or combining it with other software. Platform Features
   include enterprise RBAC, the admin console, enterprise SSO/SAML/OIDC packaging, **the AI-assisted
   dashboard builder**, the dashboards-as-code / git-registry override, favorites and pinned-dashboard
   management, managed deployment automation, official enterprise modules, license-gated features,
@@ -52,7 +52,7 @@ seems unlikely to apply.
 On AI specifically: the developer may use their own coding agent (you) to write dashboards and
 modules outside the runtime; that is development. A module may call AI services such as Amazon
 Bedrock as part of a permitted workflow (Article 5). What is reserved is an AI-assisted dashboard
-builder in StrataBI, and recreating it counts as adding an Enterprise Feature.
+builder in StrataBI, and recreating it counts as adding a Platform Feature.
 
 **You must** (Articles 8, 10, 12, 13, 15):
 - keep all copyright, license and attribution notices, and this license, in every copy;
@@ -84,7 +84,7 @@ messages that say what changed and where it runs, makes the license easy to foll
   README saying it is modified. The diff is the record of what changed.
 - **Never commit** secrets: `.env`, `*.tfvars`, Terraform state, keys, tokens.
 
-Keeping dashboard JSON in git is ordinary version control. What is an Enterprise Feature is building
+Keeping dashboard JSON in git is ordinary version control. What is a Platform Feature is building
 git-registered dashboards into StrataBI (a sync between a registry and the runtime); do not build
 that.
 

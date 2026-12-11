@@ -1,4 +1,4 @@
-"""StrataBI Developer Edition command-line entry point.
+"""StrataBI SDK command-line entry point.
 
 Installed as the ``stratabi`` console script (see pyproject.toml). Running
 ``stratabi`` with no arguments starts the local Dash app on a safe default
@@ -38,8 +38,8 @@ _REQUIRED_ENV = [
 def _build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="stratabi",
-        description="StrataBI Developer Edition — local BI runtime "
-        "(source-available under the Shaleio Guild Community License v1.0.1).",
+        description="StrataBI SDK — local BI runtime "
+        "(source-available under the Shaleio Guild Community License v1.0.2).",
     )
     p.add_argument("--version", action="version", version=f"stratabi {_VERSION}")
     # Bind to loopback by default — this is a local developer tool, not a hosted
@@ -109,7 +109,9 @@ def _build_parser() -> argparse.ArgumentParser:
 
     lint = sub.add_parser("lint", help="Design review of dashboard JSON: a score and the fix for each "
                                        "finding. Given an html_app module folder, also checks the app, its params, "
-                                       "operations, network use, licences and versions (no AWS needed).")
+                                       "operations, network use, licences and versions; given any module folder with "
+                                       "block packages, checks that no block or app frame can send data out (no AWS "
+                                       "needed).")
     lint.add_argument("paths", nargs="+", help="Dashboard .json file(s), or a directory of them; or a module "
                                                "folder (module.json with an app package) to lint the html_app.")
     lint.add_argument("--all", action="store_true", help="Also show polish (info) findings and notes.")
@@ -222,7 +224,7 @@ def _normalize_region() -> None:
         os.environ["AWS_DEFAULT_REGION"] = os.environ["AWS_REGION"]
 
 
-_DOCS_URL = "https://shaleio.com/docs/developer-edition"
+_DOCS_URL = "https://shaleio.com/docs/stratabi-sdk"
 
 
 def _tag(flag: bool) -> str:
@@ -345,7 +347,8 @@ def _lint(args) -> int:
     look unfinished (rows that do not fill the grid, KPI numbers in tables, unformatted columns,
     controls spread across a row...) and the fix for each. Pure JSON in, no app import. A folder that
     is an html_app module gets the html_app lint (core/html_app_lint.py) as well as the design lint of
-    its dashboards."""
+    its dashboards; a module folder's other block packages get the frame rules (frame-policy,
+    frame-navigation)."""
     import json
     from pathlib import Path
 
@@ -367,6 +370,20 @@ def _lint(args) -> int:
         w = sum(1 for f in found if f["severity"] == "warning")
         n = len(found) - e - w
         print(f"html_app lint: {e} error(s), {w} warning(s), {n} note(s)" + ("" if args.all or not n else " (--all shows them)"))
+        app_errors += e
+        app_warnings += w
+    # A module's block packages (custom blocks, and apps beside the html_app's own): the frame rules only.
+    for target in args.paths:
+        found = html_app_lint.lint_blocks(Path(target)) if Path(target).is_dir() else None
+        if found is None:
+            continue
+        found = html_app_lint.sort_findings(found)
+        print(f"block lint  {target}")
+        for f in found:
+            print(f"  {f.where() or 'module'}  {f['severity']}  {f['rule']}  {f['message']}")
+        e = sum(1 for f in found if f["severity"] == "error")
+        w = sum(1 for f in found if f["severity"] == "warning")
+        print(f"block lint: {e} error(s), {w} warning(s)")
         app_errors += e
         app_warnings += w
     for target in args.paths:
@@ -543,7 +560,7 @@ def _preview(args) -> int:
         return 1
 
     url = f"http://{args.host}:{args.port}"
-    print(f"StrataBI Developer Edition {_VERSION} — preview (local mode, no AWS data plane)")
+    print(f"StrataBI SDK {_VERSION} — preview (local mode, no AWS data plane)")
     print(f"  folder: {folder}")
     unreadable = 0
     for f in files_:
@@ -576,7 +593,7 @@ def _preview(args) -> int:
     try:
         from stratabi.app import app
     except Exception as exc:  # noqa: BLE001
-        print(f"error: could not start StrataBI Dev ({type(exc).__name__}): {exc}", file=sys.stderr)
+        print(f"error: could not start StrataBI SDK ({type(exc).__name__}): {exc}", file=sys.stderr)
         return 1
     print(f"  serving on {url}  (Ctrl-C to stop)", flush=True)
     app.run(host=args.host, port=args.port, debug=args.debug, threaded=True)
@@ -659,14 +676,14 @@ def main(argv: list[str] | None = None) -> int:
         from stratabi.app import app
     except Exception as exc:  # noqa: BLE001
         name = type(exc).__name__
-        print(f"error: could not start StrataBI Dev ({name}): {exc}", file=sys.stderr)
+        print(f"error: could not start StrataBI SDK ({name}): {exc}", file=sys.stderr)
         print("hint: run `stratabi --check` to see what's missing "
               "(usually AWS_REGION / credentials / STRATABI_* settings).",
               file=sys.stderr)
         return 1
 
     url = f"http://{args.host}:{args.port}"
-    print(f"StrataBI Developer Edition {_VERSION}")
+    print(f"StrataBI SDK {_VERSION}")
     print(f"  serving on {url}  (Ctrl-C to stop)")
     if args.host == "0.0.0.0":
         print("  note: bound to 0.0.0.0 — reachable from your network. This is a "

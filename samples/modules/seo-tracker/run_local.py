@@ -1,5 +1,5 @@
 """Run the module without AWS: an in-memory mock S3 (moto), a stand-in for Lambda that calls the two handlers in
-this process with the contract's event, and the two pages served with the Developer Edition's own preview. Filters
+this process with the contract's event, and the two pages served with the StrataBI SDK's own preview. Filters
 re-run the tiles exactly as they do against a deployed module.
 
   python run_local.py            serve http://127.0.0.1:8054/dashboard/seo_tracker_overview   (and _keywords)

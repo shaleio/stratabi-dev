@@ -2,14 +2,14 @@
 
 **ForgeWorks Distribution is fictional. All data is synthetic. Any resemblance to
 real entities or records is coincidental.** This package ships under the same Shaleio
-Guild Community License (SGCL) as StrataBI Developer Edition.
+Guild Community License (SGCL) as StrataBI SDK.
 
 One canonical demo model, two data-source adapters:
 
 | | Quick Demo (embedded) | AWS Demo (Athena) |
 |---|---|---|
 | Data | deterministic, in-memory, baked into static blocks | same data uploaded to your S3 + Glue |
-| AWS | none | your StrataBI Dev data plane |
+| AWS | none | your StrataBI SDK data plane |
 | Badge | *ForgeWorks Quick Demo — Embedded synthetic data* | *ForgeWorks AWS Demo — Amazon Athena* |
 | Dashboard id | `forgeworks_quick_demo` | `forgeworks_athena_demo` |
 

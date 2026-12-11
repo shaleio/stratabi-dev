@@ -115,7 +115,7 @@ The numbers are from `run_local.py --app` on this data (seed 1); a deployment gi
 ## Deploy with OpenTofu (your own AWS account)
 
 As in `../engine-health/README.md`: `bash scripts/build.sh` (assembles `tofu/pkg/costfc`), then `tofu
-init`, `plan` and `apply` in `tofu/` against a Developer Edition data plane, then publish the app package
+init`, `plan` and `apply` in `tofu/` against a StrataBI SDK data plane, then publish the app package
 (`blocks/scenario_app`) to the external block registry. `tofu/variables.tf` documents each input (name prefix,
 region, system bucket and tables, a `pandas_layer_arn` for your own numpy/pandas/pyarrow layer, memory, a
 permissions boundary). Each function's role may write its own logs and tile results under `runtime/results/`

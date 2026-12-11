@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# StrataBI Developer Edition data-plane smoke test (no app is deployed here).
+# StrataBI SDK data-plane smoke test (no app is deployed here).
 # Usage: ./smoke_test.sh <name_prefix> <region>
 # Requires: awscli configured with read access to the install account.
 set -uo pipefail

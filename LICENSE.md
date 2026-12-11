@@ -1,7 +1,7 @@
 <!--
 AUTHORITATIVE LICENSE NOTICE
-This file is the text of the Shaleio Guild Community License (SGCL), Version 1.0.1.
-The canonical execution copy is Guild_Community_License_120126_d06.docx, held by
+This file is the text of the Shaleio Guild Community License (SGCL), Version 1.0.2.
+The canonical execution copy is Guild_Community_License_121026_d07.docx, held by
 Shaleio LLC and included in this repository as LICENSE.docx. This Markdown rendering
 reproduces the license text; Word auto-numbering of sub-sections is not re-rendered
 here and should be read against the canonical .docx. Do not edit this text.
@@ -9,23 +9,23 @@ here and should be read against the canonical .docx. Do not edit this text.
 
 SHALEIO GUILD COMMUNITY LICENSE
 
-Version: 1.0.1
+Version: 1.0.2
 
-Last revised: December 1, 2026
+Last revised: December 10, 2026
 
-Effective Date: December 1, 2026
+Effective Date: December 10, 2026
 
 Copyright: © 2026 Shaleio LLC. All rights reserved.
 
 Licensor: Shaleio LLC
 
-Software: StrataBI Developer Edition / Community Edition
+Software: StrataBI SDK
 
 ## ARTICLE 1 – PURPOSE AND SCOPE
 
-Purpose. This Shaleio Guild Community License (the “License”) allows developers, individuals, and organizations to inspect, use, modify, and extend the StrataBI Developer Edition under defined community and self-managed deployment conditions, while preserving Shaleio’s rights to commercialize StrataBI Enterprise, official modules, managed deployment patterns, support, and related services. This License is intended to permit useful developer and self-managed use of StrataBI while prohibiting resale, white-labeling, managed service offerings, competing commercial offerings, and use of designated enterprise deployment patterns without a separate commercial license.
+Purpose. This Shaleio Guild Community License (the “License”) allows developers, individuals, and organizations to inspect, use, modify, and extend the StrataBI SDK under defined community and self-managed deployment conditions, while preserving Shaleio’s rights to commercialize StrataBI Platform, official modules, managed deployment patterns, support, and related services. This License is intended to permit useful developer and self-managed use of StrataBI while prohibiting resale, white-labeling, managed service offerings, competing commercial offerings, and use of designated enterprise deployment patterns without a separate commercial license.
 
-Developer Edition positioning. The Developer Edition is intended primarily as a developer and evaluation tool — run on a developer’s local machine, on an AWS WorkSpaces virtual desktop, or via the AWS CLI / AWS CloudShell against the developer’s own AWS account — for building, testing, and operating Modules and dashboards. It is not provided as a turnkey hosting platform, a multi-tenant service, or a means of delivering StrataBI’s functionality to unaffiliated third parties. Deployment patterns reserved for the Enterprise Edition, including Managed Application Hosting, require a separate commercial license.
+StrataBI SDK positioning. The StrataBI SDK is intended primarily as a developer and evaluation tool — run on a developer’s local machine, on an AWS WorkSpaces virtual desktop, or via the AWS CLI / AWS CloudShell against the developer’s own AWS account — for building, testing, and operating Modules and dashboards. It is not provided as a turnkey hosting platform, a multi-tenant service, or a means of delivering StrataBI’s functionality to unaffiliated third parties. Deployment patterns reserved for the StrataBI Platform, including Managed Application Hosting, require a separate commercial license.
 
 ## ARTICLE 2 – DEFINITIONS
 
@@ -33,11 +33,11 @@ Developer Edition positioning. The Developer Edition is intended primarily as a 
 
 “You,” “your,” or “Licensee” means the individual or legal entity exercising rights under this License.
 
-“Software” means the StrataBI Developer Edition, StrataBI Community Edition, source code, object code, documentation, examples, schemas, configuration templates, and other materials made available by Shaleio under this License.
+“Software” means the StrataBI SDK, source code, object code, documentation, examples, schemas, configuration templates, and other materials made available by Shaleio under this License.
 
-“StrataBI Enterprise” or “Enterprise Edition” means any paid, commercial, enterprise, hosted, managed, support-included, or separately licensed version of StrataBI, including enterprise deployment materials, commercial modules, enterprise-only features, and support services.
+“StrataBI Platform” means any paid, commercial, enterprise, hosted, managed, support-included, or separately licensed version of StrataBI, including enterprise deployment materials, commercial modules, Platform-only features, and support services.
 
-“Developer Edition” or “Community Edition” means the version of StrataBI distributed under this License for developer evaluation, educational, personal, internal, and self-managed use, excluding Enterprise Features unless expressly stated by Shaleio.
+“StrataBI SDK” means the version of StrataBI distributed under this License for developer evaluation, educational, personal, internal, and self-managed use, excluding Platform Features unless expressly stated by Shaleio.
 
 “Primary Runtime” means the main StrataBI application runtime, user-facing web runtime, API runtime, orchestration runtime, dashboard runtime, or other primary service layer responsible for serving or operating StrataBI as an application.
 
@@ -47,7 +47,7 @@ Developer Edition positioning. The Developer Edition is intended primarily as a 
 
 “Third-Party Module” means a Module authored by someone other than Shaleio that has not been expressly designated by Shaleio as an Official Module.
 
-“Enterprise Features” means paid or commercially reserved functionality, including but not limited to: enterprise role-based access control (RBAC); the administrative console; enterprise SSO/SAML/OIDC packaging; the AI-assisted dashboard builder; dashboards-as-code / git-registry administrative override; favorites and pinned-dashboard management; commercial and managed deployment automation; official enterprise Modules; license-gated features; the StrataHQ entitlement, licensing, signing, and account-binding mechanisms and related tooling; support tooling; marketplace distribution features; commercial warranties; or other features identified by Shaleio as enterprise-only. Enterprise Features are not licensed under this License and require a separate commercial license, regardless of deployment target.
+“Platform Features” means paid or commercially reserved functionality, including but not limited to: enterprise role-based access control (RBAC); the administrative console; enterprise SSO/SAML/OIDC packaging; the AI-assisted dashboard builder; dashboards-as-code / git-registry administrative override; favorites and pinned-dashboard management; commercial and managed deployment automation; official enterprise Modules; license-gated features; the StrataHQ entitlement, licensing, signing, and account-binding mechanisms and related tooling; support tooling; marketplace distribution features; commercial warranties; or other features identified by Shaleio as Platform-only. Platform Features are not licensed under this License and require a separate commercial license, regardless of deployment target.
 
 “Managed Application Hosting” means a managed, serverless, or fully managed application/container hosting service used to run the Primary Runtime where the underlying compute host management is substantially abstracted away from you. Examples include AWS Fargate, Amazon EKS on Fargate, AWS App Runner, AWS Lightsail Container Services, and substantially similar services.
 
@@ -55,7 +55,7 @@ Developer Edition positioning. The Developer Edition is intended primarily as a 
 
 “Commercialization” means selling, reselling, renting, leasing, sublicensing, hosting, white-labeling, embedding, bundling, distributing for consideration, offering as a service, offering as a managed service, or otherwise monetizing the Software or substantially similar functionality derived from the Software.
 
-“Competing Offering” means any product, service, hosted platform, managed platform, commercial distribution, marketplace listing, appliance, or other offering that (a) competes with StrataBI or the Enterprise Edition, or (b) makes the Software’s substantial functionality available to, or operates the Software on behalf of, unaffiliated third parties. For clarity, a Competing Offering does not include your own internal business use of the Software, or your presentation of dashboards, reports, or artifacts produced by the Software to your own customers, provided you do not give those third parties access to operate, deploy, configure, or build upon the Primary Runtime itself.
+“Competing Offering” means any product, service, hosted platform, managed platform, commercial distribution, marketplace listing, appliance, or other offering that (a) competes with StrataBI or the StrataBI Platform, or (b) makes the Software’s substantial functionality available to, or operates the Software on behalf of, unaffiliated third parties. For clarity, a Competing Offering does not include your own internal business use of the Software, or your presentation of dashboards, reports, or artifacts produced by the Software to your own customers, provided you do not give those third parties access to operate, deploy, configure, or build upon the Primary Runtime itself.
 
 “Shaleio Technology” means the Software, documentation, deployment templates, schemas, designs, inventions, know-how, source code, object code, user interfaces, workflows, modules, connectors, improvements, modifications, derivatives, and related intellectual property owned or controlled by Shaleio.
 
@@ -69,7 +69,7 @@ Developer Edition positioning. The Developer Edition is intended primarily as a 
 
 “Unaffiliated third party” means any person or entity that is neither you nor your Affiliate.
 
-“Trade Secrets” means information within the Software that derives independent economic value from not being generally known and that Shaleio takes reasonable measures to keep secret, including the source code, object code, and signed runtime artifacts of portions of the Software designated by Shaleio as confidential or proprietary, Entitlement Service design, non-public Modules, and related deployment materials. The Developer/Community Edition source code distributed under this source-available license is not a Trade Secret except as specifically designated by Shaleio.
+“Trade Secrets” means information within the Software that derives independent economic value from not being generally known and that Shaleio takes reasonable measures to keep secret, including the source code, object code, and signed runtime artifacts of portions of the Software designated by Shaleio as confidential or proprietary, Entitlement Service design, non-public Modules, and related deployment materials. The StrataBI SDK source code distributed under this source-available license is not a Trade Secret except as specifically designated by Shaleio.
 
 “Confidential Information” means non-public information disclosed by Shaleio to you that is marked confidential or reasonably should be understood to be confidential, including Trade Secrets, technical designs, algorithms, architectures, security information, vulnerability reports, incident details, business plans, strategies, non-public product roadmaps, and any other information identified as confidential or proprietary.
 
@@ -143,7 +143,7 @@ Self-managed Kubernetes clusters.
 
 Equivalent self-managed infrastructure.
 
-Enterprise Feature exclusion. Permission to run the Primary Runtime on any of the targets in Section 2 of this Article is permission to run the Developer Edition’s non-Enterprise functionality only. None of the foregoing permits you to operate, enable, or provide Enterprise Features; Enterprise Features require a separate commercial license regardless of deployment target (see Article 5, Sections 5 and 16).
+Platform Feature exclusion. Permission to run the Primary Runtime on any of the targets in Section 2 of this Article is permission to run the StrataBI SDK’s non-Platform functionality only. None of the foregoing permits you to operate, enable, or provide Platform Features; Platform Features require a separate commercial license regardless of deployment target (see Article 5, Sections 5 and 16).
 
 ## ARTICLE 5 – RESTRICTIONS
 
@@ -155,7 +155,7 @@ No white-labeling. You may not white-label, rebrand, obscure the origin of, or p
 
 No competing offering. You may not use the Software to create, operate, support, or offer a Competing Offering without a separate written commercial license from Shaleio.
 
-No Enterprise Feature circumvention or enablement. You may not unlock, enable, activate, bypass, remove, disable, obscure, circumvent, or work around any license check, feature gate, entitlement check, notice, access control, or other technical limitation intended to distinguish the Developer Edition from StrataBI Enterprise. You also may not add, build, port, backport, reimplement, recreate, restore, or otherwise cause the Developer Edition to provide, any Enterprise Feature, whether by modifying the Software, supplying additional code or configuration, combining the Software with other software, or by any other means. Enterprise Features require a separate commercial license.
+No Platform Feature circumvention or enablement. You may not unlock, enable, activate, bypass, remove, disable, obscure, circumvent, or work around any license check, feature gate, entitlement check, notice, access control, or other technical limitation intended to distinguish the StrataBI SDK from StrataBI Platform. You also may not add, build, port, backport, reimplement, recreate, restore, or otherwise cause the StrataBI SDK to provide, any Platform Feature, whether by modifying the Software, supplying additional code or configuration, combining the Software with other software, or by any other means. Platform Features require a separate commercial license.
 
 No Managed Application Hosting for the Primary Runtime. You may not deploy, operate, host, or make available the Primary Runtime using Managed Application Hosting without a separate commercial license. This restriction targets services in which the underlying compute host management is substantially abstracted away from you, whether offered by AWS or by any other provider, now existing or later created; it is the scope and nature of the service, not the specific product name, that controls. Notwithstanding any provision herein to the contrary:
 
@@ -193,7 +193,7 @@ No turnkey appliance or unauthorized bundling. You may not distribute or make av
 
 Scope discipline. Any use of the Software outside the Permitted Purposes, or in excess of the rights expressly granted, is prohibited and constitutes a material breach of this License.
 
-No Enterprise Features on permitted deployment targets. The deployment targets permitted for the Developer Edition under Article 4 — including local machines, Authorized Developer Environments, Amazon EC2, ECS on EC2, EKS or other Kubernetes on EC2 worker nodes, self-managed virtual machines, on-premises servers, and equivalent Self-Managed Infrastructure — are licensed for the Developer Edition’s non-Enterprise functionality only. Permission to run the Primary Runtime on a given target is not permission to operate Enterprise Features on that target. Operating, enabling, restoring, recreating, or making available any Enterprise Feature on Self-Managed Infrastructure (expressly including Amazon EC2 and Kubernetes), or on any other target, without a separate commercial license, is prohibited and is a material breach of this License, regardless of whether the underlying deployment target is otherwise permitted. This restriction exists because permitted self-managed targets such as EC2 and Kubernetes are not subject to the managed-hosting limit in Section 6 of this Article; the Enterprise-Feature boundary applies to them all the same.
+No Platform Features on permitted deployment targets. The deployment targets permitted for the StrataBI SDK under Article 4 — including local machines, Authorized Developer Environments, Amazon EC2, ECS on EC2, EKS or other Kubernetes on EC2 worker nodes, self-managed virtual machines, on-premises servers, and equivalent Self-Managed Infrastructure — are licensed for the StrataBI SDK’s non-Platform functionality only. Permission to run the Primary Runtime on a given target is not permission to operate Platform Features on that target. Operating, enabling, restoring, recreating, or making available any Platform Feature on Self-Managed Infrastructure (expressly including Amazon EC2 and Kubernetes), or on any other target, without a separate commercial license, is prohibited and is a material breach of this License, regardless of whether the underlying deployment target is otherwise permitted. This restriction exists because permitted self-managed targets such as EC2 and Kubernetes are not subject to the managed-hosting limit in Section 6 of this Article; the Platform-Feature boundary applies to them all the same.
 
 ## ARTICLE 6 – EXPORT CONTROL, SANCTIONS, AND COMPLIANCE
 
@@ -279,11 +279,11 @@ Notices identifying modified versions as modified.
 
 Permitted nominative use. You may use Shaleio Marks only to accurately state that your work uses, extends, or is compatible with StrataBI, provided you do not imply endorsement, sponsorship, certification, or affiliation. Examples of permitted nominative use include:
 
-“Module for StrataBI Developer Edition.”
+“Module for StrataBI SDK.”
 
 “Built to run with StrataBI.”
 
-“Compatible with StrataBI Community Edition.”
+“Compatible with StrataBI SDK.”
 
 Prohibited trademark use. Examples of prohibited use include:
 
@@ -325,7 +325,7 @@ Separate commercial agreements. Any support, maintenance, professional services,
 
 Updates at Shaleio’s discretion. Shaleio may, but is not obligated to, provide updates or patches. Use of new versions will be governed by the then-current license terms accompanying that version unless you choose to continue using the prior version under its original license.
 
-Deprecation and discontinuation. Shaleio reserves the right to modify, suspend, or discontinue the Software or any features, including the Developer Edition, at any time with or without notice. Shaleio will use reasonable efforts to give ninety (90) days’ advance notice of material discontinuations where commercially practicable. Shaleio will not be liable for such changes, modifications, suspensions, or discontinuations.
+Deprecation and discontinuation. Shaleio reserves the right to modify, suspend, or discontinue the Software or any features, including the StrataBI SDK, at any time with or without notice. Shaleio will use reasonable efforts to give ninety (90) days’ advance notice of material discontinuations where commercially practicable. Shaleio will not be liable for such changes, modifications, suspensions, or discontinuations.
 
 ## ARTICLE 14 – PRIVACY, DATA, AND SECURITY
 
@@ -347,7 +347,7 @@ Record-keeping obligation. You will maintain accurate records of your use, deplo
 
 Compliance certification. Upon reasonable written request not more than once per twelve-month period, you will certify in writing that your use of the Software complies with this License, including license scope, Permitted Purposes, deployment restrictions, and field-of-use restrictions.
 
-Audit rights. If Shaleio has a reasonable basis to believe you are using the Software outside the licensed scope, exceeding Permitted Purposes, deploying on prohibited Managed Application Hosting, enabling Enterprise Features, or otherwise materially violating the terms of this License, Shaleio may, upon at least thirty (30) days’ prior written notice:
+Audit rights. If Shaleio has a reasonable basis to believe you are using the Software outside the licensed scope, exceeding Permitted Purposes, deploying on prohibited Managed Application Hosting, enabling Platform Features, or otherwise materially violating the terms of this License, Shaleio may, upon at least thirty (30) days’ prior written notice:
 
 Request records reasonably necessary to verify compliance, including deployment configurations, environment details, account identifiers, and usage information.
 
@@ -365,7 +365,7 @@ Be conducted by personnel bound by confidentiality obligations.
 
 Result in an audit report provided to both parties summarizing findings without disclosing your broader systems or business information beyond what is necessary to identify compliance issues.
 
-Audit costs. Each party will bear its own costs of the audit, except that if an audit shows use outside the licensed scope, unlicensed Commercialization, use of prohibited Managed Application Hosting, enablement of Enterprise Features, or other material breach, you must promptly:
+Audit costs. Each party will bear its own costs of the audit, except that if an audit shows use outside the licensed scope, unlicensed Commercialization, use of prohibited Managed Application Hosting, enablement of Platform Features, or other material breach, you must promptly:
 
 Cure the breach.
 
@@ -557,7 +557,7 @@ Equitable remedies. Shaleio may seek injunctive relief, specific performance, or
 
 Excused performance. Neither party will be liable for any delay or failure to perform its obligations under this License (other than payment obligations) to the extent such delay or failure is caused by events or circumstances beyond the affected party’s reasonable control, including acts of God, natural disasters, war, terrorism, civil unrest, labor disputes, strikes, internet or telecommunications failures, cloud provider failures or outages, government actions, epidemics, pandemics, or other widespread outages (“Force Majeure Event”).
 
-License compliance not excused. Your obligation to comply with field-of-use restrictions, deployment restrictions, Enterprise Feature restrictions, intellectual property restrictions, confidentiality obligations, and other provisions of this License is not excused by Force Majeure to the extent reasonably practicable.
+License compliance not excused. Your obligation to comply with field-of-use restrictions, deployment restrictions, Platform Feature restrictions, intellectual property restrictions, confidentiality obligations, and other provisions of this License is not excused by Force Majeure to the extent reasonably practicable.
 
 Termination for extended Force Majeure. If a Force Majeure Event continues for more than ninety (90) days and materially impairs a party’s ability to use or provide the Software, either party may terminate this License upon written notice to the other party.
 

@@ -15,7 +15,7 @@ terraform {
 }
 
 # ============================================================================
-# StrataBI — Developer / Community Edition data plane
+# StrataBI SDK data plane
 # ----------------------------------------------------------------------------
 # This stack provisions ONLY the AWS data plane that the locally-run StrataBI
 # app talks to: the async-Athena + status-writer Lambdas, the awswrangler layer,
@@ -23,9 +23,9 @@ terraform {
 # the system S3 bucket (dashboards, modules, themes, results).
 #
 # It intentionally does NOT deploy any application hosting (no ECS, ALB, target
-# groups, listeners, VPC subnets, NAT, EIP, or ECR). In this edition you run the
+# groups, listeners, VPC subnets, NAT, EIP, or ECR). In the SDK you run the
 # Primary Runtime locally (`python -m stratabi.app`) with your own AWS
-# credentials. Managed/hosted deployment is an Enterprise pattern (see the
+# credentials. Managed/hosted deployment is a Platform pattern (see the
 # ShaleIO Guild Community License, Section 5.6).
 #
 # Local permissions: instead of an ECS task role, this stack emits a managed
@@ -152,18 +152,27 @@ resource "aws_lambda_function_event_invoke_config" "stratabi_athena_async" {
   depends_on = [aws_iam_role_policy.lambda_invoke_status_writer]
 }
 
+# The Python layer for athena-async and the module Lambdas that attach it (pandas, numpy, pyarrow, awswrangler).
+# Built by infra/lambda/layer/build_layer.py from the hash-pinned requirements.lock beside it (it replaced the
+# AWS SDK for pandas release zip). The zip is not in git: run
+# `python infra/lambda/layer/build_layer.py` before plan. The layer name is unchanged because modules look the
+# layer up by it (data "aws_lambda_layer_version" ... "<name_prefix>-awswrangler-py313-arm64", latest version).
+locals {
+  python_layer_zip = "${path.module}/lambda/pandas-layer-py3.13-arm64.zip"
+}
+
 resource "aws_lambda_layer_version" "awswrangler_py313_arm64" {
   layer_name = "${var.name_prefix}-awswrangler-py313-arm64"
 
   s3_bucket = aws_s3_object.awswrangler_layer_zip.bucket
   s3_key    = aws_s3_object.awswrangler_layer_zip.key
 
-  source_code_hash = filebase64sha256("${path.module}/lambda/awswrangler-layer-3.16.1-py3.13-arm64.zip")
+  source_code_hash = fileexists(local.python_layer_zip) ? filebase64sha256(local.python_layer_zip) : null
 
   compatible_runtimes      = ["python3.13"]
   compatible_architectures = ["arm64"]
 
-  description = "AWS SDK for pandas / awswrangler layer for StrataBI async Athena parquet runtime."
+  description = "pandas, numpy, pyarrow, awswrangler for StrataBI (infra/lambda/layer/requirements.lock ${substr(sha256(replace(file("${path.module}/lambda/layer/requirements.lock"), "\r", "")), 0, 12)})"
 
   depends_on = [
     aws_s3_object.awswrangler_layer_zip
@@ -261,8 +270,8 @@ resource "aws_dynamodb_table" "stratabi_tile_status" {
   }
 }
 
-# The dashboard git registry (dashboards-as-code) is a StrataBI Enterprise feature and is no
-# longer part of the Developer Edition data plane. A data plane installed before this change
+# The dashboard git registry (dashboards-as-code) is a StrataBI Platform feature and is no
+# longer part of the StrataBI SDK data plane. A data plane installed before this change
 # keeps its table: it is only removed from OpenTofu's state here, never destroyed, so nothing in
 # it is lost. Delete the "<name_prefix>-dashboard-git-registry" table yourself if you no longer
 # want it. (`removed` blocks need OpenTofu 1.7+. Newer OpenTofu warns that this block has no
@@ -318,7 +327,7 @@ resource "aws_dynamodb_table" "stratabi_module_registry" {
 # {module_id, block, version}; the app resolves it here (stratabi/core/external_blocks.py). One
 # row per installed block VERSION, keyed module_id + "<block>#<version>", holding pointers and
 # sha256 checksums only - never HTML, JavaScript, data or credentials. Rows are written by the
-# module installer; the app only reads. Same table as the Enterprise runtime's, so a module's
+# module installer; the app only reads. Same table as the Platform runtime's, so a module's
 # blocks install the same way here.
 # ----------------------------------------------------------------------------
 resource "aws_dynamodb_table" "stratabi_external_blocks" {
@@ -403,9 +412,16 @@ resource "aws_s3_bucket_lifecycle_configuration" "stratabi_system_lifecycle" {
 
 resource "aws_s3_object" "awswrangler_layer_zip" {
   bucket = aws_s3_bucket.stratabi_system.bucket
-  key    = "lambda-layers/awswrangler/awswrangler-layer-3.16.1-py3.13-arm64.zip"
-  source = "${path.module}/lambda/awswrangler-layer-3.16.1-py3.13-arm64.zip"
-  etag   = filemd5("${path.module}/lambda/awswrangler-layer-3.16.1-py3.13-arm64.zip")
+  key    = "lambda-layers/python/pandas-layer-py3.13-arm64.zip"
+  source = local.python_layer_zip
+  etag   = fileexists(local.python_layer_zip) ? filemd5(local.python_layer_zip) : null
+
+  lifecycle {
+    precondition {
+      condition     = fileexists(local.python_layer_zip)
+      error_message = "The Lambda layer zip is missing: run `python infra/lambda/layer/build_layer.py` from the repository root (it writes infra/lambda/pandas-layer-py3.13-arm64.zip from infra/lambda/layer/requirements.lock), then plan again."
+    }
+  }
 }
 
 resource "aws_s3_object" "runtime_tables_prefix" {
@@ -697,6 +713,8 @@ data "aws_iam_policy_document" "local_runtime" {
 
 resource "aws_iam_policy" "local_runtime" {
   name        = "${var.name_prefix}-local-runtime"
+  # Keep this text, the old product name included: AWS cannot change a policy's description, so a new one
+  # replaces the policy, and AWS refuses to delete a policy that is attached to your IAM user.
   description = "Runtime permissions for a locally-run StrataBI Developer Edition instance. Attach to your IAM user, or assume the companion role."
   policy      = data.aws_iam_policy_document.local_runtime.json
 }
@@ -714,7 +732,7 @@ data "aws_iam_policy_document" "local_runtime_trust" {
 
 resource "aws_iam_role" "local_runtime" {
   name               = "${var.name_prefix}-local-runtime"
-  description        = "Assumable role granting StrataBI Developer Edition runtime permissions for local use."
+  description        = "Assumable role granting StrataBI SDK runtime permissions for local use."
   assume_role_policy = data.aws_iam_policy_document.local_runtime_trust.json
 }
 

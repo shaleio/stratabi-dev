@@ -1,6 +1,6 @@
 """Who may put StrataBI in a frame (clickjacking protection).
 
-Developer Edition default: no restriction. The app is served on your own machine (127.0.0.1 by
+StrataBI SDK default: no restriction. The app is served on your own machine (127.0.0.1 by
 default), and editor preview panes - VS Code's Simple Browser, for one - show a local page inside
 a frame, which a same-origin-only policy would block.
 

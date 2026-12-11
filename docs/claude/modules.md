@@ -10,7 +10,7 @@ optionally dashboard pages. Read these first, in this order:
   https://shaleio.com/docs/modules and https://shaleio.com/docs/module-templates.
 
 Some commands in the module guide (`strataforge ...`) belong to StrataBI's hosted developer
-environment. In this edition you create the files by hand and test them as below.
+environment. In the SDK you create the files by hand and test them as below.
 
 ## The seams
 

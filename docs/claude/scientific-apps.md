@@ -67,7 +67,7 @@ How the pieces fit, using `engine-health/build.py` as the reference:
 5. **Keep it self-contained.** Bundle three.js or any library into the entry (`build_app.sh`); never
    fetch from a CDN. Keep a notice for each library (`THIRD_PARTY_NOTICES.md`).
 
-Locally: the Developer Edition has the renderer and the bridge route; what a local run lacks is an
+Locally: the StrataBI SDK has the renderer and the bridge route; what a local run lacks is an
 installed module. `engine-health/run_local.py --app` supplies one against the mock (module row and
 `module.json`, the app package with its checksums in the external block registry, handlers called in
 process in place of AWS Lambda) and serves the real app with the real bridge: `setParam` re-runs the
@@ -105,13 +105,13 @@ millions of rows. Set `config.downsample` on the tile:
 `{"x": "t", "y": ["a"], "max_points": 40000}`. StrataBI reduces the series (a min/max-preserving
 downsample) before it reaches the block, and the reduction is for drawing only; the full result stays in
 S3. See `samples/modules/uplot-blocks/` for the block itself and `docs/claude/modules.md` for how a
-block is installed. In this edition a block renders only once installed in an AWS data plane.
+block is installed. In the SDK a block renders only once installed in an AWS data plane.
 
 ## The native resampler
 
 `plotly_resampler` is a native block: a `scatter` line trace with `"x": "@t", "y": "@a"` and
 `max_points`. It draws a reduced series and, as the reader zooms, re-samples the visible window from
-the full series StrataBI holds locally. It renders in this edition (`stratabi preview`, the mock),
+the full series StrataBI holds locally. It renders in the SDK (`stratabi preview`, the mock),
 which makes it the first choice for a long line. Plain `plotly` lines over 200,000 points are
 downsampled automatically.
 
@@ -132,10 +132,15 @@ What the rules catch:
 | `trigger-load-mode` | a tile that follows the app but is not `"load": {"mode": "input"}` |
 | `op-undeclared`, `op-unknown-function`, `op-no-schema`, `op-not-handled`, `op-computed` | `call(op)` for an op `app.operations` lacks; an op whose `function_id` is not in `lambdas`; no `input_schema`; no Lambda source names the op; an op computed at run time, which cannot be checked |
 | `network` | `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `sendBeacon`, dynamic `import()`, remote `src`, `href` or `url()`: the frame has no network. Links go through `StrataApp.openExternal` with the host in `app.open_external_hosts` |
+| `frame-policy` | the package's page does not begin `<!doctype html><html><head>`: nothing but comments may come before `<head>`, so that the frame's no-network policy comes before everything else |
+| `frame-navigation` | the frame navigating (`location = …`, `location.href = …`, `location.assign` / `replace`, `<meta http-equiv="refresh">`), opening a window (`window.open`, `target="_blank"`) or submitting a form (`form.submit()`): the StrataBI Platform refuses each, so no data leaves in a URL. Use `StrataApp.openExternal(url)` or `StrataApp.navigate(path)` |
 | `licence` | a vendored or bundled library with no notice in the project, or none that ships in the app package |
 | `version` | app files changed since a git release tag published the block version: the stratactl installer refuses changed content under a published block version, so raise `block.json`'s version and the module's |
 | `harness` | nothing renders the app locally with a bridge: copy the `engine-health` pattern (`run_local.py --app`) |
 | `theme` | the app never reads `StrataApp.theme` (a note) |
+
+The two frame rules also run on every other block package in a module folder (a custom block such as
+`samples/modules/uplot-blocks`), printed as `block lint`.
 
 Fix every error. Fix a warning or say why it stays. A lint pass does not show that the app works:
 still render it with the local run and say what the run could not show.

@@ -1,6 +1,6 @@
 """LLM-context + schema helpers for bring-your-own-AI workflows.
 
-The Developer Edition makes no model calls. This module assembles the bundled core contract and
+The StrataBI SDK makes no model calls. This module assembles the bundled core contract and
 module llm_context.txt files (the Builder's Copy LLM context) and validates dashboards against the
 bundled schema — the reference for building and testing your own agent tooling."""
 

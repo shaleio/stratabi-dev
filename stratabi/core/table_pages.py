@@ -12,7 +12,7 @@ cached per process, STRATABI_TABLE_PAGE_CACHE_MB, 256).
 Sorting and filtering are off in this mode: they would need every row. Sort and filter in the query.
 
 Who may read what: the request names the tile and the run. The tile comes from the dashboard config the
-browser holds, as for any tile call (this edition has no sign-in or RBAC and serves 127.0.0.1 only);
+browser holds, as for any tile call (the SDK has no sign-in or RBAC and serves 127.0.0.1 only);
 the run id is only ever the sort key under the partition the server derives itself (deployment, dashboard,
 runtime session, tile), as for a poll (runner.tile_run). A cache tile reads its own cache_s3_uri.
 """
@@ -85,11 +85,13 @@ def source_for(tile: dict, dashboard_key: str, runtime_session_id: str | None, r
 def rows_for_grid(table, column_defs) -> list[dict]:
     """Arrow rows as the table block sends them: dates written in their column's format."""
     from stratabi.blocks.table import _format_dates, date_formats
+    from stratabi.core import exact
 
     if table is None:
         return []
-    df = table.to_pandas()
-    return _format_dates(df, date_formats(column_defs)).to_dict("records")
+    # Dates first: a column of nanoseconds formatted as a date is long, and no id.
+    df, _ = exact.for_browser(_format_dates(exact.frame(table), date_formats(column_defs)))
+    return df.to_dict("records")
 
 
 def serve(tile: dict, dashboard_key: str, runtime_session_id: str | None, run: str, start, end) -> dict:

@@ -94,7 +94,7 @@ The numbers are from `run_local.py --live` on this data (seed 7); a deployment g
 ## Deploy with OpenTofu (your own AWS account)
 
 As in `../reservoir-lab/README.md`: `bash scripts/build.sh` (assembles `tofu/pkg/edfc`), then `tofu init`,
-`plan` and `apply` in `tofu/` against a Developer Edition data plane. `tofu/variables.tf` documents each input
+`plan` and `apply` in `tofu/` against a StrataBI SDK data plane. `tofu/variables.tf` documents each input
 (name prefix, region, system bucket and registry table, a `pandas_layer_arn` for your own numpy/pandas/pyarrow
 layer, memory, a permissions boundary). Each function's role may write its own logs and tile results under
 `runtime/results/` and nothing else. Offline checks: `tofu init -backend=false && tofu validate && tofu test`

@@ -105,9 +105,9 @@ raw values), `python -m pytest samples/modules/clinical-labs/tests`.
   small number. The Data quality counts use the same rule. Limit: one grid and its margins are protected as a set;
   publishing another cut of the same people (say by site) would need the same treatment. The patient page is by
   design a view of one id; on real data it is the page to restrict.
-- **Access by department.** This module does not restrict by department, and Dev Edition has no sign-in. What
+- **Access by department.** This module does not restrict by department, and StrataBI SDK has no sign-in. What
   StrataBI provides to a module is the identity in each call: `actor` and `actor_verified` in the tile event and its
-  `status_context` (trust `actor` only when `actor_verified` is true), and sign-in, RBAC and module access are Enterprise
+  `status_context` (trust `actor` only when `actor_verified` is true), and sign-in, RBAC and module access are Platform
   features (`docs/claude/license.md`), not part of Dev. A deployment that needs department scoping would add code in
   the Lambda that maps a verified actor to departments; nothing in this module or the docs does that for you.
 - **Audit.** Each tile run is a recorded run with a run id and status (the page's Status button shows them). The
@@ -117,7 +117,7 @@ raw values), `python -m pytest samples/modules/clinical-labs/tests`.
   (`P` and six digits, a known test, a date) and fall back to defaults; they are never logged. An unknown patient
   answers "That patient is not in this data set" without repeating the id, and other errors name only the exception type.
   There is a test for this (`test_handler_frames_and_error_hygiene`).
-- **Finding: page inputs and the URL (Dev Edition 1.9.7).** The runtime does not write input values into the URL:
+- **Finding: page inputs and the URL (StrataBI SDK 1.9.7).** The runtime does not write input values into the URL:
   nothing sets the location's search part, and the only history call is the app bridge's `navigate()`, which takes a
   StrataBI path. The page path holds only the dashboard name. The runtime does read `?input_id=value` on load as an
   initial value for any declared input (`_url_input_values` in `stratabi/pages/dashboard.py`), so a link such as
@@ -128,7 +128,7 @@ raw values), `python -m pytest samples/modules/clinical-labs/tests`.
 ## Deploy with OpenTofu (your own AWS account)
 
 As in `../reservoir-lab/README.md`: `PYTHON=python bash scripts/build.sh` (it also writes the feed), then `tofu init`,
-`plan` and `apply` in `tofu/` against a Developer Edition data plane. Offline: `tofu init -backend=false && tofu
+`plan` and `apply` in `tofu/` against a StrataBI SDK data plane. Offline: `tofu init -backend=false && tofu
 validate && tofu test`. Each role may write its logs and tile results, nothing else; there is no data store, network
 or secret. The registry row carries `module.json` (about 110 KB compact, mostly the 2,000-patient picker). Confirm the
 account first; this creates billable resources.

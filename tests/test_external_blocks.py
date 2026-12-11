@@ -250,8 +250,8 @@ class Frame:
     """What data_payload needs of a pandas.DataFrame."""
     columns = ["t", "v"]
 
-    def to_json(self, orient=None, date_format=None, index=None):
-        assert (orient, date_format, index) == ("split", "iso", False)
+    def to_json(self, orient=None, date_format=None, index=None, double_precision=10):
+        assert (orient, date_format, index, double_precision) == ("split", "iso", False, 10)
         return json.dumps({"columns": ["t", "v"], "data": [["2026-01-01T00:00:00.000", 1.5], ["2026-01-02T00:00:00.000", None]]})
 
 
@@ -404,7 +404,7 @@ def test_schema_allows_a_reference_and_keeps_inline_html_as_it_was():
 
 
 def test_draft_references_are_refused_with_a_message(world):
-    # Developer Edition renders installed blocks only; a draft reference names no installed version.
+    # StrataBI SDK renders installed blocks only; a draft reference names no installed version.
     with pytest.raises(xb.BlockError, match="draft preview reference"):
         xb.render_document({**REF, "draft": "my-block"})
     assert world.table.gets == [] and world.s3.reads == []

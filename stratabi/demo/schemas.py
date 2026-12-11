@@ -89,15 +89,17 @@ def columns(table: str) -> list[str]:
 
 
 def athena_ddl(table: str, database: str, location: str) -> str:
-    """External Athena/Glue table over CSV (skip header). Explicit — no crawler."""
+    """External Athena/Glue table over CSV (skip header). Explicit — no crawler.
+
+    LazySimpleSerDe, not OpenCSVSerde: that one reads a `date` column only as a number of days, so every query on
+    an ISO date failed. It does not know quotes, and the generated cells need none (tests/test_demo.py checks)."""
     cols = ",\n  ".join(f"`{c.name}` {c.athena_type}" for c in SCHEMAS[table])
     return (
         f"CREATE EXTERNAL TABLE IF NOT EXISTS `{database}`.`{table}` (\n"
         f"  {cols}\n"
         ")\n"
-        "ROW FORMAT SERDE 'org.apache.hadoop.hive.serde2.OpenCSVSerde'\n"
-        "WITH SERDEPROPERTIES ("
-        "'separatorChar'=',','quoteChar'='\"','escapeChar'='\\\\')\n"
+        "ROW FORMAT SERDE 'org.apache.hadoop.hive.serde2.lazy.LazySimpleSerDe'\n"
+        "WITH SERDEPROPERTIES ('field.delim'=',','serialization.null.format'='')\n"
         f"LOCATION '{location}'\n"
         "TBLPROPERTIES ('skip.header.line.count'='1','has_encrypted_data'='false');"
     )

@@ -1,10 +1,12 @@
 """Markdown block — renders static Markdown content, a runtime markdown artifact, or a template filled from the tile's data."""
+from decimal import Decimal
 import re
 import string
 from html import escape as _escape_html
 
 from dash import dcc
 from stratabi.core.base import Block
+from stratabi.core import exact
 from stratabi.core.text_utils import coerce_lines
 
 # A template field is a plain column name - no attribute or index access ("{a.b}", "{a[0]}").
@@ -42,6 +44,8 @@ class _RowFormatter(string.Formatter):
         # type ("{x:,.1f}", "{x:.0%}") are left to format().
         if isinstance(value, float) and value.is_integer() and not _FLOAT_SPEC.search(format_spec):
             value = int(value)
+        elif _FLOAT_SPEC.search(format_spec) and exact.beyond(value):
+            value = Decimal(value)      # ",.0f" makes a float of a whole number, which rounds a long one
         try:
             return format(value, format_spec)
         except (ValueError, TypeError):

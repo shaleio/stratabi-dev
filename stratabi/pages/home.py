@@ -1,12 +1,12 @@
 '''
-home.py — StrataBI Developer Edition splash / landing page (route "/").
+home.py — StrataBI SDK splash / landing page (route "/").
 
-A lightweight welcome screen that orients a developer: what this edition is and
+A lightweight welcome screen that orients a developer: what the SDK is and
 the two things to do from here — author dashboards in the Builder and run them on
 the Dashboard. Registered at the root path, so the navbar logo links back here.
 
-Dev Edition only: this page is intentionally simple and has no admin/AI/RBAC
-surface (those are hosted-Enterprise concerns).
+StrataBI SDK only: this page is intentionally simple and has no admin/AI/RBAC
+surface (those are StrataBI Platform concerns).
 '''
 
 import os
@@ -62,7 +62,7 @@ def layout():
             html.Div(
                 [
                     html.Div(
-                        "StrataBI · Developer Edition",
+                        "StrataBI SDK",
                         style={
                             "color": _ACCENT,
                             "letterSpacing": "0.15em",
@@ -76,7 +76,7 @@ def layout():
                         style={"color": "#ffffff", "fontWeight": 700, "maxWidth": "760px"},
                     ),
                     html.P(
-                        "This is the local Developer Edition — a plain Python process on "
+                        "This is the local StrataBI SDK — a plain Python process on "
                         "your machine wired to Athena, Lambda, S3 and DynamoDB in your own "
                         "AWS account. Author declarative dashboard JSON in the Builder, "
                         "then execute and view it on the Dashboard.",
@@ -122,7 +122,7 @@ def layout():
                 },
             ),
             html.Div(
-                f"\U0001F412\U0001F528  StrataBI Developer Edition"
+                f"\U0001F412\U0001F528  StrataBI SDK"
                 + (f" · v{_VERSION}" if _VERSION else ""),
                 style={"color": "rgba(230,238,245,0.35)", "fontSize": "0.8rem"},
             ),

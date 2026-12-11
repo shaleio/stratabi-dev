@@ -1,0 +1,21 @@
+# StrataBI's Lambda layer, Python 3.13 on arm64 (published as <name_prefix>-awswrangler-py313-arm64).
+# Built by build_layer.py next to this file: wheels only, each found on PyPI by the hash below and checked.
+#
+# Who imports what: the athena-async Lambda uses awswrangler (Athena query, S3 Parquet write); the example modules
+# (samples/modules) use pandas, numpy and pyarrow. boto3, botocore, s3transfer, urllib3 and jmespath come from the
+# Lambda runtime, as with the AWS SDK for pandas layer this replaced (3.16.1).
+# Only awswrangler's required dependencies are here, none of its extras. certifi is pinned on its own: botocore
+# takes its CA bundle from certifi when it can import it, so this pin decides what the Lambdas' AWS calls trust
+# (2026.10.18 or later: GHSA-6q48-6c7w-9gw2).
+#
+# To change a version: python3 build_layer.py --pin name==version prints the line; rebuild; run an OSV check of the
+# lock; run the consumers' tests. One wheel per line (cp313 manylinux aarch64, or py3-none-any).
+awswrangler==3.18.0 --hash=sha256:0c40bd6ab2681fdd51fdc96e6c66a221e8ea96ea2bddafcf96ab6fe6d59c6be5
+certifi==2026.11.20 --hash=sha256:7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f
+numpy==2.5.5 --hash=sha256:ae2b8285d0b4eed24739c3ca9ec0fa424a0247489c01e1d5fe2815a599e11d33
+packaging==26.4 --hash=sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2
+pandas==3.1.2 --hash=sha256:e15d65b03cd50a3fbb8a5853f1464ab46a601c0268f3ea62bc50ef1a8e57b5b4
+pyarrow==26.0.1 --hash=sha256:a3a79661404ba3d41b7c9a45cb56113246a244b38cb1393fadae289bc66b91b4
+python-dateutil==2.9.0.post0 --hash=sha256:a8b2bc7bffae282281c8140a97d3aa9c14da0b136dfe83f850eea9a5f7470427
+six==1.17.0 --hash=sha256:4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274
+typing-extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8

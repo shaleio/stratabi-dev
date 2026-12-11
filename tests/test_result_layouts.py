@@ -375,7 +375,7 @@ def test_the_layout_request_reaches_the_module_in_the_tile(monkeypatch):
 
 
 def test_the_big_result_settings_are_environment_variables(monkeypatch):
-    """This edition has no admin console: the big-result settings are environment variables (.env)."""
+    """The SDK has no admin console: the big-result settings are environment variables (.env)."""
     for key in ("STRATABI_RESULT_MEMORY_CHECK", "STRATABI_TABLE_MAX_ROWS", "STRATABI_BIG_RESULT_MB"):
         monkeypatch.delenv(key, raising=False)
     assert br.memory_check_enabled()

@@ -78,4 +78,4 @@ paged table, a precomputed result).
 What a local run does not include: Athena query time and bytes scanned, the network to AWS, async
 runs, and many viewers at once. On AWS, measure those separately (Athena's query statistics, the
 tile's time to result). A tile that has to stay slow says so in its title or a note (the
-design guide's `card.badge` is not drawn by this edition yet).
+design guide's `card.badge` is not drawn by the SDK yet).

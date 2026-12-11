@@ -1,5 +1,6 @@
 import os
 import time
+from decimal import Decimal
 import boto3
 import pandas as pd
 import random
@@ -8,6 +9,36 @@ from botocore.exceptions import ClientError
 from stratabi.core.config import config
 
 WORKGROUPS = config.WORKGROUPS
+
+_WHOLE = {"tinyint", "smallint", "integer", "int", "bigint"}
+_FRACTION = {"double", "float", "real"}
+
+
+def _typed(values: pd.Series, athena_type: str) -> pd.Series:
+    """One column as its Athena type. The API answers every value as text, and a chart draws text as categories:
+    numbers in the order they arrive, evenly spaced.
+
+    The types are those an asynchronous tile has: whole numbers stay whole, also beside missing values (Int64), and
+    a decimal stays a Decimal, with its scale (12.50). Dates and timestamps stay ISO text, which charts and tables read
+    as dates, and so does a column with a value that does not fit its type."""
+    kind = (athena_type or "").lower()
+    present = values.dropna()
+    try:
+        if kind in _WHOLE:
+            if len(present) == len(values):
+                return values.astype("int64")
+            return pd.Series(pd.array([pd.NA if v is None else int(v) for v in values], dtype="Int64"), index=values.index)
+        if kind == "decimal":
+            return pd.Series([None if v is None else Decimal(v) for v in values], index=values.index, dtype=object)
+        if kind in _FRACTION:
+            return values.astype("float64")
+        if kind == "boolean":
+            typed = values.map({"true": True, "false": False})
+            return typed if len(present) < len(values) else typed.astype("bool")
+    except (TypeError, ValueError, ArithmeticError):
+        pass
+    return values
+
 
 def pick_workgroup():
     if not WORKGROUPS:
@@ -78,6 +109,7 @@ class AthenaRunner:
 
         rows = []
         columns = []
+        types = []
 
         for i, page in enumerate(pages):
             rows_data = page["ResultSet"]["Rows"]
@@ -86,9 +118,13 @@ class AthenaRunner:
             if i == 0:
                 columns = [col["VarCharValue"] for col in rows_data[0]["Data"]]
                 rows_data = rows_data[1:]
+                info = page["ResultSet"].get("ResultSetMetadata", {}).get("ColumnInfo", [])
+                types = [c.get("Type", "") for c in info]
 
             for row in rows_data:
                 rows.append([col.get("VarCharValue") for col in row["Data"]])
 
         df = pd.DataFrame(rows, columns=columns)
+        for i, athena_type in enumerate(types[:len(columns)]):   # by position: two columns may share a name
+            df.isetitem(i, _typed(df.iloc[:, i], athena_type))
         return df

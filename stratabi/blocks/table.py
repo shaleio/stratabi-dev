@@ -3,6 +3,7 @@ import os
 
 import dash_ag_grid as dag
 from dash import html
+from stratabi.core import exact
 from stratabi.core import table_pages  # noqa: F401 - registers the paged table's row callback
 from stratabi.core.base import Block
 
@@ -31,6 +32,9 @@ _D3 = {
     "compact": ("'.3~s'", None), "ratio": ("'.{n}%'", 1),
 }
 _NUMERIC_FORMATS = {"integer", "number", "currency", "compact", "ratio", "percent"}
+# Formats that show every digit. d3 works on a float, so a whole number beyond 2^53 goes to the function
+# that writes its digits (assets/dashAgGridFunctions.js); it arrives as text (core/exact.py).
+_PREFIX = {"integer": "", "number": "", "currency": "$"}
 
 
 def _value_formatter(fmt):
@@ -49,7 +53,13 @@ def _value_formatter(fmt):
         expr = f"d3.format(',.{1 if n is None else n}f')(params.value) + '%'"
     elif name in _D3:
         spec, default = _D3[name]
-        expr = f"d3.format({spec.format(n=default if n is None else n)})(params.value)"
+        n = default if n is None else n
+        expr = f"d3.format({spec.format(n=n)})(params.value)"
+        if name in _PREFIX:
+            digits = 0 if name == "integer" else n
+            # >= and <=: JavaScript compares the text 9007199254740993 as ...992, the limit itself.
+            guard += (f"params.value >= {exact.LIMIT} || params.value <= -{exact.LIMIT} ? "
+                      f"sbiLongNumber(params.value, '{_PREFIX[name]}', {digits}) : ")
     elif name in _DATE_FORMATS:
         return {}, False      # dates are written as text on the server (date_formats / render)
     else:
@@ -108,6 +118,23 @@ def apply_formats(column_defs):
             d.setdefault("type", "numericColumn")
         out.append(d)
     return out
+
+
+def _sort_long(column_defs, fields: set):
+    """Columns sent as text because a browser would round their numbers still sort as numbers, in column groups too, and
+    still work where the definition asks for a number filter or a number column."""
+    out = []
+    for d in column_defs if fields else ():
+        if isinstance(d, dict) and isinstance(d.get("children"), list):
+            d = {**d, "children": _sort_long(d["children"], fields)}
+        elif isinstance(d, dict) and str(d.get("field")) in fields:
+            d = {"comparator": {"function": "sbiCompareLong"}, **d}
+            if d.get("cellDataType") == "number":
+                d["cellDataType"] = "text"
+            if d.get("filter") == "agNumberColumnFilter":
+                d.setdefault("filterValueGetter", {"function": "sbiFilterNumber(params)"})
+        out.append(d)
+    return out if fields else column_defs
 
 
 def _max_rows(configured) -> int:
@@ -170,6 +197,8 @@ class TableBlock(Block):
         max_rows = _max_rows(self.config.get("max_rows"))
         capped = bool(max_rows) and total > max_rows
         shown = _format_dates(df.head(max_rows) if capped else df, dates)
+        shown, long = exact.for_browser(shown)
+        column_defs = _sort_long(column_defs, {str(shown.columns[i]) for i in long})
 
         grid = dag.AgGrid(
             id=grid_id,

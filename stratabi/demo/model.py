@@ -32,7 +32,7 @@ FULFILLMENT_CENTERS = ["FC-ATLAS", "FC-BOREAS", "FC-CRONOS", "FC-DELOS"]
 
 CUSTOMER_SEGMENTS = ["Contractor", "Enterprise", "Reseller", "Government"]
 
-# ---- Scale (kept small for a Developer Edition demo) ----------------------------
+# ---- Scale (kept small for a StrataBI SDK demo) ----------------------------
 N_CUSTOMERS = 1200
 N_PRODUCTS = 100
 N_ORDERS = 18000

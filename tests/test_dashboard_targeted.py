@@ -119,7 +119,7 @@ def test_toolbar_hidden_for_apps_unless_opted_in():
     assert d.toggle_dashboard_controls("/dashboard/apps/m", {"_module_ui": {}})[0] is True
     out = d.toggle_dashboard_controls("/dashboard/apps/m", {"_module_ui": {"show_refresh": True, "show_status": True}})
     assert out[0] is False and out[1] == hide and out[2] == {} and out[3] == {}
-    assert len(out) == 4  # selector, refresh, status — no favorite/git controls in this edition
+    assert len(out) == 4  # selector, refresh, status — no favorite/git controls in the SDK
     assert d.toggle_dashboard_controls("/dashboard", None)[0] is False
 
 

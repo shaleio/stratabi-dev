@@ -1,4 +1,4 @@
-"""Framing policy, Developer Edition: no restriction by default (editor preview panes frame the
+"""Framing policy, StrataBI SDK: no restriction by default (editor preview panes frame the
 local app), and STRATABI_FRAME_ANCESTORS restricts it when the app is served beyond loopback."""
 import os
 import sys

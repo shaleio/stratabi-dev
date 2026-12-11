@@ -1,10 +1,13 @@
 # stratabi/binder.py
 
 import re
+from decimal import Decimal
 from copy import deepcopy
 
 import numpy as np
 import pandas as pd
+
+from stratabi.core import exact
 
 
 class BindError(Exception):
@@ -16,7 +19,7 @@ _INDEXED = re.compile(r"^(?P<col>.+)\[(?P<idx>-?\d+)\]$")
 MAX_SPLIT_GROUPS = 60
 
 
-def bind_dataframe(obj, df: pd.DataFrame, _memo: dict | None = None):
+def bind_dataframe(obj, df: pd.DataFrame, _memo: dict | None = None, _shown: bool = False):
     """
     Recursively bind @column references in a Plotly figure spec
     to values from a pandas DataFrame.
@@ -29,36 +32,59 @@ def bind_dataframe(obj, df: pd.DataFrame, _memo: dict | None = None):
     "@column[i]" binds one value (row i; -1 is the last row) as a plain number / string - what a
     KPI's indicator `value`, a delta `reference` or an annotation needs.
 
+    Under an attribute that is read and not drawn (_SHOWN: labels, hover text, customdata), a whole number too long for
+    a browser is text, so every digit shows (core/exact.py).
+
     _memo (bind_figure): columns already converted in this bind, so traces sharing a column (every
     series against one time column) share one array instead of converting it again each.
     """
 
     if isinstance(obj, str):
         if obj.startswith("@"):
-            return _bind_ref(obj[1:], df, _memo)
+            return _bind_shown(obj[1:], df, _memo) if _shown else _bind_ref(obj[1:], df, _memo)
         return obj
 
     elif isinstance(obj, dict):
         return {
-            key: bind_dataframe(value, df, _memo)
+            key: bind_dataframe(value, df, _memo, _shown or key in _SHOWN)
             for key, value in obj.items()
         }
 
     elif isinstance(obj, list):
         return [
-            bind_dataframe(item, df, _memo)
+            bind_dataframe(item, df, _memo, _shown)
             for item in obj
         ]
 
     elif isinstance(obj, tuple):
         return tuple(
-            bind_dataframe(item, df, _memo)
+            bind_dataframe(item, df, _memo, _shown)
             for item in obj
         )
 
     else:
         # ints, floats, bools, None, etc.
         return obj
+
+
+# Figure attributes a person reads (or a click hands back), as opposed to those that place or size a mark.
+_SHOWN = frozenset({"text", "hovertext", "texttemplate", "customdata", "meta", "label", "labels", "ids", "parents", "name",
+                    "title", "ticktext", "header", "cells"})
+
+
+def _bind_shown(name: str, df: pd.DataFrame, memo: dict | None = None):
+    if name in df.columns:
+        # One conversion per column and bind: a large chart may show the same ids in its text and its customdata.
+        key = (id(df), name, "shown")
+        hit = memo.get(key) if memo is not None else None
+        if hit is None:
+            hit = (df, exact.column_text(df[name]).tolist() if exact.is_long(df[name]) else None)
+            if memo is not None:
+                memo[key] = hit
+        if hit[1] is not None:
+            return hit[1]
+    bound = _bind_ref(name, df, memo)
+    return exact.text(bound) if isinstance(bound, (int, Decimal)) else bound
 
 
 def _bind_ref(name: str, df: pd.DataFrame, memo: dict | None = None):
@@ -82,7 +108,7 @@ def _bind_ref(name: str, df: pd.DataFrame, memo: dict | None = None):
 
 def native(value):
     """One cell as JSON-friendly Python: numbers, strings, ISO timestamps, None for missing."""
-    if value is None:
+    if value is None or value is pd.NA or value is pd.NaT:
         return None
     if isinstance(value, pd.Timestamp):
         return None if pd.isna(value) else value.isoformat()
@@ -113,9 +139,22 @@ def bind_figure(spec, df: pd.DataFrame):
     traces = []
     for trace in spec["data"]:
         for trace_spec, trace_df in _expand_trace(trace, df):
-            traces.append(_scale_bubbles(_scalarize_indicator(bind_dataframe(trace_spec, trace_df, memo))))
+            made = _scale_bubbles(_scalarize_indicator(bind_dataframe(trace_spec, trace_df, memo)))
+            traces.append(_categories(made, trace_spec, trace_df, spec.get("layout"), memo))
     bound["data"] = traces
     return bound
+
+
+def _categories(made, trace, df: pd.DataFrame, layout, memo: dict):
+    """On an axis the figure declares as categories, a long id is a name and not a place: every digit counts."""
+    if isinstance(trace, dict) and isinstance(layout, dict):
+        for attr in ("x", "y"):
+            ref, axis = trace.get(attr), str(trace.get(f"{attr}axis") or attr)
+            declared = layout.get(f"{attr}axis{axis[1:]}")
+            if isinstance(ref, str) and ref.startswith("@") and isinstance(declared, dict) \
+                    and declared.get("type") in ("category", "multicategory"):
+                made[attr] = _bind_shown(ref[1:], df, memo)
+    return made
 
 
 _BUBBLE_MAX_PX = 40
@@ -159,8 +198,32 @@ def _column(ref, df: pd.DataFrame, trace: dict | None = None, what: str = "colum
 
 
 def _coerce(value, series: pd.Series):
-    if pd.api.types.is_datetime64_any_dtype(series) and isinstance(value, str):
-        return pd.Timestamp(value)
+    """A filter's value as the column's kind: JSON often holds a number, or a date, as text."""
+    if series.dtype == object:
+        present = series.dropna()
+        first = present.iloc[0] if len(present) else None
+    else:
+        first = None
+    if isinstance(value, str):
+        if pd.api.types.is_datetime64_any_dtype(series):
+            return pd.Timestamp(value)
+        if pd.api.types.is_bool_dtype(series) or isinstance(first, bool):
+            return {"true": True, "false": False}.get(value.strip().lower(), value)
+        if pd.api.types.is_numeric_dtype(series):
+            try:
+                return int(value)
+            except ValueError:
+                try:
+                    return float(value)
+                except ValueError:
+                    return value
+        if isinstance(first, Decimal):
+            try:
+                return Decimal(value)
+            except ArithmeticError:
+                return value
+    elif isinstance(value, (int, float)) and not isinstance(value, bool) and isinstance(first, str):
+        return str(value)
     return value
 
 
@@ -184,7 +247,13 @@ def _filter(df: pd.DataFrame, t: dict, trace: dict) -> pd.DataFrame:
     ops = {"=": s.__eq__, "!=": s.__ne__, "<": s.__lt__, "<=": s.__le__, ">": s.__gt__, ">=": s.__ge__}
     if op not in ops:
         raise BindError(f"filter operation '{op}' is not supported (=, !=, <, <=, >, >=, {{}}, }}{{, [], ())")
-    return df[ops[op](value)]
+    return df[_mask(ops[op](value), op == "!=")]
+
+
+def _mask(found: pd.Series, missing: bool) -> pd.Series:
+    """Which rows a comparison keeps. On a nullable column it answers NA beside a missing value, which pandas takes
+    for False; a missing value is unequal to anything, as on a float or text column."""
+    return found.fillna(missing).astype(bool) if isinstance(found.dtype, pd.BooleanDtype) else found
 
 
 _AGG = {"count": "count", "sum": "sum", "avg": "mean", "mean": "mean", "median": "median", "min": "min",
@@ -205,6 +274,9 @@ def _aggregate(df: pd.DataFrame, t: dict, trace: dict) -> pd.DataFrame:
             specs[col] = func
     if not specs:
         raise BindError("aggregate needs aggregations: [{target, func}]")
+    long = {c: "float64" for c, func in specs.items() if func == "sum" and pd.api.types.is_integer_dtype(df[c]) and exact.is_long(df[c])}
+    if long:        # their sum can pass 64 bits, which wrap around to a wrong number; a chart needs no 19th digit
+        df = df.astype(long)
     return df.groupby(group, sort=False, dropna=False).agg(specs).reset_index()
 
 
@@ -258,11 +330,12 @@ def _expand_trace(trace, df: pd.DataFrame) -> list:
                         "filter the rows or aggregate first")
     out, base_name = [], trace.get("name")
     for g in groups:
-        blank = g is None or (isinstance(g, float) and g != g)
+        blank = g is None or g is pd.NA or g is pd.NaT or (isinstance(g, float) and g != g)
         rows = df[df[col].isna()] if blank else df[df[col] == g]
         label = "(blank)" if blank else str(native(g))
-        spec = _merge(trace, styles.get(label, {}))
-        if "name" not in styles.get(label, {}):
+        style = styles.get(label) or (styles.get(label.lower()) if isinstance(g, bool) else None) or {}
+        spec = _merge(trace, style)
+        if "name" not in style:
             spec["name"] = f"{label} · {base_name}" if base_name else label
         spec.setdefault("legendgroup", label)
         out.append((spec, rows))

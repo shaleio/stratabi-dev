@@ -1,17 +1,16 @@
-"""ForgeWorks Distribution — the first-party synthetic demonstration for StrataBI
-Developer Edition.
+"""ForgeWorks Distribution — the first-party synthetic demonstration for StrataBI SDK.
 
 ForgeWorks Distribution is **fictional**. All data is **synthetic**, generated
 deterministically by Shaleio. Any resemblance to real entities or records is
 coincidental. This package ships under the same Shaleio Guild Community License
-(SGCL) as the rest of StrataBI Developer Edition.
+(SGCL) as the rest of StrataBI SDK.
 
 One canonical demo model (schemas, generator, metrics, dashboard intent) is rendered
 through two data-source adapters:
 
 * **Embedded** (Quick Demo) — deterministic in-memory data baked into static blocks.
   No AWS, no credentials, no network.
-* **Athena** (AWS Demo) — the same dataset uploaded to the customer's StrataBI Dev
+* **Athena** (AWS Demo) — the same dataset uploaded to the customer's StrataBI SDK
   data plane and queried through Athena.
 
 Nothing here creates AWS resources or incurs cost on import or on Quick Demo.

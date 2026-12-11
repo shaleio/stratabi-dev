@@ -30,7 +30,7 @@ from html.parser import HTMLParser
 from dash import html
 
 # Bounds. markdown-it-py is linear, but some characters cost far more than others to read inline:
-# 199,990 characters of "![" took 11.5 s of CPU on a sandbox task (security probe 2026-12-01, P-4),
+# 199,990 characters of "![" took 11.5 s of CPU on a small Fargate task,
 # and nothing in them is a tag to count. So after the blocks are read and before any inline is, the
 # inline text's costly characters are weighed (microseconds each, measured with markdown-it-py 4.3.0
 # on a workstation; a Fargate task is ~3.5 times slower) and held to MAX_INLINE_COST, about 1 s of a
@@ -43,7 +43,7 @@ MAX_SOURCE_CHARS = 200_000
 MAX_INLINE_COST = 300_000
 _INLINE_COST = (("[", 30), ("*", 8), ("_", 8), ("&", 5), ("~", 4), ("`", 3), ("<", 3), ("!", 2), ("\\", 2))
 # An autolink (<https://...>, <name@host>) costs as much as a link, ~40 microseconds, though its "<" alone
-# weighs 3: 18,000 of them took 2 s on a task before the tag limit refused them (probe retest, P-4b).
+# weighs 3: 18,000 of them took 2 s on a task before the tag limit refused them.
 _AUTOLINK = re.compile(r"<(?:[A-Za-z][A-Za-z0-9.+-]{1,31}:|[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@)")
 _AUTOLINK_COST = 37   # on top of the "<"
 MAX_TAGS = 10_000

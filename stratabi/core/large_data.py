@@ -371,7 +371,7 @@ def refine(token: str, relayout: dict, owner: str):
 
 
 def current_owner() -> str:
-    """Who drew a chart, so only they can zoom into its spilled series. The Developer Edition has
+    """Who drew a chart, so only they can zoom into its spilled series. The StrataBI SDK has
     no sign-in - one developer on their own machine - so every spill belongs to "" (no owner)."""
     return ""
 

@@ -38,6 +38,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
 
+from stratabi.core import exact
+
 log = logging.getLogger("stratabi.big_results")
 
 LAYOUT_SINGLE = "single"
@@ -827,7 +829,7 @@ def chunk_fragments(frags: list, columns) -> list:
 def to_frame(table):
     """pandas from Arrow without holding both copies: split blocks (no consolidation), and each
     column's Arrow buffers released as soon as it is converted."""
-    return table.to_pandas(split_blocks=True, self_destruct=True)
+    return exact.frame(table, split_blocks=True, self_destruct=True)
 
 
 def empty_frame(schema: tuple[tuple[str, str], ...], columns=None):

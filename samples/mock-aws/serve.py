@@ -1,4 +1,4 @@
-"""Run StrataBI Developer Edition against a mock S3: no AWS account, no network.
+"""Run StrataBI SDK against a mock S3: no AWS account, no network.
 
     pip install "moto[server]>=5"
     python samples/mock-aws/serve.py                  # mock S3 on 127.0.0.1:5055, app on :8050
@@ -259,7 +259,7 @@ def _reachable(endpoint: str) -> bool:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(description="StrataBI Developer Edition against a mock S3 (moto).")
+    p = argparse.ArgumentParser(description="StrataBI SDK against a mock S3 (moto).")
     p.add_argument("--host", default="127.0.0.1", help="App interface (default 127.0.0.1).")
     p.add_argument("--port", type=int, default=8050, help="App port (default 8050).")
     p.add_argument("--s3-port", type=int, default=5055, help="Mock S3 port (default 5055).")

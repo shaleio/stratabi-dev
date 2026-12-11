@@ -23,12 +23,25 @@ is the guide.
     op-computed          info              calls whose op is computed, so not checked
     network              error / warning   fetch, XMLHttpRequest, WebSocket, EventSource, sendBeacon, dynamic import,
                                            remote src/href/url(); warning inside a bundled library or for a URL literal
+    frame-policy         error             a package page that does not begin <!doctype html><html><head>: anything
+                                           before <head> (a script, text, a "<head" in an attribute) runs before the
+                                           frame's no-network policy where StrataBI puts it after <head>
+    frame-navigation     error / warning   the frame navigating, opening a window or submitting a form: location
+                                           assignments, location.assign/replace, window.open, form.submit(),
+                                           <meta http-equiv="refresh">, target="_blank" / "_top"; warning inside a
+                                           bundled library
     licence              error / warning   a vendored library with no licence notice anywhere (error), or none that
                                            ships in the app package (warning)
     version              error / warning   app files changed while block.json kept a version a git release tag already
                                            published (error); the block version raised, the module's not (warning)
     harness              warning           nothing renders the app locally with a bridge (run_local.py --app, a stub)
     theme                info              the app never reads StrataApp.theme
+
+The two frame rules apply to every block package a module ships, not only an app's (`stratabi lint`
+runs them on any module folder with blocks/<block>/block.json): a block's or app's frame must not be able to
+send its data out. StrataBI Platform 1.9.2 enforces it in the browser (the policy is
+the frame document's first element; the page's frame-src stops the frame navigating; the sandbox stops
+windows and forms); the lint shows the author what will be refused.
 
 The scan strips comments, so prose that names StrataApp.setParam("x") is not a call, and it matches a
 bridge call through any name the app gives window.StrataApp (`const App = window.StrataApp`; a minified
@@ -416,6 +429,108 @@ def _tag_reference(project: Path, block_dir: Path) -> Optional[dict]:
 
 
 # ---------------------------------------------------------------- the lint
+# ---------------------------------------------------------------- the frame rules: no data out of a frame
+_ATTR = r"(?:\s+[A-Za-z_:][-\w:.]*(?:\s*=\s*(?:\"[^\"<>]*\"|'[^'<>]*'|[^\s\"'<>=`]+))?)"
+# A package page begins with these and nothing else: whitespace and comments only between them.
+_PAGE_START = re.compile(r"\A﻿?\s*(?:<!doctype\s+html\s*>\s*)?(?:<html" + _ATTR + r"*\s*>\s*)?<head" + _ATTR + r"*\s*>",
+                         re.I)
+_NAV_JS = re.compile(
+    r"(?P<assign>(?:(?<![\w$.])(?:window|self|top|parent|globalThis|document|frames)\s*\.\s*|(?<![\w$.]))"
+    r"location\s*(?:\.\s*(?:href|search|pathname|host|hostname|protocol|port)\s*)?=(?!=))"
+    r"|(?P<call>(?:(?<![\w$.])(?:window|self|top|parent|globalThis|document)\s*\.\s*|(?<![\w$.]))"
+    r"location\s*\.\s*(?:assign|replace)\s*\()"
+    r"|(?P<open>(?<![\w$.])(?:window|self|top|parent|globalThis)\s*\.\s*open\s*\()"
+    r"|(?P<submit>\.\s*(?:submit\s*\(\s*\)|requestSubmit\s*\())")
+_DECLARED = re.compile(r"\b(?:var|let|const)\s+$")
+_REFRESH = re.compile(r"<meta\b[^>]*\bhttp-equiv\s*=\s*[\"']?\s*refresh\b", re.I)
+_TARGET = re.compile(r"<(a|area|form|base)\b[^>]*\btarget\s*=\s*[\"']?\s*(_blank|_top|_parent|_new)\b", re.I)
+
+
+def frame_findings(project: Path, block_dir: Path, entry_file: str, files: list[Path], texts: dict,
+                   *, app: bool) -> list[Finding]:
+    """The frame rules for one package (an app's or a block's): its entry page begins with <!doctype
+    html><html><head>, and nothing in it navigates the frame, opens a window or submits a form. StrataBI
+    Platform 1.9.2 refuses each of these in the browser."""
+    found: list[Finding] = []
+    who = "the app's frame" if app else "a block's frame"
+    instead = (" Open a link with StrataApp.openExternal(url) (its host in app.open_external_hosts), a StrataBI page "
+               "with StrataApp.navigate(path)." if app else " A block shows its data; links belong in a markdown tile.")
+    entry = block_dir / entry_file if entry_file else None
+    if entry is not None and entry.is_file():
+        page = _HTML_COMMENT.sub(lambda m: _blank(m.group(0)), texts.get(entry) or _read(entry))
+        if not _PAGE_START.match(page):
+            found.append(Finding("frame-policy", "error", f"{entry.name} must begin <!doctype html><html><head>, with "
+                                 "nothing else before <head> (comments aside): StrataBI puts the frame's no-network "
+                                 "policy there, ahead of everything the page loads. Move what comes before it into <head> or <body>.",
+                                 _rel(project, entry), 1))
+    for p in files:
+        rel, bundled = _rel(project, p), is_bundle(p, texts.get(p) or _read(p))
+        per_file: list[Finding] = []
+        for kind, text, first in read_parts(p, texts.get(p) or _read(p)):
+            if kind == "js":
+                bare = strip_js(text, blank_strings=True)
+                for m in _NAV_JS.finditer(bare):
+                    if m.group("assign") and _DECLARED.search(bare[max(0, m.start() - 12):m.start()]):
+                        continue                                  # a variable of its own named location
+                    what = {"assign": "assigns location (navigates the frame)",
+                            "call": "location.assign / location.replace (navigates the frame)",
+                            "open": "window.open (opens a window)",
+                            "submit": "submits a form"}[m.lastgroup]
+                    per_file.append(Finding("frame-navigation", "warning" if bundled else "error",
+                                            f"{what}: {who} cannot navigate, open a window or submit a form, so its "
+                                            "data cannot leave in a URL: StrataBI Platform refuses it (the page's frame-src, the "
+                                            "frame's sandbox)." + instead +
+                                            (" In a bundled library this may be code the app never runs: make sure it "
+                                             "does not." if bundled else ""), rel, _line(bare, m.start(), first)))
+            elif kind == "html":
+                for m in _REFRESH.finditer(text):
+                    per_file.append(Finding("frame-navigation", "error", f'<meta http-equiv="refresh">: {who} cannot '
+                                            "navigate; StrataBI Platform refuses the redirect." + instead, rel,
+                                            _line(text, m.start(), first)))
+                for m in _TARGET.finditer(text):
+                    per_file.append(Finding("frame-navigation", "warning", f'<{m.group(1).lower()} target="{m.group(2)}">: '
+                                            f"{who} cannot open a window or leave the frame, so it does nothing." + instead,
+                                            rel, _line(text, m.start(), first)))
+        if len(per_file) > 3:
+            rest = len(per_file) - 3
+            per_file = per_file[:3] + [Finding("frame-navigation", max((f["severity"] for f in per_file[3:]), key=_rank),
+                                               f"and {rest} more navigation(s) in this file.", rel)]
+        found += per_file
+    return found
+
+
+def block_packages(project: Path) -> list[tuple[Path, dict]]:
+    """[(blocks/<block>/, its block.json)] for every block package a module folder ships."""
+    root = Path(project) / "blocks"
+    out = []
+    if root.is_dir():
+        for d in sorted(root.iterdir()):
+            manifest = _json(d / "block.json") if d.is_dir() else None
+            if isinstance(manifest, dict):
+                out.append((d, manifest))
+    return out
+
+
+def lint_blocks(project: Path) -> Optional[list[Finding]]:
+    """The frame rules for a module folder's block packages (an html_app's own app package is in lint());
+    None when the folder ships no other block package."""
+    project = Path(project)
+    module = _json(project / "module.json")
+    app = module.get("app") if isinstance(module, dict) and isinstance(module.get("app"), dict) else {}
+    app_block = str(app.get("entry") or "").partition("/")[0] if (isinstance(module, dict) and (
+        module.get("module_type") == "html_app" or app)) else ""
+    packages = [(d, m) for d, m in block_packages(project) if d.name != app_block]
+    if not packages:
+        return None
+    found: list[Finding] = []
+    for block_dir, manifest in packages:
+        files = _walk(block_dir, TEXT_EXT)
+        texts = {p: _read(p) for p in files}
+        found += frame_findings(project, block_dir, str(manifest.get("entry") or ""), files, texts,
+                                app=manifest.get("kind") == "app")
+    return found
+
+
 def lint(project: Path) -> Optional[list[Finding]]:
     """Every finding for an html_app project; None when the project is not an html_app module."""
     module = _json(project / "module.json")
@@ -621,6 +736,9 @@ def lint(project: Path) -> Optional[list[Finding]]:
             per_file = per_file[:3] + [Finding("network", max((f["severity"] for f in per_file[3:]), key=_rank),
                                                f"and {rest} more network use(s) in this file.", rel)]
         found += per_file
+
+    # -- the frame: its policy first, no navigation, window or form
+    found += frame_findings(project, block_dir, entry_file, package + source, texts, app=True)
 
     # -- licences
     tp_files, tp_names = set(), set()

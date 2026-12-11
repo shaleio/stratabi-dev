@@ -28,7 +28,7 @@ What this module does with that reference, server-side:
 So a block's code never runs in the app's page, cannot reach the session, the parent DOM, AWS or
 the network, and gets only what its own tile was given. There is no asset URL and no route.
 
-Developer Edition: there is no access control (every module in your data plane is yours), and
+StrataBI SDK: there is no access control (every module in your data plane is yours), and
 a block renders once it is installed in your data plane. `extension.draft` (a preview reference
 to a block that is not installed, never valid in a saved dashboard) is refused with a message.
 """
@@ -380,16 +380,31 @@ def validated_options(package: Package, options: Any) -> dict:
     return options
 
 
+def _decimals(df) -> int:
+    """pandas writes 10 decimals, which turns 1.2e-12 into 0. 15 are written where such a small fraction is, and only
+    there: they make ordinary fractions a third longer, against a block's size limit."""
+    small = False
+    if hasattr(df, "select_dtypes"):
+        for _, column in df.select_dtypes("float").items():
+            size = column.abs()
+            small = small or bool(((size > 0) & (size < 1e-6)).any())
+    return 15 if small else 10
+
+
 def data_payload(result: Any) -> Any:
     """What a block receives as `data`: the tile's own result, as JSON.
 
     A dataframe (Athena, cache, a Lambda's CSV/Parquet) becomes {"columns": [...], "rows": [[...]]}
-    with ISO-8601 timestamps and nulls for missing values. JSON results pass through. A tile with
+    with ISO-8601 timestamps and nulls for missing values; a column with a whole number beyond 2^53 is
+    text, which a browser would round (core/exact.py). JSON results pass through as the module wrote them. A tile with
     no exec has no data (null): the block draws from its options alone."""
     if result is None:
         return None
     if hasattr(result, "to_json") and hasattr(result, "columns"):        # pandas.DataFrame
-        split = json.loads(result.to_json(orient="split", date_format="iso", index=False))
+        if hasattr(result, "isetitem"):
+            from stratabi.core import exact
+            result, _ = exact.for_browser(result)
+        split = json.loads(result.to_json(orient="split", date_format="iso", index=False, double_precision=_decimals(result)))
         return {"columns": [str(c) for c in split.get("columns", [])], "rows": split.get("data", [])}
     if isinstance(result, (dict, list, str, int, float, bool)):
         return result

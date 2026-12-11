@@ -28,7 +28,7 @@ def _patch(body):
 
 
 def test_actor_is_the_unverified_shared_actor():
-    # The Developer Edition has no sign-in: modules see exactly what a deployment without auth sends.
+    # The StrataBI SDK has no sign-in: modules see exactly what a deployment without auth sends.
     seen, _ = _patch({"inline_html": "<p>x</p>"})
     r._run_lambda_sync(TILE, TILE["exec"], {}, "k", "rs1")
     sc = seen["payload"]["status_context"]

@@ -1,4 +1,4 @@
-# StrataBI Developer / Community Edition — example variables.
+# StrataBI SDK — example variables.
 # Copy to terraform.tfvars and edit. (terraform.tfvars is git-ignored.)
 #
 # This stack provisions only the AWS data plane. You run the StrataBI app

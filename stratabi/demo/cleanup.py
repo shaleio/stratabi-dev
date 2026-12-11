@@ -2,7 +2,7 @@
 
 Local (Quick Demo): delegate to quick.remove_local().
 AWS Demo: remove ONLY resources recorded in the demo's own ownership metadata and
-living under the demo namespace. Never deletes the StrataBI Dev data plane or any
+living under the demo namespace. Never deletes the StrataBI SDK data plane or any
 non-demo data. Idempotent; requires confirmation unless confirm=False.
 """
 
@@ -50,7 +50,7 @@ def remove_aws(session, *, profile=None, confirm=True, prompt=input) -> dict:
     print(f"  Glue tables: {', '.join(TABLES)} in database {database}")
     print(f"  Glue database: {database}")
     print(f"  Dashboard: {dash_key}")
-    print("  (StrataBI Dev data plane and all non-demo data are left untouched.)")
+    print("  (StrataBI SDK data plane and all non-demo data are left untouched.)")
     if confirm:
         if (prompt("Remove these demo resources? [y/N] ") or "").strip().lower() not in ("y", "yes"):
             print("aborted — nothing removed.")

@@ -93,7 +93,7 @@ type that does not belong in a block, a symbolic link, a file over the size limi
 
 ## 3. Preview — before anything is installed
 
-In the IDE (StrataForge, StrataBI Enterprise's development environment), open any file of the
+In the IDE (StrataForge, StrataBI Platform's development environment), open any file of the
 block and press **Preview in StrataBI** (or right-click the block's folder). From the terminal:
 
 ```bash
@@ -110,7 +110,7 @@ shows it only to users with the **Raw HTML** permission (the rule for inline HTM
 A dashboard or module page that uses an *installed* block previews like any other
 (`strataforge preview my.dashboard.json`): the reference resolves through the registry.
 
-In the Developer Edition, `stratabi preview` serves dashboards but not uninstalled blocks: open the
+In the StrataBI SDK, `stratabi preview` serves dashboards but not uninstalled blocks: open the
 block's `renderer.html` from disk, which draws its built-in demo data.
 
 ## 4. Package

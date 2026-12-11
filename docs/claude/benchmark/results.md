@@ -44,7 +44,7 @@ Changes after round 1:
 
 Changes after round 2:
 
-- CLAUDE.md: `card.badge` is accepted by the schema but not drawn by this edition, so slowness goes
+- CLAUDE.md: `card.badge` is accepted by the schema but not drawn by the SDK, so slowness goes
   in the title or a note (the feature table, `performance.md` and a mock sample no longer use it).
 - CLAUDE.md: a rule for series that must be told apart (the default dark theme's first two series
   colors look alike; both t8 runs hit it).

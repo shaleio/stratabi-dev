@@ -74,11 +74,22 @@ def _plotly_tile(tid, title, pos, figure, exec_cfg=None, query=None):
     return tile
 
 
-def _table_block_tile(tid, title, pos, exec_cfg, sql):
+def _table_block_tile(tid, title, pos, exec_cfg, sql, column_defs):
     return {"id": tid, "title": title, "position": pos,
             "exec": exec_cfg, "load": {"mode": "load_once"},
             "query": {"sql": sql},
-            "block": {"type": "table", "config": {"page_size": 15}}}
+            "block": {"type": "table", "config": {"page_size": 15, "column_defs": column_defs}}}
+
+
+def _kpi_tile(tid, title, pos, exec_cfg, sql, template):
+    return {"id": tid, "title": title, "position": pos,
+            "exec": exec_cfg, "load": {"mode": "load_once"},
+            "query": {"sql": sql},
+            "block": {"type": "markdown", "config": {"template": template}}}
+
+
+def _col(field, header, **kw):
+    return {"field": field, "headerName": header, **kw}
 
 
 # ---------------------------------------------------------------------------
@@ -166,7 +177,9 @@ def build_athena_dashboard(database: str) -> dict:
 
     layout = [
         {"id": "notice", "position": _pos(0, 0, 12), "block": _notice_block(DATA_SOURCE_ATHENA)},
-        _table_block_tile("kpis", "Key metrics", _pos(1, 0, 12), ex, kpi_sql),
+        _kpi_tile("kpi_revenue", "Revenue", _pos(1, 0, 4), ex, kpi_sql, "## ${revenue:,.0f}"),
+        _kpi_tile("kpi_orders", "Orders", _pos(1, 1, 4), ex, kpi_sql, "## {orders:,}"),
+        _kpi_tile("kpi_order_value", "Average order value", _pos(1, 2, 4), ex, kpi_sql, "## ${avg_order_value:,.0f}"),
         _plotly_tile("revenue_trend", "Revenue trend", _pos(2, 0, 8),
                      _line_fig(None, None, "Revenue ($)", refs=True), exec_cfg=ex, query={"sql": trend_sql}),
         _plotly_tile("revenue_by_region", "Revenue by region", _pos(2, 1, 4),
@@ -175,8 +188,12 @@ def build_athena_dashboard(database: str) -> dict:
                      _bar_fig(None, None, "Margin %", refs=True), exec_cfg=ex, query={"sql": margin_sql}),
         _plotly_tile("fulfillment_performance", "Late-shipment rate by fulfillment center", _pos(3, 1, 6),
                      _bar_fig(None, None, "Late %", refs=True), exec_cfg=ex, query={"sql": fc_sql}),
-        _table_block_tile("inventory_risk", "Inventory stock-out risk", _pos(4, 0, 6), ex, risk_sql),
-        _table_block_tile("delayed_orders", "Most delayed orders", _pos(4, 1, 6), ex, delayed_sql),
+        _table_block_tile("inventory_risk", "Inventory stock-out risk", _pos(4, 0, 6), ex, risk_sql, [
+            _col("product_id", "Product"), _col("fulfillment_center", "Center"),
+            _col("on_hand", "On hand", format="integer"), _col("reorder_point", "Reorder at", format="integer")]),
+        _table_block_tile("delayed_orders", "Most delayed orders", _pos(4, 1, 6), ex, delayed_sql, [
+            _col("order_id", "Order"), _col("fulfillment_center", "Center"),
+            _col("promised_date", "Promised", format="date"), _col("days_late", "Days late", format="integer")]),
     ]
     return {
         "name": "ForgeWorks AWS Demo",

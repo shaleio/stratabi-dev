@@ -1,7 +1,7 @@
-# CLAUDE.md — StrataBI Developer Edition
+# CLAUDE.md — StrataBI SDK
 
 Guidance for a Claude Code session in a clone of this repository. A developer will usually ask you
-to install StrataBI Developer Edition, try it without AWS, show what the dashboard renderer can do,
+to install StrataBI SDK, try it without AWS, show what the dashboard renderer can do,
 help write dashboards, and only then (maybe) test against their own AWS account. This file walks
 through that order. The commands in sections 1-6 were run as written on Windows and Linux; expected
 output is shown so you can tell whether a step worked.
@@ -19,13 +19,13 @@ native tiles through the app bridge: clicking in the app sets a page input and t
 The example modules in `samples/modules/` show both halves; reach for them when a dashboard alone
 will not do the job.
 
-The **Developer Edition** in this repo is the free local runtime: a Python process on
+The **StrataBI SDK** in this repo is the free local runtime: a Python process on
 `http://127.0.0.1:8050`, no hosting stack. It is **source-available under the Shaleio Guild
-Community License (SGCL) 1.0.1** (`LICENSE.md`), not open source. In short, and `LICENSE.md` governs:
+Community License (SGCL) 1.0.2** (`LICENSE.md`), not open source. In short, and `LICENSE.md` governs:
 use it for development, testing, evaluation, education, building modules and your own internal,
 self-managed use; do not resell, white-label or host it for others, build a competing offering, run
 the runtime on managed or serverless hosting (Fargate, App Runner and the like), add or recreate
-Enterprise Features (RBAC, SSO, the admin console, the AI-assisted dashboard builder and others),
+Platform Features (RBAC, SSO, the admin console, the AI-assisted dashboard builder and others),
 remove notices, or publish benchmarks without Shaleio's written approval. There is no support or SLA,
 and any AWS costs are the developer's. **When the developer asks about the license, answer from
 `docs/claude/license.md`** (may, may not, must, with the article for each) and `LICENSE.md`.
@@ -58,12 +58,13 @@ and any AWS costs are the developer's. **When the developer asks about the licen
   `validate` (no errors), `lint` (no warnings) and a rendered check (section 6 `--check`, or a
   browser), and say what you could not check.
 - **When the developer wants more than a dashboard,** read `docs/claude/scientific-apps.md` before
-  designing anything. That covers an interactive app, a 3D view, clicks that drive other tiles,
-  millions of points, or real computation (simulation, signal processing, model fitting) in a
-  module's Lambdas. Start from the Example modules in `samples/modules/` (engine-health,
-  vibration-lab, reservoir-lab, cost-forecast, ed-forecast): each runs locally and ships with OpenTofu. Use an `html_app` only
-  where native blocks cannot do the job, and say which reason applies (the HTML rule in that file).
-  Run `stratabi lint <module dir>` on an `html_app` module before installing it.
+  designing anything. That covers an interactive app, a 3D view, clicks that drive other tiles, millions
+  of points, or real computation (simulation, signal processing, model fitting) in a module's Lambdas.
+  Start from the Example modules in `samples/modules/` (engine-health, vibration-lab, reservoir-lab,
+  cost-forecast, ed-forecast): each runs locally and ships with OpenTofu. Use an `html_app` only where
+  native blocks cannot do the job, and say which reason applies (the HTML rule in that file). Run
+  `stratabi lint <module dir>` on an `html_app` module, or one that ships a custom block, before
+  installing it.
 - More in `docs/claude/`: `workflow.md` (splitting work across subagents), `local-mocks.md` (Docker,
   Athena-style SQL run locally), `performance.md` (heavy dashboards), `modules.md` (module seams and
   the uPlot custom-block example), `scientific-apps.md` (Example modules: an `html_app` tied to native tiles,
@@ -81,7 +82,7 @@ Install this checkout rather than the PyPI release, so the CLI matches the code 
 ```bash
 python3 -m venv .venv                      # Windows: py -3 -m venv .venv
 .venv/bin/python -m pip install -e ".[dev]"   # Windows: .venv/Scripts/python -m pip install -e ".[dev]"
-.venv/bin/stratabi --version               # -> stratabi 1.9.9
+.venv/bin/stratabi --version               # -> stratabi 1.9.10
 ```
 
 The install downloads Dash, Plotly, pandas, pyarrow and boto3 and takes a few minutes (about 5 on
@@ -90,11 +91,11 @@ Windows); run it with a long timeout. With **uv** instead: `uv venv .venv` then
 To only *run* the app without tests: `pipx install .` puts `stratabi` on the PATH (`pipx install
 stratabi` gives the older PyPI release).
 
-Check the install (about 15 s):
+Check the install (about a minute):
 
 ```bash
 python -m pytest -q
-# -> about 1,500 passed, a few skipped, 0 failed (1493 passed, 8 skipped on Windows with Node.js)
+# -> about 1,650 passed, a few skipped, 0 failed (1650 passed, 12 skipped on Windows with Node.js)
 #    Skips are tests that need something optional: the real numpy/pandas (the unit suite stubs
 #    them; run such a file on its own: python -m pytest -q tests/test_big_results.py),
 #    Hypothesis, Playwright, or Node.js on the PATH (browser-side scripts). Any count with 0
@@ -135,7 +136,7 @@ reload the browser.
 
 ```bash
 stratabi preview samples/dashboards          # background
-# -> StrataBI Developer Edition 1.9.9 — preview (local mode, no AWS data plane)
+# -> StrataBI SDK 1.9.10 — preview (local mode, no AWS data plane)
 #      folder: .../samples/dashboards
 #      ok       http://127.0.0.1:8050/dashboard/forgeworks-athena
 #      ok       http://127.0.0.1:8050/dashboard/getting-started
@@ -199,7 +200,7 @@ check the table guide and Plotly's trace types before deciding they cannot do it
 
 For formatting, Markdown basic HTML comes before `raw_html`; once the same `raw_html` is used twice,
 make it a custom block. Whenever the choice is not native, say which pattern and why, in one line, in
-your reply to the developer. In this edition: Markdown basic HTML and inline `raw_html` (always in a
+your reply to the developer. In the SDK: Markdown basic HTML and inline `raw_html` (always in a
 sandboxed frame; there are no permissions here) render locally; custom blocks and `html_app` modules
 render once the module is installed: in the AWS data plane (section 7), or registered against the
 mock as `samples/modules/engine-health/run_local.py --app` does (`docs/claude/scientific-apps.md`).
@@ -246,7 +247,7 @@ same guide suggests a design-adjudicator subagent that rules keep or replace on 
 
 The full schema is `stratabi/data/schemas/dashboard.schema.json`. Public docs, one page each:
 `https://shaleio.com/docs/<page>` for `dashboard-json`, `tiles`, `blocks`, `exec-types`, `inputs`,
-`developer-edition`, `build-a-module` (search the site for anything else).
+`stratabi-sdk`, `build-a-module` (search the site for anything else).
 
 **How to tell a dashboard works.** Dash draws tiles in the browser, so the page's HTML holds no
 tile data, and `/dashboard/<anything>` answers 200 even for a name that does not exist. Trust, in
@@ -377,7 +378,7 @@ python samples/mock-aws/serve.py               # background; --port / --s3-port 
 #      s3://stratabi-mock/mock/sales_monthly.parquet  5,146 bytes
 #      ... revenue_by_region.parquet, orders.csv, kpis.parquet, sensor_1m.parquet (about 8.5 MB),
 #          notes.md, status.svg, report.html
-#    StrataBI Developer Edition 1.9.9 — preview (local mode, no AWS data plane)
+#    StrataBI SDK 1.9.10 — preview (local mode, no AWS data plane)
 #      ok       http://127.0.0.1:8050/dashboard/mock_renderer_features
 #      ok       http://127.0.0.1:8050/dashboard/mock_sales_monitor
 #      serving on http://127.0.0.1:8050  (Ctrl-C to stop)
@@ -463,10 +464,11 @@ charge small amounts; no data goes to Shaleio. Confirm the AWS profile and regio
 developer before running anything here.
 
 Prerequisites: AWS credentials that resolve through the standard chain (`aws sts
-get-caller-identity` works for the chosen profile or SSO session), and either StrataCTL
-(`pipx install stratactl`) or OpenTofu/Terraform 1.6+.
+get-caller-identity` works for the chosen profile or SSO session), and OpenTofu or Terraform 1.7+.
+For path A also StrataCTL (`pipx install stratactl`), whose one-time `bootstrap` runs OpenTofu on this
+machine.
 
-**A. With StrataCTL** (runs OpenTofu for you in your account):
+**A. With StrataCTL** (after the bootstrap it runs OpenTofu for you, in your account):
 
 ```bash
 stratactl --profile <profile> --region <region> bootstrap --run         # one time: StrataCI
@@ -477,6 +479,7 @@ stratactl --profile <profile> --region <region> dev configure-local     # write 
 **B. By hand** with the OpenTofu in `infra/`:
 
 ```bash
+python infra/lambda/layer/build_layer.py         # the Lambdas' Python layer (stdlib only; downloads PyPI wheels)
 cd infra
 cp terraform.tfvars.example terraform.tfvars     # set region and name_prefix
 tofu init && tofu plan                           # review the plan with the developer
@@ -503,7 +506,8 @@ Lambda tiles run in this AWS mode, where runs have a status store. Modules (Lamb
 calls): `docs/claude/modules.md`.
 
 Teardown, in reverse: `stratabi demo aws remove` (only the demo namespace), then `stratactl
---profile <profile> dev uninstall` (and `bootstrap destroy` if bootstrapped). For a hand install,
+--profile <profile> --region <region> dev uninstall`, which lists the data it would delete and stops; with the
+developer's explicit yes, again with `--delete-data`. Then `bootstrap --destroy` if StrataCI was set up for this. For a hand install,
 `tofu destroy` refuses while the S3 bucket and DynamoDB tables carry `prevent_destroy`; see
 `infra/README.md`.
 

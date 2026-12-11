@@ -11,7 +11,7 @@
       "block": {
         "type": "markdown",
         "config": {
-          "content": "## 🐒🔨 StrataBI Developer Edition\n\nThis default dashboard renders from `analyst/dashboards/default.json` in your system bucket.\n\n- **Author** dashboards in the **Builder**, or push JSON straight to your bucket with `stratabi dashboards push`.\n- **Run** them from the **Dashboard** page — tiles execute against Athena and your Lambda modules, with async status and downloadable artifacts.\n\nThe two charts below are baked into this JSON (no AWS calls) to confirm rendering end-to-end."
+          "content": "## 🐒🔨 StrataBI SDK\n\nThis default dashboard renders from `analyst/dashboards/default.json` in your system bucket.\n\n- **Author** dashboards in the **Builder**, or push JSON straight to your bucket with `stratabi dashboards push`.\n- **Run** them from the **Dashboard** page — tiles execute against Athena and your Lambda modules, with async status and downloadable artifacts.\n\nThe two charts below are baked into this JSON (no AWS calls) to confirm rendering end-to-end."
         }
       }
     },

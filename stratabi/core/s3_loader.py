@@ -21,6 +21,7 @@ from boto3.dynamodb.conditions import Key
 from botocore.config import Config
 from dash import html
 
+from stratabi.core import exact
 from stratabi.core.config import config
 
 
@@ -193,12 +194,20 @@ def load_dataframe_from_s3(location: str, bucket: str | None = None, columns: li
     try:
         with big_results.check_and_reserve(est):   # held until the frame exists: parsing is the peak
             if lower_key.endswith(".csv"):
-                return big_results.mark_cut(pd.read_csv(StringIO(obj["Body"].read().decode("utf-8"))), cut)
+                text = StringIO(obj["Body"].read().decode("utf-8"))
+                return big_results.mark_cut(exact.reread_csv(pd.read_csv(text), text), cut)
             body = obj["Body"].read()
-            return big_results.mark_cut(pd.read_parquet(BytesIO(body)), _footer_cut(body) or cut)
+            df = exact.reread_parquet(pd.read_parquet(BytesIO(body)), BytesIO(body), lambda: _arrow_schema(body))
+            return big_results.mark_cut(df, _footer_cut(body) or cut)
     except big_results.ResultTooLarge:              # refused before a byte of the body was read
         _close(obj)
         raise
+
+
+def _arrow_schema(body: bytes):
+    import pyarrow.parquet as pq
+
+    return pq.read_schema(BytesIO(body))
 
 
 def _footer_cut(body: bytes):
@@ -436,7 +445,7 @@ def _read_columns(source: "S3RangeFile", parquet_file, bucket: str, key: str, co
     if ranges is not None:
         source.prefetch(ranges)
     # pandas reads it as it reads a whole object (dtypes, index, attrs), from the bytes fetched.
-    df = pd.read_parquet(source, columns=keep)
+    df = exact.reread_parquet(pd.read_parquet(source, columns=keep), source, lambda: parquet_file.schema_arrow)
     logger.debug("Read %d of %d columns of %s: %d requests, %d of %d bytes", len(keep),
                  len(parquet_file.schema_arrow.names), s3_uri(bucket, key), source.requests,
                  source.bytes_fetched, source.size)
@@ -1097,7 +1106,7 @@ def save_dashboard_json(
 
     # Every save is a new artifact (timestamped key). `existing_key` is accepted for the Builder's
     # sake and not used: keeping a saved dashboard's key stable is what git-registered dashboards
-    # (StrataBI Enterprise) do.
+    # (StrataBI Platform) do.
     key = _dashboard_key_for_new_save(
         dashboard_id,
         user_id=user_id,
@@ -1151,37 +1160,47 @@ def _try_load_dashboard_name(bucket: str, key: str) -> dict[str, Any] | None:
 def _list_s3_dashboard_options_for_prefix(
     bucket: str,
     prefix: str,
+    *,
+    nested: bool = True,
 ) -> list[dict[str, Any]]:
     """
-    List dashboard JSON files for a single S3 prefix.
+    List dashboard JSON files for a single S3 prefix (nested=False: not in its subfolders).
 
     Dropdown value is the S3 key. The filename stem remains dashboard_id
     for parsing labels/tags/timestamps.
     """
-    options: list[dict[str, Any]] = []
     paginator = s3.get_paginator("list_objects_v2")
+    objects = [
+        obj
+        for page in paginator.paginate(Bucket=bucket, Prefix=prefix, **({} if nested else {"Delimiter": "/"}))
+        for obj in page.get("Contents", [])
+        if obj["Key"].endswith(".json")
+    ]
+    if not objects:
+        return []
 
-    for page in paginator.paginate(Bucket=bucket, Prefix=prefix):
-        for obj in page.get("Contents", []):
-            key = obj["Key"]
+    # Each name is in its own file. The month prefixes are listed on threads already; the top level is one prefix.
+    if nested:
+        metas = [_try_load_dashboard_name(bucket, obj["Key"]) for obj in objects]
+    else:
+        with ThreadPoolExecutor(max_workers=min(16, len(objects))) as executor:
+            metas = list(executor.map(lambda obj: _try_load_dashboard_name(bucket, obj["Key"]), objects))
 
-            if key.endswith("/") or not key.endswith(".json"):
-                continue
-
-            dashboard_id = dashboard_id_from_key(key)
-            cfg_meta = _try_load_dashboard_name(bucket, key)
-
-            options.append(
-                {
-                    "label": _display_name_from_config(dashboard_id, cfg_meta),
-                    "value": key,  # canonical artifact identity
-                    "dashboard_id": dashboard_id,
-                    "search": dashboard_search_text(dashboard_id, cfg_meta),
-                    "s3_key": key,
-                    "last_modified": obj.get("LastModified"),
-                    "cfg_meta": cfg_meta,
-                }
-            )
+    options: list[dict[str, Any]] = []
+    for obj, cfg_meta in zip(objects, metas):
+        key = obj["Key"]
+        dashboard_id = dashboard_id_from_key(key)
+        options.append(
+            {
+                "label": _display_name_from_config(dashboard_id, cfg_meta),
+                "value": key,  # canonical artifact identity
+                "dashboard_id": dashboard_id,
+                "search": dashboard_search_text(dashboard_id, cfg_meta),
+                "s3_key": key,
+                "last_modified": obj.get("LastModified"),
+                "cfg_meta": cfg_meta,
+            }
+        )
 
     return options
 
@@ -1230,10 +1249,11 @@ def list_dashboards_from_s3(
     """
     Return Dash dropdown options for dashboards, straight from S3 (value = S3 key).
 
-    Default mode (no date range): the previous 90 days of global + current-user dashboards,
-    plus the default dashboard.
+    Default mode (no date range): the previous 90 days of global + current-user dashboards.
     Date-search mode (both start_date and end_date): dashboards from the matching month
     prefixes, filtered by their parsed filename timestamp.
+    Always: the default dashboard, and the pushed ones. `stratabi dashboards push` and the demo keep one key per
+    dashboard at the top of the prefix, with no month, owner or timestamp in it: they are everybody's.
     """
     effective_user_id = user_id or resolve_actor_token()
     bucket = get_system_bucket()
@@ -1250,6 +1270,10 @@ def list_dashboards_from_s3(
         prefixes=prefixes,
         max_workers=int(os.getenv("STRATABI_DASHBOARD_LIST_WORKERS", "8")),
     )
+
+    pushed = _list_s3_dashboard_options_for_prefix(bucket, f"{get_dashboard_prefix().rstrip('/')}/", nested=False)
+    pushed_keys = {item["value"] for item in pushed}
+    dashboards.extend(item for item in pushed if item["dashboard_id"] != "default")
 
     # The default dashboard lives outside the month prefixes.
     try:
@@ -1280,7 +1304,7 @@ def list_dashboards_from_s3(
     # Visibility is based on parsed filename stem, not the full S3 key.
     dashboards = [
         item for item in dashboards
-        if dashboard_visible_to_user(
+        if item["value"] in pushed_keys or dashboard_visible_to_user(
             item.get("dashboard_id") or dashboard_id_from_value(item["value"]),
             effective_user_id,
         )

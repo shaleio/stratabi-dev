@@ -2,6 +2,7 @@
 # stratabi/blocks/input_select.py
 
 from dash import dcc, html
+from stratabi.core import exact
 from stratabi.core.base import Block
 from stratabi.blocks._label import with_label
 
@@ -12,10 +13,11 @@ def _normalize_options(options):
 
     normalized = []
 
+    # With a long id among the values they are all text (core/exact.py): the browser would hand back a rounded one.
     for opt in options:
         if isinstance(opt, dict):
             if "label" in opt and "value" in opt:
-                normalized.append(opt)
+                normalized.append(dict(opt))
             elif "value" in opt:
                 normalized.append({
                     "label": str(opt["value"]),
@@ -29,6 +31,8 @@ def _normalize_options(options):
                 "value": opt,
             })
 
+    for opt, value in zip(normalized, exact.texts([o["value"] for o in normalized])):
+        opt["value"] = value
     return normalized
 
 
@@ -70,6 +74,9 @@ class InputSelectBlock(Block):
 
         options = _normalize_options(options)
         valid_values = {opt.get("value") for opt in options}
+        if any(isinstance(v, str) for v in valid_values):     # the default beside values that became text
+            as_shown = lambda v: str(v) if not isinstance(v, (str, bool)) and v not in valid_values and str(v) in valid_values else v  # noqa: E731
+            value = [as_shown(v) for v in value] if isinstance(value, list) else as_shown(value)
 
         is_multi_value = cfg.get("multi", False) or component == "checklist"
 

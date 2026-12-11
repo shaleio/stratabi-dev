@@ -12,7 +12,7 @@ StrataBI reads both layouts straight from S3 with pyarrow. It reads only the col
 row groups in parallel, and skips row groups that a chart's filters rule out. Before it reads
 anything big, it checks that the result fits in the task's memory.
 
-In the Developer Edition, "the task" on this page is the `stratabi` process on your machine (or a
+In the StrataBI SDK, "the task" on this page is the `stratabi` process on your machine (or a
 container you run it in), and the settings are environment variables (`.env`).
 
 ## The prefix layout
@@ -108,7 +108,7 @@ These apply to both layouts.
 | --- | --- | --- |
 | Row group size | 128Ki–1Mi rows | StrataBI reads row groups in parallel, and skips whole row groups. Don't write one row group per small fetch: thousands of tiny row groups make big footers and slow reads. |
 | Statistics | On (the pyarrow default) | Min and max values let StrataBI skip row groups that a chart's filters rule out. |
-| Compression | `snappy` or `zstd` | Both decode fast. StrataBI reads Snappy, ZSTD, LZ4, gzip, Brotli and uncompressed Parquet. If a Lambda that uses the AWS SDK for pandas layer also reads the result, use `snappy`: that layer reads only Snappy and gzip. |
+| Compression | `snappy` or `zstd` | Both decode fast. StrataBI reads Snappy, ZSTD, LZ4, gzip, Brotli and uncompressed Parquet. A Lambda on the deployment's Python layer (`<name_prefix>-awswrangler-py313-arm64`) reads all of them from 1.9.10; before that the layer was the AWS SDK for pandas build, which reads only Snappy and gzip, so use `snappy` if such a Lambda also reads the result. |
 | Part size (prefix) | 64–256 MiB | Enough parts to read in parallel; each is one ranged read per column chunk. |
 | Columns | Only what tiles bind, with stable names | Charts read only bound columns. Text columns cost far more memory than numbers. |
 
@@ -246,7 +246,7 @@ StrataBI starts runs that long.
 ## Settings
 
 All of these are environment variables: put them in `.env`, or in the environment of the shell that
-runs `stratabi`. This edition has no admin console.
+runs `stratabi`. The SDK has no admin console.
 
 | Variable | Default | What it does |
 | --- | --- | --- |

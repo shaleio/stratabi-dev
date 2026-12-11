@@ -1,4 +1,4 @@
-"""AWS Demo adapter — upload ForgeWorks to the customer's StrataBI Dev data plane
+"""AWS Demo adapter — upload ForgeWorks to the customer's StrataBI SDK data plane
 and query it through Athena.
 
 Everything created is isolated under a demo namespace:
@@ -33,7 +33,7 @@ class DemoError(RuntimeError):
 
 
 class DemoNotReadyError(DemoError):
-    """Raised when the StrataBI Dev data plane isn't discoverable."""
+    """Raised when the StrataBI SDK data plane isn't discoverable."""
 
 
 @dataclass
@@ -53,7 +53,7 @@ def _now() -> str:
 
 
 def discover(session, profile: str | None = None) -> DemoConfig:
-    """Resolve config from the standard AWS chain + the StrataBI Dev install output.
+    """Resolve config from the standard AWS chain + the StrataBI SDK install output.
     Fails with a precise, actionable error if the data plane isn't found."""
     region = session.region_name or os.getenv("AWS_REGION") or os.getenv("AWS_DEFAULT_REGION")
     bucket = os.getenv("STRATABI_SYSTEM_BUCKET") or os.getenv("STRATABI_BUCKET") or ""
@@ -63,7 +63,7 @@ def discover(session, profile: str | None = None) -> DemoConfig:
     if not (bucket and athena_output and region):
         prof = profile or os.getenv("AWS_PROFILE") or "default"
         raise DemoNotReadyError(
-            f'The StrataBI Dev AWS data plane was not found for profile "{prof}".\n'
+            f'The StrataBI SDK AWS data plane was not found for profile "{prof}".\n'
             "Run:\n\n"
             f"    stratactl dev install --profile {prof} --region {region or '<region>'}\n\n"
             "before installing the AWS demo. (Missing: "
@@ -163,16 +163,23 @@ def install(session, *, profile=None, confirm=True, prompt=input) -> dict:
     except glue.exceptions.AlreadyExistsException:
         pass
 
-    # 4) explicit external tables via Athena DDL (idempotent; no crawler)
+    # 4) explicit external tables via Athena DDL (no crawler); made anew, so an earlier version's definition goes
     for t in TABLES:
+        _run_athena(athena, f"DROP TABLE IF EXISTS `{cfg.demo_database}`.`{t}`", cfg.athena_output)
         ddl = SCH.athena_ddl(t, cfg.demo_database, _table_location(cfg.bucket, t))
         _run_athena(athena, ddl, cfg.athena_output)
 
-    # 5) bounded verification query per table
+    # 5) one verification query per table: every column of every table has values. A cell that cannot be read as its
+    #    column's type comes back as NULL, and a count of rows alone reads no column at all.
     verified = {}
     for t in TABLES:
-        _run_athena(athena, f"SELECT COUNT(*) FROM \"{cfg.demo_database}\".\"{t}\" LIMIT 1",
-                    cfg.athena_output)
+        cols = SCH.columns(t)
+        counts = ", ".join(f'count("{c}")' for c in cols)
+        qid = _run_athena(athena, f"SELECT {counts} FROM \"{cfg.demo_database}\".\"{t}\"", cfg.athena_output)
+        cells = athena.get_query_results(QueryExecutionId=qid)["ResultSet"]["Rows"][1]["Data"]
+        empty = [c for c, cell in zip(cols, cells) if int(cell.get("VarCharValue") or 0) == 0]
+        if empty:
+            raise DemoError(f"table {t} was made, but Athena reads no value in: {', '.join(empty)}")
         verified[t] = True
 
     # 6) install the Athena dashboard into the app's dashboard prefix
@@ -198,7 +205,7 @@ def install(session, *, profile=None, confirm=True, prompt=input) -> dict:
     (cache_dir() / "aws_install.json").write_text(json.dumps(meta, indent=2))
 
     print(f"\nInstalled. {len(uploaded)} tables uploaded, {len(verified)} verified.")
-    print("Next: open the app and select 'ForgeWorks AWS Demo':\n    stratabi-dev")
+    print("Next: open the app and select 'ForgeWorks AWS Demo':\n    stratabi")
     return {"installed": True, **meta}
 
 

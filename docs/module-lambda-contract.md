@@ -75,6 +75,16 @@ The function writes its result to `status_context.result_s3_key`, then answers w
 - Write `message` for the person looking at the tile, for example: "The query was cancelled at the
   tile's 25 s limit. Narrow the date range, or run this tile async."
 
+## Long ids
+
+A browser holds whole numbers up to 2^53 (9,007,199,254,740,992) and rounds longer ones. In a dataframe result
+(Parquet or CSV) StrataBI takes care of it: a column with a longer number reaches tables, blocks and labels as
+text, every digit kept. JSON is passed on as your function wrote it, and so are values typed into a dashboard's
+JSON, so write such a number as text: `{"order_id": "1234567890123456789"}`.
+
+A value that comes back from the page (a dropdown, a click) is text too. In SQL, compare one with
+`order_id = CAST(:order_id AS bigint)`, and several (a multi-select) with `CAST(order_id AS varchar) IN :order_ids`.
+
 ## Big results: the prefix layout
 
 A dataframe result of millions of rows can be written in parts instead of one object. Write the

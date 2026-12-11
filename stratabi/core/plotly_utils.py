@@ -5,6 +5,7 @@ from copy import deepcopy
 from typing import Any
 import pandas as pd
 
+from stratabi.core import exact
 from stratabi.core.source_resolver import SourceResolver
 
 
@@ -23,6 +24,11 @@ def _resolve_theme_value(value: Any) -> Any:
         return source_resolver.resolve_value(value)
 
     return value
+
+def _rows(data):
+    """JSON rows as a dataframe; long ids beside missing values keep their digits (core/exact.py)."""
+    return exact.records(data) if isinstance(data, list) else pd.DataFrame(data)
+
 
 def coerce_dataframe(result):
     """
@@ -43,27 +49,27 @@ def coerce_dataframe(result):
         return result
 
     if isinstance(result, list):
-        return pd.DataFrame(result)
+        return _rows(result)
 
     if isinstance(result, dict):
         if "records" in result:
-            return pd.DataFrame(result["records"])
+            return _rows(result["records"])
 
         if "data" in result:
-            return pd.DataFrame(result["data"])
+            return _rows(result["data"])
 
         if "result" in result:
             inner = result["result"]
 
             if isinstance(inner, list):
-                return pd.DataFrame(inner)
+                return _rows(inner)
 
             if isinstance(inner, dict):
                 if "records" in inner:
-                    return pd.DataFrame(inner["records"])
+                    return _rows(inner["records"])
 
                 if "data" in inner:
-                    return pd.DataFrame(inner["data"])
+                    return _rows(inner["data"])
 
         return pd.DataFrame([result])
 

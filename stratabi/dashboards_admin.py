@@ -1,4 +1,4 @@
-"""AWS-native dashboard funnel for the Developer Edition.
+"""AWS-native dashboard funnel for the StrataBI SDK.
 
 Validate dashboard JSON against the packaged schema, then push/list/remove it in
 the system bucket under the dashboard prefix (`analyst/dashboards/`), which is where
@@ -75,6 +75,8 @@ def push(paths, *, name: str | None = None) -> int:
     files_ = list(_iter_json(paths))
     if name and len(files_) != 1:
         raise DashboardError("--name can only be used when pushing a single file.")
+    if name and "/" in name:
+        raise DashboardError(f"--name {name}: a dashboard has one name without folders; the app would not list this one.")
     s3 = boto3.client("s3")
     for f in files_:
         try:

@@ -93,7 +93,7 @@ in `model.EVENTS` together.
 
 ## Point it at your own data
 
-The Developer Edition has no Search Console or analytics connector, and this module does not pretend to. A team can
+The StrataBI SDK has no Search Console or analytics connector, and this module does not pretend to. A team can
 use the same dashboard layout with its own exports, in either of two ways.
 
 1. **Keep the module, replace the generator.** Export the Search Console performance data (date, query, page,
@@ -113,7 +113,7 @@ them on landing page and date.
 
 ## Deploy with OpenTofu (your own AWS account)
 
-Needs OpenTofu 1.6+ and a Developer Edition data plane (`CLAUDE.md` section 7). Confirm account, region and profile
+Needs OpenTofu 1.6+ and a StrataBI SDK data plane (`CLAUDE.md` section 7). Confirm account, region and profile
 first; this creates billable resources.
 
 ```bash
@@ -127,4 +127,4 @@ tofu apply -var name_prefix=<your StrataBI name prefix>
 
 Offline checks: `tofu init -backend=false && tofu validate && tofu test` (mocked providers, no AWS).
 Each function's role may write its logs and tile results under `runtime/results/` and nothing else. The functions
-need numpy, pandas and pyarrow from the deployment's AWS SDK for pandas layer.
+need numpy, pandas and pyarrow from the deployment's Python layer.

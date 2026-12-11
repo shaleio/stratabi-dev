@@ -1,12 +1,12 @@
-"""The Developer Edition is a dashboard + app playground. Enterprise surfaces stay out:
+"""The StrataBI SDK is a dashboard + app playground. Platform surfaces stay out:
 no favorites/pins, no git-registered dashboards (dashboards-as-code), no RBAC, no sign-in, no
 workspace home, no direct AI integration (developers bring their own agent; the contract + schema
-ship for that), and a data plane without the Enterprise hosting or registry resources."""
+ship for that), and a data plane without the Platform hosting or registry resources."""
 import pathlib
 import re
 
 PKG = pathlib.Path(__file__).resolve().parents[1] / "stratabi"
-ENTERPRISE_MODULES = ("core.auth", "core.auth_tokens", "core.rbac", "core.runtime_settings", "core.apps_catalog",
+PLATFORM_MODULES = ("core.auth", "core.auth_tokens", "core.rbac", "core.runtime_settings", "core.apps_catalog",
                       "core.workspace", "core.templates", "core.drafts", "core.demo_apps", "core.dev_preview",
                       "pages.admin")
 # UI surfaces (pages, navbar, app shell) must not expose these.
@@ -20,30 +20,30 @@ def _sources():
             yield p, p.read_text(encoding="utf-8")
 
 
-def test_no_enterprise_modules_shipped_or_imported():
-    for mod in ENTERPRISE_MODULES:
+def test_no_platform_modules_shipped_or_imported():
+    for mod in PLATFORM_MODULES:
         assert not (PKG / (mod.replace(".", "/") + ".py")).exists(), mod
     for p, src in _sources():
-        for mod in ENTERPRISE_MODULES:
+        for mod in PLATFORM_MODULES:
             assert not re.search(rf"stratabi\.{re.escape(mod)}\b|from stratabi\.core import {mod.split('.')[-1]}\b", src), (p, mod)
 
 
-# Enterprise-only data surfaces: nothing in the package may read or write them.
+# Platform-only data surfaces: nothing in the package may read or write them.
 DATA_SYMBOLS = ("STRATABI_DASHBOARD_RECENTS", "STRATABI_DASHBOARD_FAVORITES", "STRATABI_DASHBOARD_PINNED",
                 "record_dashboard_recent", "STRATABI_DASHBOARD_TEMPLATES",
-                # sign-in verification and the public-demo lock are Enterprise deployment features
+                # sign-in verification and the public-demo lock are Platform deployment features
                 "STRATABI_AUTH_", "STRATABI_PUBLIC_DEMO", "X-Amzn-Oidc",
-                # git-registered dashboards (dashboards-as-code) are Enterprise
+                # git-registered dashboards (dashboards-as-code) are Platform only
                 "STRATABI_DASHBOARD_GIT_REGISTRY", "git_registered")
 
 
-def test_no_enterprise_data_surfaces():
+def test_no_platform_data_surfaces():
     for p, src in _sources():
         for sym in DATA_SYMBOLS:
             assert sym not in src, (p.relative_to(PKG), sym)
 
 
-def test_no_enterprise_ui_or_ai_calls():
+def test_no_platform_ui_or_ai_calls():
     for p, src in _sources():
         rel = p.relative_to(PKG)
         assert "bedrock" not in src.lower(), (rel, "no direct AI integration — bring your own agent")
@@ -53,9 +53,9 @@ def test_no_enterprise_ui_or_ai_calls():
 
 
 INFRA = PKG.parent / "infra"
-# Resources the data plane must not create: Enterprise registries/overlays and the hosting stack
+# Resources the data plane must not create: Platform registries/overlays and the hosting stack
 # (the app runs on the developer's machine). A `removed` block that forgets an old table is fine.
-ENTERPRISE_RESOURCES = re.compile(
+PLATFORM_RESOURCES = re.compile(
     r'resource\s+"(aws_ecs_[a-z_]+|aws_lb[a-z_]*|aws_alb[a-z_]*|aws_cognito_[a-z_]+|aws_ecr_repository)"'
     r'|resource\s+"aws_dynamodb_table"\s+"[a-z_]*(git_registry|favorites|pinned|recents|templates)[a-z_]*"')
 
@@ -63,12 +63,12 @@ ENTERPRISE_RESOURCES = re.compile(
 def test_data_plane_has_no_enterprise_resources():
     for tf in sorted(INFRA.glob("*.tf")):
         for n, line in enumerate(tf.read_text(encoding="utf-8").splitlines(), 1):
-            assert not ENTERPRISE_RESOURCES.search(line), f"{tf.name}:{n}: {line.strip()}"
+            assert not PLATFORM_RESOURCES.search(line), f"{tf.name}:{n}: {line.strip()}"
 
 
 if __name__ == "__main__":
-    test_no_enterprise_modules_shipped_or_imported()
-    test_no_enterprise_data_surfaces()
-    test_no_enterprise_ui_or_ai_calls()
+    test_no_platform_modules_shipped_or_imported()
+    test_no_platform_data_surfaces()
+    test_no_platform_ui_or_ai_calls()
     test_data_plane_has_no_enterprise_resources()
     print("ok")

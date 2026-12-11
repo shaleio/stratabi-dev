@@ -1,7 +1,7 @@
-# StrataBI — Developer Edition
+# StrataBI SDK
 
-A client-owned business-intelligence runtime for AWS. **This is the local
-developer edition:** you run the StrataBI app on your own machine (a plain Python
+A client-owned business-intelligence runtime for AWS. **This is the StrataBI
+SDK:** you run the StrataBI app on your own machine (a plain Python
 process on `localhost:8050` — no Docker, no Fargate) wired to a real AWS data plane
 (Athena · Lambda · S3 · DynamoDB) in **your own AWS account**. It's built for
 module development, dashboard authoring, and ad-hoc analytics.
@@ -17,26 +17,26 @@ your laptop / AWS WorkSpaces                      your AWS account
 
 ## License — please read first
 
-StrataBI Developer Edition is **source-available**, governed by the **Shaleio Guild
-Community License (SGCL), Version 1.0.1** — see [`LICENSE.md`](./LICENSE.md) (canonical
+StrataBI SDK is **source-available**, governed by the **Shaleio Guild
+Community License (SGCL), Version 1.0.2** — see [`LICENSE.md`](./LICENSE.md) (canonical
 copy: `LICENSE.docx`).
 
 - It is **not** Apache, MIT, BSD, GPL, or any other OSI-approved open-source license,
   and is **not** "open source."
 - Use is subject to the SGCL. In particular, the SGCL permits self-managed developer
   and evaluation use, and **prohibits** resale, white-labeling, managed/hosted service
-  offerings, competing commercial offerings, and use of Enterprise-only deployment
+  offerings, competing commercial offerings, and use of Platform-only deployment
   patterns (including **Managed Application Hosting**) without a separate commercial
   license.
-- The **Primary Runtime** deployment boundaries and **Enterprise-Feature** restrictions
+- The **Primary Runtime** deployment boundaries and **Platform-Feature** restrictions
   in the SGCL apply. This README is a convenience summary and **does not replace** the
   license text.
 
 Bundled third-party components (the Monaco editor and Plotly.js, both MIT) are
 acknowledged in [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).
 
-**Costs & support.** StrataBI Dev runs against **your** AWS account — **you are
-responsible for all AWS and third-party costs** it incurs. The Developer Edition is
+**Costs & support.** The StrataBI SDK runs against **your** AWS account — **you are
+responsible for all AWS and third-party costs** it incurs. The StrataBI SDK is
 provided **without support and without any SLA**.
 
 ## Two ways to install
@@ -68,15 +68,16 @@ them either with the CLI (below) or manually (Path B).
 
 ```bash
 pipx install stratactl
-stratactl bootstrap --profile <aws-profile> --region <aws-region>   # one-time: StrataCI
+stratactl bootstrap --profile <aws-profile> --region <aws-region> --run   # one-time: StrataCI (needs OpenTofu or Terraform)
 stratactl dev install                                               # deploy the Dev data plane (HQ-free)
 stratactl dev configure-local                                       # write non-secret .env (no AWS keys)
 stratabi                                                        # run the app
 ```
 
-Developer Edition installation via StrataCTL **never contacts StrataHQ** and requires
-no license contract — the artifact comes from a public GitHub release, your own S3, or
-the conventional bucket key.
+StrataBI SDK installation via StrataCTL **never contacts StrataHQ** and requires no license contract: it
+fetches the data-plane bundle from this repository's latest [GitHub release](https://github.com/shaleio/stratabi-dev/releases)
+and checks it against the release's SHA-256. `--to <version>` picks a version; `--source s3://...` installs a bundle
+you built and keep yourself (below).
 
 ### B. Manual — no StrataCTL required
 
@@ -88,7 +89,8 @@ git clone https://github.com/shaleio/stratabi-dev && cd stratabi-dev
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -e .                                        # or: pip install stratabi
 
-# 2) data plane (OpenTofu 1.6+ / Terraform 1.6+) — creates S3/Athena/Glue/DynamoDB + 2 Lambdas
+# 2) data plane (OpenTofu 1.7+ / Terraform 1.7+) — creates S3/Athena/Glue/DynamoDB + 2 Lambdas
+python infra/lambda/layer/build_layer.py              # the Lambdas' Python layer, from hash-pinned PyPI wheels
 cd infra
 cp terraform.tfvars.example terraform.tfvars           # edit region / name_prefix
 tofu init && tofu apply
@@ -140,7 +142,7 @@ stratabi design examples fleet_explorer        # a reference dashboard
 ```
 
 Keep the JSON files in your own repository and push them with the command above;
-git-registered dashboards (pull/push sync against a registry) are a StrataBI Enterprise
+git-registered dashboards (pull/push sync against a registry) are a StrataBI Platform
 feature. Start from the `samples/dashboards/` templates (a fully static one that renders with no AWS, and an
 Athena-backed template against the ForgeWorks demo database).
 
@@ -159,7 +161,7 @@ try it without AWS, a tour of the renderer, a first dashboard, and the optional 
 
 - **Python 3.11+**
 - An **AWS account** + credentials (standard boto3 provider chain)
-- **OpenTofu 1.6+** or **Terraform 1.6+** to stand up the data plane
+- **OpenTofu 1.7+** or **Terraform 1.7+** to stand up the data plane
 
 Works the same on a local machine, an **AWS WorkSpaces** desktop, or **CloudShell** —
 all permitted developer environments under the SGCL.
@@ -182,7 +184,7 @@ stratabi demo remove-local     # remove local demo assets
 Badge in the UI: *ForgeWorks Quick Demo — Embedded synthetic data*.
 
 **AWS Demo (validates the customer-owned Athena data plane).** Uploads the same data
-to **your** StrataBI Dev data plane and queries it through Athena. Explicit and
+to **your** StrataBI SDK data plane and queries it through Athena. Explicit and
 namespaced; also available via `stratactl dev demo`.
 
 ```bash
@@ -201,7 +203,7 @@ Shaleio.**
 
 **Remove it:** `stratabi demo aws remove` deletes **only** the ForgeWorks demo
 namespace (its S3 prefix, its Glue tables/database, its dashboard) — never the StrataBI
-Dev data plane or any non-demo data.
+SDK data plane or any non-demo data.
 
 **Synthetic-data statement:** ForgeWorks Distribution is fictional. All data is
 synthetic. Any resemblance to real entities or records is coincidental.
@@ -211,15 +213,16 @@ synthetic. Any resemblance to real entities or records is coincidental.
 
 ## What's in the box (and what isn't)
 
-Intentionally slimmer than StrataBI Enterprise: no admin console, no AI splash, no
-RBAC, no favorites/pinned overlays. The `infra/` here provisions **only the data
-plane** — no ECS/ALB/VPC/ECR. Enterprise is installed into your own AWS account (ECS
-behind a load balancer, in a VPC); it is not SaaS, and Shaleio does not host it.
-Running this runtime on managed application hosting (Fargate, App Runner and the like)
-needs a commercial license (SGCL §5.6). What a commercial license allows, for example
-hosting StrataBI for your own customers, is set by that license's terms, not by this
-README: ask Shaleio. Uninstall by destroying the data plane (`tofu destroy` in `infra/`, or
-`stratactl dev uninstall`); this removes the system resources you created.
+Intentionally slimmer than the StrataBI Platform: no admin console, no AI splash, no RBAC, no
+favorites/pinned overlays. The `infra/` here provisions **only the data plane** — no ECS/ALB/VPC/ECR. The
+Platform is installed into your own AWS account (ECS behind a load balancer, in a VPC); it is not SaaS, and
+Shaleio does not host it. Running this runtime on managed application hosting (Fargate, App Runner and the
+like) needs a commercial license (SGCL §5.6). What a commercial license allows, for example hosting StrataBI
+for your own customers, is set by that license's terms, not by this README: ask Shaleio.
+
+Uninstall the data plane with `stratactl dev uninstall`: it lists the data it would delete and stops, and
+`--delete-data` deletes that data for good. For an install by hand, `tofu destroy` in `infra/` refuses while
+the bucket and the registry tables carry `prevent_destroy` (`infra/README.md`).
 
 ## Building modules
 
@@ -236,9 +239,14 @@ long series and checks memory before a big load (`docs/result-layouts.md`; the f
 ## Building the data-plane bundle (maintainers)
 
 ```bash
+python infra/lambda/layer/build_layer.py      # the Lambda layer the bundle carries
 python build_module_bundle.py --out dist
-# → dist/stratabi_dev-<version>-module.zip + .sha256 + release manifest (deterministic)
+# → dist/stratabi_dev-<version>-module.zip + .sha256 + stratabi_dev-release.json (deterministic)
 ```
+
+The release workflow does this on a version tag and attaches the three files to the version's GitHub release. To install
+your own build: copy the zip to your StrataCI bucket (`strataci-<account>-<region>`, the only one the installer's runner
+can read) and run `stratactl dev install --source s3://<that bucket>/<key>.zip --to <version>`.
 
 ## Development
 

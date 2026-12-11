@@ -1,4 +1,4 @@
-# Contributing to StrataBI Developer Edition
+# Contributing to StrataBI SDK
 
 Thanks for your interest. Please read this together with [`LICENSE.md`](./LICENSE.md)
 (the Shaleio Guild Community License, "SGCL"). This project is **source-available**,
@@ -19,9 +19,9 @@ not OSI open source.
 ## Before you open a PR
 
 1. **Discuss large changes first** — open an issue describing the problem.
-2. **Keep the edition's boundaries.** This is the data-plane / local runtime edition:
-   no Enterprise-only features (RBAC, admin console, managed/hosted deployment, ECS/ALB
-   topology). Those belong to the Enterprise edition and are out of scope here.
+2. **Keep the SDK's boundaries.** This is the data plane and the local runtime:
+   no Platform-only features (RBAC, admin console, managed/hosted deployment, ECS/ALB
+   topology). Those belong to the StrataBI Platform and are out of scope here.
 3. **Style & checks:**
    ```bash
    pip install -e '.[dev]'
@@ -38,10 +38,10 @@ and portability fixes. Feature proposals are welcome as issues first.
 
 ## What we can't accept
 
-Changes that reintroduce Enterprise-only capabilities, that repackage StrataBI as a
+Changes that reintroduce Platform-only capabilities, that repackage StrataBI as a
 hosted/managed service, or that conflict with the SGCL.
 
 ## Support
 
-There is no support or SLA for the Developer Edition. For security issues, see
+There is no support or SLA for the StrataBI SDK. For security issues, see
 [`SECURITY.md`](./SECURITY.md).
